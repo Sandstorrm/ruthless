@@ -140,7 +140,7 @@ export function PolicyEditor(props: Props) {
           </>
         )}
       </div>
-      {props.apps.length === 0 && <p className="muted">No device has reported its apps yet. They appear here after a paired tablet syncs.</p>}
+      {props.apps.length === 0 && <p className="muted">No device has reported its apps yet. They appear here after a paired device syncs.</p>}
 
       <table>
         <thead>
@@ -194,7 +194,7 @@ export function PolicyEditor(props: Props) {
 
       <div className="actions">
         <button onClick={save} disabled={!dirty || state === "saving"}>{state === "saving" ? "Saving…" : "Save"}</button>
-        {state === "saved" && <span className="ok">Saved. Tablets pick it up on their next sync.</span>}
+        {state === "saved" && <span className="ok">Saved. Online devices update within a few seconds; offline ones at their next sync.</span>}
         {state === "error" && <span className="error">Could not save.</span>}
         {dirty && state !== "saving" && <span className="muted">Unsaved changes</span>}
       </div>

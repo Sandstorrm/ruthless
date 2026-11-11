@@ -8,7 +8,7 @@ const version = readFileSync(join(process.cwd(), "..", "schema", "VERSION"), "ut
 const config: NextConfig = {
   output: "standalone",
   agentRules: false,
-  serverExternalPackages: ["better-sqlite3"],
+  serverExternalPackages: ["better-sqlite3", "ws"],
   env: { RUTHLESS_VERSION: version },
 };
 

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getDb, type Db } from "@/db";
 import { devices, users } from "@/db/schema";
 import { isSetUp, SESSION_COOKIE, validSession } from "./admin-auth";
+import { isLive } from "./live";
 import { listFlags, listLogs } from "./logs";
 
 /** Sends the visitor to setup or login when they cannot see the panel. Call it at the top of every panel page. */
@@ -44,7 +45,7 @@ export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCa
     const beat = listLogs(db, { deviceId: d.id, type: "heartbeat", limit: 1 })[0]?.data;
     return {
       id: d.id, name: d.name, version: d.version, osVersion: d.osVersion, features: JSON.parse(d.features) as string[],
-      lastSeenAt: d.lastSeenAt, online: d.lastSeenAt !== null && now - d.lastSeenAt < ONLINE_WITHIN_MS,
+      lastSeenAt: d.lastSeenAt, online: isLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < ONLINE_WITHIN_MS),
       batteryPercent: typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined,
       charging: typeof beat?.charging === "boolean" ? beat.charging : undefined,
     };

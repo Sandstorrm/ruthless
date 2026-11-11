@@ -5,6 +5,7 @@ import { users } from "@/db/schema";
 import { listApps } from "@/lib/apps";
 import { ago, deviceCards, requirePanel } from "@/lib/panel";
 import { getSharedPolicy, getUserPolicy } from "@/lib/policies";
+import { DeleteUserButton } from "../../delete-user-button";
 import { PairingButton } from "../../pairing-button";
 import { PolicyEditor } from "../../policy-editor";
 
@@ -41,6 +42,10 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
       <section>
         <h2>Policy</h2>
         <PolicyEditor scope="user" userId={id} initial={policy} shared={getSharedPolicy(db)} apps={listApps(db, id)} features={features} />
+      </section>
+      <section>
+        <h2>Delete</h2>
+        <DeleteUserButton userId={id} name={user.name} devices={devices.length} />
       </section>
     </>
   );

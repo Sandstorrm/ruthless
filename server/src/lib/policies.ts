@@ -4,6 +4,7 @@ import type { Db } from "@/db";
 import { policies, settings, users } from "@/db/schema";
 import type { components } from "@/generated/schema";
 import type { SharedPolicy, UserPolicy } from "./merge";
+import { notifyPolicyChanged } from "./live";
 import { hashPin, newPinSalt } from "./pin";
 import type { SharedPolicyInput, UserPolicyInput } from "./validate";
 
@@ -30,6 +31,19 @@ export function createUser(db: Db, name: string): { id: string; name: string } {
     tx.insert(users).values({ id, name, createdAt: Date.now(), bundleVersion: nextCounter(tx) }).run();
     tx.insert(policies).values({ scope: id, doc: "{}", version: 1 }).run();
     return { id, name };
+  });
+}
+
+/**
+ * Deletes a User with their devices, tokens, logs and policy. Returns false if the User does not exist.
+ * A deleted device's token stops working, so its Guard keeps enforcing the last policy it holds.
+ */
+export function deleteUser(db: Db, id: string): boolean {
+  return db.transaction((tx) => {
+    if (!tx.select().from(users).where(eq(users.id, id)).get()) return false;
+    tx.delete(policies).where(eq(policies.scope, id)).run(); // No foreign key: scope is "shared" or a user id.
+    tx.delete(users).where(eq(users.id, id)).run(); // Cascades to devices, tokens, apps and logs.
+    return true;
   });
 }
 
@@ -65,6 +79,7 @@ export function setSharedPolicy(db: Db, input: SharedPolicyInput): SharedPolicy 
       tx.update(users).set({ bundleVersion: v }).run();
     });
   });
+  notifyPolicyChanged(db);
   return getSharedPolicy(db);
 }
 
@@ -76,6 +91,7 @@ export function setUserPolicy(db: Db, userId: string, input: UserPolicyInput): U
       tx.update(users).set({ bundleVersion: nextCounter(tx) }).where(eq(users.id, userId)).run();
     });
   });
+  notifyPolicyChanged(db, userId);
   return getUserPolicy(db, userId);
 }
 

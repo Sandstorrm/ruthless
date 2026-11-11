@@ -31,5 +31,6 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.okhttp) // The live channel (WebSocket).
     testImplementation(libs.junit)
 }

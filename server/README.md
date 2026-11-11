@@ -10,6 +10,7 @@ Needs Node 22 or newer.
 cd server
 npm install
 npm run dev        # http://localhost:3000, database in server/data/ruthless.db
+npm run build && npm start   # production mode, same server as the Docker image
 npm test
 npm run typecheck
 ```
@@ -34,12 +35,15 @@ Drizzle with better-sqlite3. After editing `src/db/schema.ts`, run `npm run db:g
 
 ## API
 
+`dev` and `start` run `live-server.js`, a small wrapper that serves Next from a plain HTTP server so the live channel (a WebSocket) can be handled. Next's own `next dev` and `next start` do not serve it.
+
 Device endpoints (the Guard protocol, from `schema/openapi.yaml`), authenticated with the per-device bearer token:
 
 - `POST /v1/pair`
 - `PUT /v1/device/capabilities`
 - `PUT /v1/device/apps`: replaces the apps this device reported (id, label, launchable, system). The panel uses them for names and pickers.
 - `GET /v1/policy`
+- `GET /v1/live`: WebSocket. The server sends `{"type":"policy_changed","bundleVersion":N}` to a User's online devices whenever a policy or PIN is saved; the Guard then pulls `/v1/policy`. Pings every 30 seconds (`src/lib/live.ts`). The Guard's 5 minute pull stays as the fallback.
 - `POST /v1/logs`: stores uploaded log entries and checks the hash chain (`src/lib/logs.ts`, rules in `schema/LOGS.md`). Gaps and breaks are stored and flagged, never rejected.
 
 Admin endpoints under `/api/admin`, authenticated by session cookie (panel) or `Authorization: Bearer` (Admin app). They are not part of the Guard protocol:

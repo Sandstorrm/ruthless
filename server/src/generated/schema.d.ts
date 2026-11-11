@@ -85,6 +85,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the live channel (WebSocket).
+         * @description Upgrade to a WebSocket, authenticated with the device token in the `Authorization` header.
+         *     The server sends a `LiveMessage` whenever the device's policy bundle changes. The Guard answers by
+         *     pulling `/v1/policy`, so the message carries no policy itself. The Guard also pulls after every
+         *     (re)connect, to catch anything missed while disconnected, and keeps its periodic pull as a fallback.
+         *     The server pings every 30 seconds; a client that does not answer is dropped. Messages from the
+         *     client are ignored for now (commands and acknowledgements will use this channel later).
+         *
+         */
+        get: operations["connectLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/logs": {
         parameters: {
             query?: never;
@@ -133,6 +159,16 @@ export interface components {
              *     current_app, app_inventory.
              *      */
             features: string[];
+        };
+        /** @description Sent by the server over the live channel. */
+        LiveMessage: {
+            /** @enum {string} */
+            type: "policy_changed";
+            /**
+             * Format: int64
+             * @description The device's new `bundleVersion`.
+             */
+            bundleVersion: number;
         };
         AppInventory: {
             apps: components["schemas"]["InstalledApp"][];
@@ -485,6 +521,25 @@ export interface operations {
             };
             /** @description Unchanged. */
             304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    connectLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switching protocols. */
+            101: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -87,6 +87,21 @@ paths:
               schema: { $ref: "#/components/schemas/PolicyBundle" }
         "304": { description: Unchanged. }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/live:
+    get:
+      operationId: connectLive
+      summary: Open the live channel (WebSocket).
+      description: |
+        Upgrade to a WebSocket, authenticated with the device token in the `Authorization` header.
+        The server sends a `LiveMessage` whenever the device's policy bundle changes. The Guard answers by
+        pulling `/v1/policy`, so the message carries no policy itself. The Guard also pulls after every
+        (re)connect, to catch anything missed while disconnected, and keeps its periodic pull as a fallback.
+        The server pings every 30 seconds; a client that does not answer is dropped. Messages from the
+        client are ignored for now (commands and acknowledgements will use this channel later).
+      security: [{ deviceToken: [] }]
+      responses:
+        "101": { description: Switching protocols. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /v1/logs:
     post:
       operationId: uploadLogs
@@ -153,6 +168,18 @@ components:
             Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
             offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
             current_app, app_inventory.
+    LiveMessage:
+      type: object
+      description: Sent by the server over the live channel.
+      required: [type, bundleVersion]
+      properties:
+        type:
+          type: string
+          enum: [policy_changed]
+        bundleVersion:
+          type: integer
+          format: int64
+          description: The device's new `bundleVersion`.
     AppInventory:
       type: object
       required: [apps]

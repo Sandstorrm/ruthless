@@ -5,3 +5,5 @@ rules:
   no-unused-components: off
   info-license: off
   no-server-example.com: off
+  # /v1/live answers 101 (WebSocket upgrade), which is not a 2xx.
+  operation-2xx-response: off

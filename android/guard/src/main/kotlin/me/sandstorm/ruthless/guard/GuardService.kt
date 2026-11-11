@@ -28,18 +28,22 @@ private const val TAG = "GuardService"
 private const val CHANNEL = "guard"
 private const val NOTIFICATION_ID = 1
 private const val SYNC_INTERVAL_MS = 5 * 60 * 1000L
+private const val LIVE_RETRY_MIN_MS = 2_000L
+private const val LIVE_RETRY_MAX_MS = 60_000L
 
 /**
  * Foreground service that keeps the Guard alive. It enforces the cached policy straight away, then syncs with the
- * server every few minutes and whenever the network comes back, and re-enforces when apps are installed or removed.
+ * server every few minutes, whenever the network comes back and whenever the live channel says the policy changed, and re-enforces when apps are installed or removed.
  * [EventCollectors] writes the log; each sync uploads it.
  */
 class GuardService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncNow = Channel<Unit>(Channel.CONFLATED)
     private val enforceNow = Channel<Unit>(Channel.CONFLATED)
+    private val liveNow = Channel<Unit>(Channel.CONFLATED)
     private lateinit var sync: GuardSync
     private lateinit var collectors: EventCollectors
+    private lateinit var live: LiveChannel
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var started = false
 
@@ -55,6 +59,7 @@ class GuardService : Service() {
         }
         started = true
         sync = GuardSync(applicationContext)
+        live = LiveChannel(GuardStore(applicationContext)) { syncNow.trySend(Unit) }
         sync.grantOwnPermissions()
         watchNetwork()
         collectors = EventCollectors(this).also {
@@ -63,6 +68,7 @@ class GuardService : Service() {
         }
         scope.launch { runEnforceLoop() }
         scope.launch { runSyncLoop() }
+        scope.launch { runLiveLoop() }
         WatchdogJobService.schedule(this)
         return START_STICKY
     }
@@ -86,11 +92,22 @@ class GuardService : Service() {
         }
     }
 
+    /** Keeps the live channel up. It reconnects with a growing pause, and at once when the network returns. */
+    private suspend fun runLiveLoop() {
+        var pauseMs = LIVE_RETRY_MIN_MS
+        while (scope.isActive) {
+            pauseMs = if (live.connectAndWait()) LIVE_RETRY_MIN_MS else minOf(pauseMs * 2, LIVE_RETRY_MAX_MS)
+            withTimeoutOrNull(pauseMs) { liveNow.receive() }
+        }
+    }
+
     private fun watchNetwork() {
         val cm = getSystemService(ConnectivityManager::class.java)
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 syncNow.trySend(Unit)
+                live.drop() // The old connection may be dead without knowing it.
+                liveNow.trySend(Unit)
             }
         }
         cm.registerDefaultNetworkCallback(cb)

@@ -16,7 +16,9 @@ One Dokploy **Application** pointing at the repo.
 
 Use a named volume rather than a bind mount. The container runs as the unprivileged `node` user (uid 1000) and a fresh named volume inherits `/data` ownership from the image. A bind mount is owned by root and would need `chown 1000:1000` on the host directory.
 
-The tablets reach the server by its static local IP and the port you publish, for example `http://192.168.1.10:3000`. In Dokploy, publish the container port on the host (Advanced, Ports) or put a domain in front of it.
+Devices reach the server by its static local IP and the port you publish, for example `http://192.168.1.10:3000`. In Dokploy, publish the container port on the host (Advanced, Ports) or put a domain in front of it.
+
+The container runs `live-server.js`, not Next's standalone `server.js`, so the live channel (`/v1/live`, a WebSocket) works. Nothing to configure: it listens on the same port. If a reverse proxy sits in front, it must pass WebSocket upgrades (Traefik in Dokploy does).
 
 ## First run
 

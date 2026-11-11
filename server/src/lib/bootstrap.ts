@@ -1,5 +1,6 @@
 import { getDb } from "@/db";
 import { applyEnvReset, ensureSetupCode } from "./admin-auth";
+import { installLive } from "./live";
 import { deleteOldLogs } from "./logs";
 import { ensureSharedPolicy } from "./policies";
 
@@ -10,6 +11,7 @@ export function bootstrap(): void {
   applyEnvReset(db);
   ensureSetupCode(db);
   scheduleLogCleanup(db);
+  installLive();
   console.log(`[ruthless] Server version ${process.env.RUTHLESS_VERSION ?? "unknown"} ready.`);
 }
 

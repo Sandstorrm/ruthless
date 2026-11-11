@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/db";
 import { listApps, replaceDeviceApps } from "./apps";
 import { createPairingToken, pairDevice } from "./pairing";
-import { createUser, ensureSharedPolicy } from "./policies";
+import { createUser, deleteUser, ensureSharedPolicy, getUserPolicy } from "./policies";
 
 let db: Db;
 let ada: string;
@@ -42,5 +42,15 @@ describe("app inventory", () => {
 
   it("is empty for a User with no devices", () => {
     expect(listApps(db, createUser(db, "Bo").id)).toEqual([]);
+  });
+});
+
+describe("deleteUser", () => {
+  it("removes the User with their devices, apps and policy", () => {
+    replaceDeviceApps(db, adaTablet, [{ id: "a", label: "A", launchable: true, system: false }]);
+    expect(deleteUser(db, ada)).toBe(true);
+    expect(listApps(db)).toEqual([]);
+    expect(getUserPolicy(db, ada)).toBeUndefined();
+    expect(deleteUser(db, ada)).toBe(false);
   });
 });

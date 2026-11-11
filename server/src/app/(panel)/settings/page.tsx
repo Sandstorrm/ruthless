@@ -13,7 +13,7 @@ export default async function SettingsPage() {
       <h1>Settings</h1>
       <h2>Offline PIN</h2>
       <p className="muted">
-        One shared PIN, with an optional PIN per User. The tablet only receives a hash of it. Changing a PIN reaches tablets on their next sync.
+        One shared PIN, with an optional PIN per User. Devices only receive a hash of it. Online devices get a changed PIN within a few seconds; offline ones at their next sync.
       </p>
       <PinSettings shared={getSharedPolicy(db).pin} users={rows} />
     </>

@@ -26,6 +26,8 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=node:node /repo/server/.next/standalone ./
 COPY --from=build --chown=node:node /repo/server/.next/static ./.next/static
 COPY --from=build --chown=node:node /repo/server/drizzle ./drizzle
+# Wraps Next with a plain HTTP server so the live channel (WebSocket) can be served.
+COPY --from=build --chown=node:node /repo/server/live-server.js ./live-server.js
 # The SQLite file lives here. Mount the persistent volume at /data.
 RUN mkdir /data && chown node:node /data
 VOLUME /data
@@ -33,4 +35,4 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "server.js"]
+CMD ["node", "live-server.js"]

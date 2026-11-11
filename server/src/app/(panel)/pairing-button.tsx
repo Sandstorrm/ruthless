@@ -21,7 +21,7 @@ export function PairingButton({ userId }: { userId: string }) {
         <p className="token">
           <code>{token.pairingToken}</code>
           <br />
-          <small>One use. Expires {new Date(token.expiresAt).toLocaleString()}. Enter it on the tablet; it will not be shown again.</small>
+          <small>One use. Expires {new Date(token.expiresAt).toLocaleString()}. Enter it on the device; it will not be shown again.</small>
         </p>
       )}
     </div>

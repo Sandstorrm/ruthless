@@ -3,7 +3,8 @@ import { getDb } from "@/db";
 import { devices, users } from "@/db/schema";
 import { json, notFound, requireAdmin } from "@/lib/http";
 import { mergePolicy } from "@/lib/merge";
-import { getSharedPolicy, getUserPolicy } from "@/lib/policies";
+import { disconnectUser } from "@/lib/live";
+import { deleteUser, getSharedPolicy, getUserPolicy } from "@/lib/policies";
 
 export const dynamic = "force-dynamic";
 
@@ -24,4 +25,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     policy,
     effective: mergePolicy(getSharedPolicy(db), policy),
   });
+}
+
+/** Removes the User and everything that belongs to them: devices, tokens, logs and policy. */
+export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+  const { id } = await ctx.params;
+  if (!deleteUser(getDb(), id)) return notFound();
+  disconnectUser(id);
+  return new Response(null, { status: 204 });
 }

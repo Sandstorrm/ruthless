@@ -26,7 +26,7 @@ export function pairDevice(db: Db, pairingToken: string, now = Date.now()) {
     if (!row || !row.userId || (row.expiresAt ?? Infinity) <= now) return null;
     const deviceId = randomUUID();
     const deviceToken = newToken();
-    tx.insert(devices).values({ id: deviceId, userId: row.userId, name: row.label ?? "Tablet", pairedAt: now }).run();
+    tx.insert(devices).values({ id: deviceId, userId: row.userId, name: row.label ?? "Device", pairedAt: now }).run();
     tx.update(tokens).set({ usedAt: now, deviceId }).where(eq(tokens.id, row.id)).run();
     tx.insert(tokens).values({ kind: "device", hash: hashToken(deviceToken), userId: row.userId, deviceId, createdAt: now }).run();
     return { deviceId, userId: row.userId, deviceToken };
