@@ -1,0 +1,20 @@
+node_modules/
+.next/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.keystore
+*.jks
+.idea/
+
+.env
+.env.*
+.kotlin-gen/

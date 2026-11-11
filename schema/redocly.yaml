@@ -1,0 +1,7 @@
+extends:
+  - recommended
+rules:
+  # Commands are defined ahead of the WebSocket endpoint (Phase 2).
+  no-unused-components: off
+  info-license: off
+  no-server-example.com: off

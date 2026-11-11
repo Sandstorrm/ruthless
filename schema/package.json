@@ -1,0 +1,15 @@
+{
+  "name": "ruthless-schema",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Generates Kotlin and TypeScript types from openapi.yaml",
+  "scripts": {
+    "lint": "redocly lint openapi.yaml",
+    "gen": "node gen.mjs"
+  },
+  "devDependencies": {
+    "@openapitools/openapi-generator-cli": "2.21.0",
+    "@redocly/cli": "1.34.5",
+    "openapi-typescript": "7.9.1"
+  }
+}

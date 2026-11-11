@@ -1,0 +1,437 @@
+openapi: 3.1.0
+info:
+  title: Ruthless Guard protocol
+  version: "1"
+  description: |
+    Source of truth for the policy document, capabilities, commands and log entries.
+    Kotlin types (android/core) and TypeScript types (server, dock) are generated from this file.
+    The repo version lives in `schema/VERSION`; `info.version` here is the protocol major version only.
+
+    Merge rules for policies are in `schema/MERGE.md`. They cannot be expressed in OpenAPI.
+
+    Conventions:
+    - Timestamps are Unix epoch milliseconds (int64).
+    - Times of day are `HH:MM` in the device's local timezone, 24 hour.
+    - Apps are identified by Android package name, or the platform's equivalent id on other platforms.
+    - `x-capability` on a policy field names the capability a Guard must report for the field to apply.
+      The panel greys the field out when the device lacks it.
+servers:
+  - url: http://localhost:3000
+paths:
+  /v1/pair:
+    post:
+      operationId: pairDevice
+      summary: Pair a device using a one-time token.
+      description: The device sends the pairing token it was given. The server answers with the long-lived device token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PairRequest" }
+      responses:
+        "200":
+          description: Paired.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PairResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/device/capabilities:
+    put:
+      operationId: reportCapabilities
+      summary: Report platform, version and capabilities on connect.
+      security: [{ deviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Capabilities" }
+      responses:
+        "204": { description: Stored. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/policy:
+    get:
+      operationId: pullPolicy
+      summary: Pull the policy documents for this device.
+      description: |
+        Returns the shared and User documents unmerged. The Guard merges them itself (see MERGE.md)
+        so it can enforce offline. Send `ifVersion` to get 304 when nothing changed.
+      security: [{ deviceToken: [] }]
+      parameters:
+        - name: ifVersion
+          in: query
+          required: false
+          schema: { type: integer, format: int64 }
+          description: The `bundleVersion` the device already holds.
+      responses:
+        "200":
+          description: Current policy bundle.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PolicyBundle" }
+        "304": { description: Unchanged. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/logs:
+    post:
+      operationId: uploadLogs
+      summary: Upload queued log entries, oldest first.
+      description: |
+        The server verifies the hash chain. A gap in `seq` or a broken `hash` is stored and flagged as a tamper block.
+        Entries already stored (same `seq`) are ignored, so retries are safe.
+      security: [{ deviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LogUpload" }
+      responses:
+        "200":
+          description: Accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogUploadResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+components:
+  securitySchemes:
+    deviceToken:
+      type: http
+      scheme: bearer
+      description: The per-device token issued at pairing.
+  responses:
+    Unauthorized:
+      description: Missing or invalid token.
+  schemas:
+    # ---- pairing and capabilities ----
+    PairRequest:
+      type: object
+      required: [pairingToken]
+      properties:
+        pairingToken: { type: string }
+    PairResponse:
+      type: object
+      required: [deviceId, userId, deviceToken]
+      properties:
+        deviceId: { type: string }
+        userId: { type: string }
+        deviceToken: { type: string }
+    Platform:
+      type: string
+      enum: [android, linux]
+    Capabilities:
+      type: object
+      required: [platform, version, features]
+      properties:
+        platform: { $ref: "#/components/schemas/Platform" }
+        version:
+          type: integer
+          description: The repo version number the Guard was built from.
+        osVersion:
+          type: string
+          description: Free text, for example "Android 17 / One UI 9".
+        features:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+          description: |
+            Capability ids. Free strings, so a new Guard can report new ones without a schema change.
+            Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
+            offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
+            current_app.
+
+    # ---- policy ----
+    PolicyBundle:
+      type: object
+      description: What a device receives. The Guard merges `user` over `shared`.
+      required: [bundleVersion, userId, shared, user]
+      properties:
+        bundleVersion:
+          type: integer
+          format: int64
+          description: Changes whenever the shared policy, the User policy or the PIN changes.
+        userId: { type: string }
+        shared: { $ref: "#/components/schemas/SharedPolicy" }
+        user: { $ref: "#/components/schemas/UserPolicy" }
+        pinHash:
+          description: Hash of the effective PIN (User override, else shared). The tablet never gets the PIN itself.
+          oneOf:
+            - $ref: "#/components/schemas/PinHash"
+            - type: "null"
+    PinHash:
+      type: object
+      required: [algorithm, iterations, salt, hash]
+      properties:
+        algorithm: { type: string, enum: [pbkdf2-sha256] }
+        iterations: { type: integer }
+        salt: { type: string, description: Base64. }
+        hash: { type: string, description: Base64. }
+    PolicyCommon:
+      type: object
+      description: |
+        Settings that may appear in the shared policy and be overridden in a User policy.
+        Every field is optional. An absent field means "not set here".
+      properties:
+        showSystemApps:
+          type: boolean
+          x-capability: show_system_apps
+          description: Also manage system apps that have no launcher icon. Default false.
+        alwaysOnApps:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+          x-capability: always_on_apps
+          description: Bypass timers and penalties. A User list replaces the shared list.
+        appSettings:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/AppSettings" }
+          description: Per-app settings, keyed by app id. Merged per app.
+        dailyResetTime:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          x-capability: rules_engine
+          description: When daily counters reset. Default 04:00.
+        playStoreEnabled:
+          type: boolean
+          x-capability: play_store_toggle
+          description: Keep the Play Store unhidden regardless of docking. Default false.
+        restrictions:
+          $ref: "#/components/schemas/Restrictions"
+        rules:
+          type: array
+          x-capability: rules_engine
+          description: Merged by `id`; a User rule replaces the shared rule with the same id.
+          items: { $ref: "#/components/schemas/Rule" }
+        pin:
+          type: string
+          pattern: '^\d{4,8}$'
+          description: |
+            Server side only. The plain PIN so the admin can view it. Removed before a policy is sent to a device;
+            the device receives `pinHash` in the bundle instead.
+    SharedPolicy:
+      description: The general policy. Adds the settings that only exist here.
+      allOf:
+        - $ref: "#/components/schemas/PolicyCommon"
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, format: int64, description: Increments on every edit. }
+            mode:
+              type: string
+              enum: [whitelist, blacklist]
+              description: |
+                whitelist: only apps in `apps` are allowed. blacklist: every app is allowed except those in `apps`.
+                Default whitelist. Not overridable per User.
+            apps:
+              type: array
+              uniqueItems: true
+              items: { type: string }
+              x-capability: app_block
+            blockedBehaviour:
+              type: string
+              enum: [hidden, greyed]
+              x-capability: app_hide
+              description: What a blocked app looks like. One option for all Users. Default hidden.
+    UserPolicy:
+      description: A User's policy, merged over the shared one.
+      allOf:
+        - $ref: "#/components/schemas/PolicyCommon"
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, format: int64, description: Increments on every edit. }
+            whitelist:
+              type: array
+              uniqueItems: true
+              items: { type: string }
+              x-capability: app_block
+              description: Always allowed for this User, even if the shared policy blocks them.
+            blacklist:
+              type: array
+              uniqueItems: true
+              items: { type: string }
+              x-capability: app_block
+              description: Always blocked for this User. Wins over `whitelist` if an app is on both.
+    AppSettings:
+      type: object
+      properties:
+        quickGrantMinutes:
+          type: array
+          items: { type: integer, minimum: 1 }
+          description: Quick buttons for timed grants, for example [15, 30].
+    Restrictions:
+      type: object
+      description: Tamper protection. Merged key by key. Every field defaults to true except `allowUsbDebugging`.
+      x-capability: restrictions
+      properties:
+        blockFactoryReset: { type: boolean }
+        blockSafeMode: { type: boolean }
+        blockAddUsers: { type: boolean }
+        blockUninstallAgent: { type: boolean }
+        blockUnknownSources: { type: boolean }
+        blockVpnChanges: { type: boolean }
+        blockDateTimeChanges: { type: boolean }
+        blockAccountChanges: { type: boolean }
+        allowUsbDebugging:
+          type: boolean
+          description: Default true for now.
+
+    # ---- rules (defined now, enforced from Phase 2) ----
+    Rule:
+      type: object
+      description: |
+        Envelope for one rule. Each rule type is a self-contained module that owns the shape of `params`
+        and decodes it into its own `*Params` schema below. Unknown types are kept and ignored.
+        Known types: daily_limit (DailyLimitParams), schedule (ScheduleParams), docking (DockingParams),
+        volume_cap (VolumeCapParams).
+      required: [id, type, params]
+      properties:
+        id: { type: string, description: Stable id used for merging. }
+        type: { type: string }
+        enabled: { type: boolean, description: Default true. }
+        params: { $ref: "#/components/schemas/Params" }
+    Params:
+      type: object
+      description: Free-form object. Its shape depends on the sibling `type`.
+      additionalProperties: true
+    DailyLimitParams:
+      type: object
+      required: [app, minutes]
+      properties:
+        app: { type: string }
+        minutes: { type: integer, minimum: 0 }
+    ScheduleParams:
+      type: object
+      required: [app, days, from, to]
+      properties:
+        app: { type: string }
+        days:
+          type: array
+          items: { type: integer, minimum: 1, maximum: 7, description: "ISO weekday, 1 = Monday." }
+        from: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        to: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+    DockingParams:
+      type: object
+      required: [deadline, penalty]
+      properties:
+        deadline: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        penalty: { $ref: "#/components/schemas/Action" }
+    VolumeCapParams:
+      type: object
+      required: [maxPercent]
+      properties:
+        maxPercent: { type: integer, minimum: 0, maximum: 100 }
+        headphoneMaxPercent: { type: integer, minimum: 0, maximum: 100 }
+    Action:
+      type: object
+      description: |
+        A reusable action that any rule can trigger. Known types: subtract_time (SubtractTimeParams),
+        restricted_day (no params; only always-on apps work until the next daily reset).
+      required: [type]
+      properties:
+        type: { type: string }
+        params: { $ref: "#/components/schemas/Params" }
+    SubtractTimeParams:
+      type: object
+      required: [minutes]
+      properties:
+        minutes: { type: integer, minimum: 1 }
+
+    # ---- commands ----
+    Command:
+      type: object
+      description: |
+        A live action sent to a device. The device acknowledges each one by id.
+        Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
+        extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
+      required: [id, type, issuedAt]
+      properties:
+        id: { type: string, description: Unique per command. The ack echoes it. }
+        type: { type: string }
+        issuedAt: { type: integer, format: int64 }
+        expiresAt:
+          type: integer
+          format: int64
+          description: Optional. A device that comes online after this time ignores the command.
+        params: { $ref: "#/components/schemas/Params" }
+    AppParams:
+      type: object
+      required: [app]
+      properties:
+        app: { type: string }
+    GrantParams:
+      type: object
+      required: [app, minutes]
+      properties:
+        app: { type: string }
+        minutes: { type: integer, minimum: 1 }
+    FindItParams:
+      type: object
+      properties:
+        seconds: { type: integer, minimum: 1, description: How long to play the sound. }
+    CommandAck:
+      type: object
+      required: [commandId, status, ackedAt]
+      properties:
+        commandId: { type: string }
+        status: { type: string, enum: [done, failed, rejected, expired] }
+        detail: { type: string }
+        ackedAt: { type: integer, format: int64 }
+
+    # ---- logs ----
+    LogEntry:
+      type: object
+      required: [seq, ts, type, data, prevHash, hash]
+      properties:
+        seq:
+          type: integer
+          format: int64
+          description: Starts at 1 per device and increases by exactly 1. Never reused, even after a wipe-free reinstall.
+        ts:
+          type: integer
+          format: int64
+          description: Best-known real time in epoch ms (boot-relative clock plus last server time).
+        bootElapsedMs:
+          type: integer
+          format: int64
+          description: Milliseconds since boot (elapsedRealtime), so clock changes can be detected.
+        type:
+          type: string
+          description: |
+            Known types: heartbeat, boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
+            charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
+            command_ack, tamper. A newer Guard may send others; the server stores them as is.
+        data:
+          $ref: "#/components/schemas/Params"
+        prevHash:
+          type: string
+          description: The previous entry's `hash`. 64 zeros for seq 1.
+        hash:
+          type: string
+          description: |
+            Lowercase hex SHA-256 of the UTF-8 string
+            `{seq}|{ts}|{bootElapsedMs or 0}|{type}|{canonical data}|{prevHash}`
+            where canonical data is the RFC 8785 (JCS) serialisation of `data`.
+    LogUpload:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/LogEntry" }
+    LogUploadResult:
+      type: object
+      required: [acceptedThroughSeq, flagged]
+      properties:
+        acceptedThroughSeq:
+          type: integer
+          format: int64
+          description: Highest seq the server now holds contiguously. The device may drop entries up to here.
+        flagged:
+          type: array
+          items: { $ref: "#/components/schemas/ChainFlag" }
+    ChainFlag:
+      type: object
+      required: [kind, seq]
+      properties:
+        kind: { type: string, enum: [gap, bad_hash, bad_prev_hash, clock_moved_back] }
+        seq: { type: integer, format: int64 }
