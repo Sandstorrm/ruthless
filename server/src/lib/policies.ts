@@ -1,0 +1,103 @@
+import { eq, inArray } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import type { Db } from "@/db";
+import { policies, settings, users } from "@/db/schema";
+import type { components } from "@/generated/schema";
+import type { SharedPolicy, UserPolicy } from "./merge";
+import { hashPin, newPinSalt } from "./pin";
+import type { SharedPolicyInput, UserPolicyInput } from "./validate";
+
+export type PolicyBundle = components["schemas"]["PolicyBundle"];
+
+const SHARED = "shared";
+
+/** Next value of the global counter used for bundle versions. Call inside a transaction. */
+function nextCounter(db: Db): number {
+  const row = db.select().from(settings).where(eq(settings.key, "policy_counter")).get();
+  const next = Number(row?.value ?? 0) + 1;
+  db.insert(settings).values({ key: "policy_counter", value: String(next) })
+    .onConflictDoUpdate({ target: settings.key, set: { value: String(next) } }).run();
+  return next;
+}
+
+export function ensureSharedPolicy(db: Db): void {
+  db.insert(policies).values({ scope: SHARED, doc: "{}", version: 1 }).onConflictDoNothing().run();
+}
+
+export function createUser(db: Db, name: string): { id: string; name: string } {
+  return db.transaction((tx) => {
+    const id = randomUUID();
+    tx.insert(users).values({ id, name, createdAt: Date.now(), bundleVersion: nextCounter(tx) }).run();
+    tx.insert(policies).values({ scope: id, doc: "{}", version: 1 }).run();
+    return { id, name };
+  });
+}
+
+function readRow(db: Db, scope: string) {
+  const row = db.select().from(policies).where(eq(policies.scope, scope)).get();
+  if (!row) return undefined;
+  return { doc: JSON.parse(row.doc) as Record<string, unknown> & { pin?: string }, version: row.version, pinSalt: row.pinSalt };
+}
+
+/** Policy documents including the plain PIN. For the admin side only. */
+export function getSharedPolicy(db: Db): SharedPolicy {
+  const row = readRow(db, SHARED)!;
+  return { ...row.doc, version: row.version } as SharedPolicy;
+}
+
+export function getUserPolicy(db: Db, userId: string): UserPolicy | undefined {
+  const row = readRow(db, userId);
+  return row && ({ ...row.doc, version: row.version } as UserPolicy);
+}
+
+function write(db: Db, scope: string, input: { pin?: string }, affected: () => void) {
+  const old = readRow(db, scope)!;
+  const pinSalt = input.pin === undefined ? null : input.pin === old.doc.pin && old.pinSalt ? old.pinSalt : newPinSalt();
+  db.update(policies).set({ doc: JSON.stringify(input), version: old.version + 1, pinSalt }).where(eq(policies.scope, scope)).run();
+  affected();
+}
+
+/** Replaces the shared policy. Every User's bundle changes. Returns the new document. */
+export function setSharedPolicy(db: Db, input: SharedPolicyInput): SharedPolicy {
+  db.transaction((tx) => {
+    write(tx, SHARED, input, () => {
+      const v = nextCounter(tx);
+      tx.update(users).set({ bundleVersion: v }).run();
+    });
+  });
+  return getSharedPolicy(db);
+}
+
+/** Replaces a User's policy. Returns undefined if the User does not exist. */
+export function setUserPolicy(db: Db, userId: string, input: UserPolicyInput): UserPolicy | undefined {
+  if (!readRow(db, userId)) return undefined;
+  db.transaction((tx) => {
+    write(tx, userId, input, () => {
+      tx.update(users).set({ bundleVersion: nextCounter(tx) }).where(eq(users.id, userId)).run();
+    });
+  });
+  return getUserPolicy(db, userId);
+}
+
+/** What a device receives: both documents unmerged, the PIN replaced by its hash. */
+export function buildBundle(db: Db, userId: string): PolicyBundle | undefined {
+  const user = db.select().from(users).where(eq(users.id, userId)).get();
+  if (!user) return undefined;
+  const rows = db.select().from(policies).where(inArray(policies.scope, [SHARED, userId])).all();
+  const shared = rows.find((r) => r.scope === SHARED)!;
+  const own = rows.find((r) => r.scope === userId)!;
+  const parse = (r: typeof shared) => {
+    const { pin, ...doc } = JSON.parse(r.doc) as Record<string, unknown> & { pin?: string };
+    return { doc: { ...doc, version: r.version }, pin, salt: r.pinSalt };
+  };
+  const s = parse(shared);
+  const u = parse(own);
+  const pinSource = u.pin !== undefined ? u : s;
+  return {
+    bundleVersion: user.bundleVersion,
+    userId,
+    shared: s.doc as SharedPolicy,
+    user: u.doc as UserPolicy,
+    pinHash: pinSource.pin !== undefined && pinSource.salt ? hashPin(pinSource.pin, pinSource.salt) : null,
+  };
+}

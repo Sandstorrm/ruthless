@@ -1,0 +1,49 @@
+# server
+
+Next.js (App Router) server and Admin panel, with SQLite. Deployment is in `DEPLOY.md`.
+
+## Develop
+
+Needs Node 22 or newer.
+
+```bash
+cd server
+npm install
+npm run dev        # http://localhost:3000, database in server/data/ruthless.db
+npm test
+npm run typecheck
+```
+
+On first start with no admin password, the log prints a one-time setup code. Open `/setup`, enter it, and choose the password.
+
+## Environment
+
+| Variable | Meaning |
+|---|---|
+| `RUTHLESS_DB_PATH` | SQLite file. Default `./data/ruthless.db` (`/data/ruthless.db` in the image). |
+| `RUTHLESS_ADMIN_RESET` | Any value. Clears the admin password and sessions once per distinct value, which brings back `/setup` with a new code in the log. Remove it after setting a new password. |
+
+## Database
+
+Drizzle with better-sqlite3. After editing `src/db/schema.ts`, run `npm run db:generate` and commit the new file in `drizzle/`. Migrations apply at startup.
+
+## API
+
+Device endpoints (the Guard protocol, from `schema/openapi.yaml`), authenticated with the per-device bearer token:
+
+- `POST /v1/pair`
+- `PUT /v1/device/capabilities`
+- `GET /v1/policy`
+
+`POST /v1/logs` arrives with plan step 9.
+
+Admin endpoints under `/api/admin`, authenticated by session cookie (panel) or `Authorization: Bearer` (Admin app). They are not part of the Guard protocol:
+
+- `GET /status`, `POST /setup`, `POST /login`, `POST /logout`
+- `GET`, `POST /users`; `GET /users/{id}` (includes the merged policy); `POST /users/{id}/pairing-tokens`
+- `GET /devices`
+- `GET`, `PUT /policy/shared`; `GET`, `PUT /policy/users/{id}` (a PUT replaces the whole document; the server assigns `version`)
+
+`GET /api/health` needs no auth and reports the repo version.
+
+The merge rules in `src/lib/merge.ts` implement `schema/MERGE.md`.

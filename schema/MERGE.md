@@ -12,7 +12,7 @@ General rule: a setting that is present in the User policy wins over the shared 
 | `alwaysOnApps` | User list replaces the shared list if the User sets one (even an empty list). |
 | `appSettings` | Merged per app id. A User entry replaces the shared entry for that app only. |
 | `restrictions` | Merged key by key. |
-| `rules` | Merged by rule `id`. A User rule replaces the shared rule with the same id. `enabled: false` switches a shared rule off for that User. |
+| `rules` | Merged by rule `id`. A User rule replaces the shared rule with the same id. `enabled: false` switches a shared rule off for that User. The effective list keeps only enabled rules, in this order: shared rules (replaced in place), then User-only rules in their own order. |
 | `mode`, `apps`, `blockedBehaviour` | Shared only. A User policy cannot change them. |
 | `pin` | Never merged. The server picks the User's PIN if set, else the shared one, and sends only its hash as `pinHash`. |
 
