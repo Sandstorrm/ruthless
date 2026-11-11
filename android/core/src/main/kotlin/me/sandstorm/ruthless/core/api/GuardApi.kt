@@ -1,0 +1,71 @@
+package me.sandstorm.ruthless.core.api
+
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import me.sandstorm.ruthless.core.model.Capabilities
+import me.sandstorm.ruthless.core.model.PairRequest
+import me.sandstorm.ruthless.core.model.PairResponse
+import me.sandstorm.ruthless.core.model.PolicyBundle
+
+/** The server answered with a status the call did not expect. 401 means the token is missing or invalid. */
+class ApiException(val status: Int) : IOException("Server answered HTTP $status")
+
+sealed interface PolicyPull {
+    data class Updated(val bundle: PolicyBundle, val raw: String) : PolicyPull
+    data object NotModified : PolicyPull
+}
+
+val GuardJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+}
+
+/**
+ * Blocking client for the Guard protocol (schema/openapi.yaml). Call it off the main thread.
+ * Network failures surface as [IOException]; unexpected statuses as [ApiException].
+ */
+class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
+    private val base = baseUrl.trim().trimEnd('/')
+
+    fun pair(pairingToken: String): PairResponse {
+        val (_, body) = request("POST", "/v1/pair", GuardJson.encodeToString(PairRequest(pairingToken)), authed = false, ok = setOf(200))
+        return GuardJson.decodeFromString(body)
+    }
+
+    fun reportCapabilities(capabilities: Capabilities) {
+        request("PUT", "/v1/device/capabilities", GuardJson.encodeToString(capabilities), authed = true, ok = setOf(204))
+    }
+
+    /** Pass the `bundleVersion` the device holds to get [PolicyPull.NotModified] when nothing changed. */
+    fun pullPolicy(ifVersion: Long?): PolicyPull {
+        val path = if (ifVersion == null) "/v1/policy" else "/v1/policy?ifVersion=$ifVersion"
+        val (status, body) = request("GET", path, null, authed = true, ok = setOf(200, 304))
+        if (status == 304) return PolicyPull.NotModified
+        return PolicyPull.Updated(GuardJson.decodeFromString(body), body)
+    }
+
+    private fun request(method: String, path: String, body: String?, authed: Boolean, ok: Set<Int>): Pair<Int, String> {
+        val conn = URL(base + path).openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = method
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("Accept", "application/json")
+            if (authed) conn.setRequestProperty("Authorization", "Bearer ${deviceToken ?: throw ApiException(401)}")
+            if (body != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            }
+            val status = conn.responseCode
+            if (status !in ok) throw ApiException(status)
+            val text = if (status == 200) conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } else ""
+            return status to text
+        } finally {
+            conn.disconnect()
+        }
+    }
+}

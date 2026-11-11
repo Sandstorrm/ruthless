@@ -1,0 +1,47 @@
+# android
+
+One Gradle project, two modules so far:
+
+- **core**: generated protocol models (`schema/`), the Kotlin policy merge (`policy/`, mirrors `server/src/lib/merge.ts`) and the Guard API client (`api/`).
+- **guard**: the Guard app, running as Device Owner. `admin` comes in Phase 3.
+
+Needs a JDK (17 or newer) and the Android SDK with platform 37. Gradle 9.8 comes from the wrapper; AGP 9.5 and Kotlin 2.4.
+
+```bash
+cd android
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # gitignored
+./gradlew :core:testDebugUnitTest :guard:testDebugUnitTest
+./gradlew :guard:assembleDebug                         # guard/build/outputs/apk/debug/
+```
+
+`minSdk` is 36 (the tablets run Android 16). `targetSdk` is 37 for the Android 17 local network rules. The Guard's `versionCode` and `versionName` are the repo number in `schema/VERSION`, read at build time.
+
+## How the Guard works
+
+- `GuardService` is a foreground service. On start it enforces the cached policy, then syncs every 5 minutes and when the network returns. `WatchdogJobService` restarts it if it dies, and `BootReceiver` starts it at boot (before first unlock too).
+- `GuardSync` reports capabilities, pulls the policy with `ifVersion`, and stores whatever the server sends (the server wins). The stored bundle is enforced while offline.
+- `Enforcer` hides (`blockedBehaviour: hidden`) or suspends (`greyed`) apps the merged policy blocks, and restores them when it no longer does. `desiredStates` in `Enforcement.kt` holds the decision and is unit tested.
+- Never touched, whatever the policy says: the Guard, the home launcher(s), enabled keyboards, `android` and `com.android.systemui`.
+- On Android 17 and later the Guard grants itself `ACCESS_LOCAL_NETWORK`. On Android 16 the permission does not exist and this is skipped.
+
+## Provisioning by hand (plan step 8)
+
+The tablet needs a factory reset with no accounts. Then:
+
+```bash
+adb install -r guard/build/outputs/apk/debug/guard-debug.apk
+adb shell dpm set-device-owner me.sandstorm.ruthless.guard/.GuardAdminReceiver
+adb shell am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver \
+  -a me.sandstorm.ruthless.guard.PROVISION --es server http://HOST:PORT --es token PAIRING_TOKEN
+```
+
+Get the pairing token from `POST /api/admin/users/{id}/pairing-tokens`. The broadcast prints `OK: paired as device ...` or the reason it failed. Add `--ez force true` to pair again.
+
+## Things learned on a real tablet (SM-X610, Android 16)
+
+- Samsung preloads such as Chrome and YouTube are "disabled until used": `ApplicationInfo.enabled` is false but they have a launcher icon. The Enforcer counts them.
+- Settings has a fallback HOME activity, so only the default home app is protected, not every app that answers the HOME intent.
+- Before the first unlock a package query returns only direct-boot-aware apps unless the direct boot flags are passed. The Enforcer passes them, and never restores an app the tablet does not list, so a short list can't undo a block.
+- Android refuses `am force-stop` on the Device Owner app ("protected package").
+- Hidden apps stay hidden across reboots (it is stored by the system), so a reboot with the server down keeps everything blocked.
+- Allow Settings in the policy while testing, or Wireless debugging can't be re-enabled on the tablet.

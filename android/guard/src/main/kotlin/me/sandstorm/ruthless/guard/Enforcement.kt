@@ -1,0 +1,47 @@
+package me.sandstorm.ruthless.guard
+
+import me.sandstorm.ruthless.core.model.SharedPolicy
+import me.sandstorm.ruthless.core.policy.AppAccess
+import me.sandstorm.ruthless.core.policy.EffectivePolicy
+import me.sandstorm.ruthless.core.policy.appAccess
+import me.sandstorm.ruthless.core.policy.isManageable
+
+/** An installed app as the Enforcer sees it. No Android types, so the decision below is unit testable. */
+data class Candidate(val packageName: String, val hasLauncherIcon: Boolean, val isSystem: Boolean)
+
+/** What an app should look like on the tablet. */
+enum class Desired {
+    /** Visible and launchable. */
+    ALLOWED,
+    /** Blocked and hidden from the launcher (`blockedBehaviour: hidden`). */
+    HIDDEN,
+    /** Blocked, shown greyed out (`blockedBehaviour: greyed`). */
+    SUSPENDED,
+}
+
+/**
+ * Decides the desired state of every manageable app (schema/MERGE.md, "App access").
+ * Apps in [protected] are never touched: the Guard itself and anything the tablet needs to stay usable.
+ * Always-on apps only bypass timers and penalties, which do not exist yet, so they do not change anything here.
+ */
+fun desiredStates(policy: EffectivePolicy, candidates: Collection<Candidate>, protected: Set<String>): Map<String, Desired> {
+    val blocked = when (policy.blockedBehaviour) {
+        SharedPolicy.BlockedBehaviour.HIDDEN -> Desired.HIDDEN
+        SharedPolicy.BlockedBehaviour.GREYED -> Desired.SUSPENDED
+    }
+    val result = HashMap<String, Desired>()
+    for (c in candidates) {
+        if (c.packageName in protected) continue
+        if (!isManageable(policy, c.hasLauncherIcon, c.isSystem)) continue
+        result[c.packageName] = if (appAccess(policy, c.packageName) == AppAccess.BLOCKED) blocked else Desired.ALLOWED
+    }
+    return result
+}
+
+/**
+ * Apps we blocked earlier that should go back to normal: the tablet lists them, but the policy no longer manages them.
+ * An app the tablet does not list right now is left alone, so a query that comes back short (early in boot, say)
+ * can never undo a block.
+ */
+fun restorable(touched: Set<String>, listed: Set<String>, managed: Set<String>): List<String> =
+    touched.filter { it in listed && it !in managed }

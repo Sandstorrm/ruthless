@@ -1,0 +1,35 @@
+import java.io.File
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+// One whole number for the entire repo, in schema/VERSION.
+val repoVersion = File(rootDir.parentFile, "schema/VERSION").readText().trim().toInt()
+
+android {
+    namespace = "me.sandstorm.ruthless.guard"
+    compileSdk { version = release(37) }
+    defaultConfig {
+        applicationId = "me.sandstorm.ruthless.guard"
+        minSdk = 36
+        targetSdk = 37
+        versionCode = repoVersion
+        versionName = repoVersion.toString()
+        buildConfigField("int", "REPO_VERSION", repoVersion.toString())
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(libs.kotlinx.coroutines.android)
+    testImplementation(libs.junit)
+}
