@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, sqliteOf, type Db } from "@/db";
+import { devices } from "@/db/schema";
 import { authenticateDevice } from "./device-auth";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
@@ -20,6 +21,14 @@ describe("pairing", () => {
     const paired = pairDevice(db, pairingToken)!;
     expect(paired.userId).toBe(userId);
     expect(authenticateDevice(db, req(paired.deviceToken))).toEqual({ deviceId: paired.deviceId, userId });
+  });
+
+  it("gives the device the name and icon chosen with the token, and a tablet icon otherwise", () => {
+    const named = pairDevice(db, createPairingToken(db, userId, { deviceName: "Ada laptop", deviceIcon: "laptop" }).pairingToken)!;
+    const plain = pairDevice(db, createPairingToken(db, userId).pairingToken)!;
+    const rows = db.select().from(devices).all();
+    expect(rows.find((d) => d.id === named.deviceId)).toMatchObject({ name: "Ada laptop", icon: "laptop" });
+    expect(rows.find((d) => d.id === plain.deviceId)).toMatchObject({ name: "Device", icon: "tablet" });
   });
 
   it("works only once", () => {

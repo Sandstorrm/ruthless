@@ -1,8 +1,13 @@
 import Link from "next/link";
-import { eq } from "drizzle-orm";
+import { AutoSubmitForm } from "@/app/controls";
+import { Icon } from "@/app/icons";
 import { users } from "@/db/schema";
 import { listFlags, listLogs } from "@/lib/logs";
-import { deviceCards, requirePanel } from "@/lib/panel";
+import { LocalTime } from "@/app/local-time";
+import { listApps } from "@/lib/apps";
+import { describeEvent, eventLabel, EVENT_TYPES } from "@/lib/log-format";
+import { deviceCards, readPrefs, requirePanel } from "@/lib/panel";
+import { PageHero } from "../page-hero";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +25,12 @@ const KINDS = {
 export default async function LogsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const db = await requirePanel();
+  const prefs = await readPrefs();
+  const labels = new Map(listApps(db).map((a) => [a.id, a.label]));
+  const appName = (pkg: string) => {
+    const label = labels.get(pkg);
+    return !label || label === pkg ? pkg : prefs.showPackages ? `${label} (${pkg})` : label;
+  };
   const userId = first(sp.userId);
   const deviceId = first(sp.deviceId);
   const type = first(sp.type);
@@ -39,8 +50,8 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <h1>Logs</h1>
-      <form className="filters" method="GET">
+      <PageHero title="Logs" tone="secondary" kind="logs">Everything the tablets report, newest first. Pick a User or an event type to narrow it down.</PageHero>
+      <AutoSubmitForm className="filters" method="GET">
         <select name="userId" defaultValue={userId ?? ""}>
           <option value="">All Users</option>
           {allUsers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
@@ -51,42 +62,51 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
         </select>
         <select name="type" defaultValue={type ?? ""}>
           <option value="">All events</option>
-          {["tamper", "app_usage", "app_installed", "app_removed", "screen_on", "screen_off", "charging_start", "charging_stop", "network_changed", "policy_applied", "boot", "heartbeat"].map((t) => <option key={t} value={t}>{t}</option>)}
+          {EVENT_TYPES.map((t) => <option key={t} value={t}>{eventLabel(t)}</option>)}
         </select>
-        <input type="search" name="q" defaultValue={text ?? ""} placeholder="Search events" />
+        <label className="search"><Icon name="search" /><input type="search" name="q" defaultValue={text ?? ""} placeholder="Search events" aria-label="Search events" /></label>
         <button>Search</button>
         <Link href="/logs" className="secondary">Reset</Link>
-      </form>
+      </AutoSubmitForm>
 
       {flags.length > 0 && (
-        <section className="alert">
-          <strong>Log chain problems</strong>
-          <p className="muted">The log chain on these devices has a gap or a break. The entries are kept, because a broken chain is worth reading.</p>
-          <ul>
-            {flags.map((f) => (
-              <li key={f.id}>
-                {names.get(f.userId) ?? "?"}: {KINDS[f.kind]} at entry {f.seq}, found {new Date(f.createdAt).toLocaleString()}
-              </li>
-            ))}
-          </ul>
+        <section className="alert" role="alert">
+          <Icon name="alert" />
+          <div>
+            <strong>Log chain problems</strong>
+            <p>The log chain on these devices has a gap or a break. The entries are kept, because a broken chain is worth reading.</p>
+            <ul>
+              {flags.map((f) => (
+                <li key={f.id}>
+                  {names.get(f.userId) ?? "?"}: {KINDS[f.kind]} at entry {f.seq}, found <LocalTime ts={f.createdAt} />
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       )}
 
-      <table>
+      <div className="table-wrap"><table className="log-table">
         <thead><tr><th>Time</th><th>User</th><th>Event</th><th>Details</th></tr></thead>
         <tbody>
-          {shown.map((e) => (
-            <tr key={`${e.deviceId}-${e.seq}`} className={e.type === "tamper" ? "tamper" : undefined}>
-              <td className="nowrap">{new Date(e.ts).toLocaleString()}</td>
-              <td>{names.get(e.userId) ?? "?"}<small className="muted"> {e.deviceName}</small></td>
-              <td>{e.type}</td>
-              <td><code>{Object.keys(e.data).length ? JSON.stringify(e.data) : ""}</code></td>
-            </tr>
-          ))}
+          {shown.map((e) => {
+            const d = describeEvent(e.type, e.data, appName);
+            return (
+              <tr key={`${e.deviceId}-${e.seq}`} className={d.tone === "bad" ? "tamper" : undefined}>
+                <td className="nowrap"><LocalTime ts={e.ts} /></td>
+                <td>{names.get(e.userId) ?? "?"}<small className="muted"> {e.deviceName}</small></td>
+                <td><span className={d.tone === "bad" ? "chip bad" : d.tone === "quiet" ? "chip" : "chip info"}>{d.label}</span></td>
+                <td className="log-details">
+                  {d.summary}
+                  {Object.keys(e.data).length > 0 && <details className="raw"><summary>Raw</summary><code>{JSON.stringify(e.data)}</code></details>}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
-      </table>
-      {shown.length === 0 && <p className="muted">No events match.</p>}
-      {more && <p><Link href={nextHref}>Older events</Link></p>}
+      </table></div>
+      {shown.length === 0 && <div className="empty"><strong>No events match</strong><span>Try a different User, device or search.</span></div>}
+      {more && <p><Link href={nextHref} className="secondary">Older events</Link></p>}
     </>
   );
 }

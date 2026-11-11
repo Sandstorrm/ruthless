@@ -32,11 +32,14 @@ export function AuthForm({ mode }: { mode: "setup" | "login" }) {
 
   return (
     <form onSubmit={submit}>
-      {mode === "setup" && <input name="code" placeholder="Setup code from the server log" autoComplete="off" required />}
-      <input name="password" type="password" placeholder={mode === "setup" ? "New password (8+ characters)" : "Password"} minLength={mode === "setup" ? 8 : undefined} autoComplete={mode === "setup" ? "new-password" : "current-password"} required />
-      {mode === "setup" && <input name="confirm" type="password" placeholder="New password again" autoComplete="new-password" required />}
-      <button disabled={busy}>{mode === "setup" ? "Set password" : "Log in"}</button>
-      {error && <p className="error">{error}</p>}
+      {mode === "setup" && <label className="field"><input name="code" placeholder=" " autoComplete="off" required /><span>Setup code from the server log</span></label>}
+      <label className="field">
+        <input name="password" type="password" placeholder=" " minLength={mode === "setup" ? 8 : undefined} autoComplete={mode === "setup" ? "new-password" : "current-password"} autoFocus={mode === "login"} required />
+        <span>{mode === "setup" ? "New password (8+ characters)" : "Password"}</span>
+      </label>
+      {mode === "setup" && <label className="field"><input name="confirm" type="password" placeholder=" " autoComplete="new-password" required /><span>New password again</span></label>}
+      <button disabled={busy}>{busy ? "Please wait…" : mode === "setup" ? "Set password" : "Log in"}</button>
+      {error && <p className="error" role="alert">{error}</p>}
     </form>
   );
 }

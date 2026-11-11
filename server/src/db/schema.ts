@@ -1,4 +1,5 @@
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { DEVICE_ICONS } from "@/lib/device-icons";
 
 // All timestamps are Unix epoch milliseconds, as in the protocol schema.
 
@@ -14,6 +15,8 @@ export const devices = sqliteTable("devices", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  /** What the panel draws for it: phone, tablet, laptop or desktop. Chosen when the pairing token is made. */
+  icon: text("icon", { enum: DEVICE_ICONS }).notNull().default("tablet"),
   platform: text("platform"),
   version: integer("version"),
   osVersion: text("os_version"),
@@ -43,6 +46,8 @@ export const tokens = sqliteTable(
     userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
     deviceId: text("device_id").references(() => devices.id, { onDelete: "cascade" }),
     label: text("label"),
+    /** For pairing tokens: the icon the new device gets. */
+    deviceIcon: text("device_icon", { enum: DEVICE_ICONS }),
     createdAt: integer("created_at").notNull(),
     expiresAt: integer("expires_at"),
     usedAt: integer("used_at"),

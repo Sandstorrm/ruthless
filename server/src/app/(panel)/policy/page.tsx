@@ -1,18 +1,20 @@
 import { listApps } from "@/lib/apps";
-import { deviceCards, requirePanel } from "@/lib/panel";
+import { deviceCards, readPrefs, requirePanel } from "@/lib/panel";
 import { getSharedPolicy } from "@/lib/policies";
+import { PageHero } from "../page-hero";
 import { PolicyEditor } from "../policy-editor";
 
 export const dynamic = "force-dynamic";
 
 export default async function SharedPolicyPage() {
   const db = await requirePanel();
+  const { showPackages } = await readPrefs();
   const features = [...new Set(deviceCards(db).flatMap((d) => d.features))];
+  const policy = getSharedPolicy(db);
   return (
     <>
-      <h1>Shared policy</h1>
-      <p className="muted">Applies to every User. A User&apos;s own policy is merged over it.</p>
-      <PolicyEditor scope="shared" initial={getSharedPolicy(db)} apps={listApps(db)} features={features} />
+      <PageHero title="Shared policy" tone="tertiary" kind="policy">Applies to every User. A User&apos;s own policy is merged over it.</PageHero>
+      <PolicyEditor scope="shared" initial={policy} apps={listApps(db)} features={features} showPackages={showPackages} pin={{ scope: "shared", label: "Everyone", value: policy.pin, hint: "Opens the offline panel on every tablet, unless a User has their own." }} />
     </>
   );
 }

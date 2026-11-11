@@ -3,9 +3,13 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { users } from "@/db/schema";
 import { listApps } from "@/lib/apps";
-import { ago, deviceCards, requirePanel } from "@/lib/panel";
+import { deviceCards, readPrefs, requirePanel } from "@/lib/panel";
 import { getSharedPolicy, getUserPolicy } from "@/lib/policies";
+import { Avatar } from "@/app/avatar";
+import { Icon } from "@/app/icons";
 import { DeleteUserButton } from "../../delete-user-button";
+import { DeviceRow } from "../../device-row";
+import { PageHero } from "../../page-hero";
 import { PairingButton } from "../../pairing-button";
 import { PolicyEditor } from "../../policy-editor";
 
@@ -14,6 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const db = await requirePanel();
+  const { showPackages } = await readPrefs();
   const user = db.select().from(users).where(eq(users.id, id)).get();
   const policy = getUserPolicy(db, id);
   if (!user || !policy) notFound();
@@ -21,32 +26,25 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const features = [...new Set(devices.flatMap((d) => d.features))];
   return (
     <>
-      <h1>{user.name}</h1>
-      <section>
-        <h2>Devices</h2>
-        {devices.length === 0 && <p className="muted">No devices yet.</p>}
-        {devices.map((d) => (
-          <div className="device" key={d.id}>
-            <span className={d.online ? "dot on" : "dot"} />
-            <span>{d.name}</span>
-            <small className="muted">
-              {d.online ? "online" : `seen ${ago(d.lastSeenAt)}`}
-              {d.osVersion && ` · ${d.osVersion}`}
-              {d.version !== null && ` · v${d.version}`}
-            </small>
-          </div>
-        ))}
-        <PairingButton userId={id} />
-        <p><Link href={`/logs?userId=${id}`}>Logs for {user.name}</Link></p>
+      <Link href="/" className="crumb"><Icon name="back" />Home</Link>
+      <PageHero title={user.name} kind="user" seed={user.name} icon={<Avatar name={user.name} />}>
+        {devices.length === 0 ? "No devices paired yet." : `${devices.length} ${devices.length === 1 ? "device" : "devices"}, ${devices.filter((d) => d.online).length} online.`}
+      </PageHero>
+      <h2>Devices</h2>
+      <section className="card">
+        <div className="devices">
+          {devices.length === 0 && <p className="muted">No devices yet.</p>}
+          {devices.map((d) => <DeviceRow key={d.id} device={d} detail="os" />)}
+        </div>
+        <div className="card-actions">
+          <PairingButton userId={id} />
+          <Link href={`/logs?userId=${id}`} className="secondary"><Icon name="logs" />Logs for {user.name}</Link>
+        </div>
       </section>
-      <section>
-        <h2>Policy</h2>
-        <PolicyEditor scope="user" userId={id} initial={policy} shared={getSharedPolicy(db)} apps={listApps(db, id)} features={features} />
-      </section>
-      <section>
-        <h2>Delete</h2>
-        <DeleteUserButton userId={id} name={user.name} devices={devices.length} />
-      </section>
+      <h2>Policy</h2>
+      <PolicyEditor scope="user" userId={id} initial={policy} shared={getSharedPolicy(db)} apps={listApps(db, id)} features={features} showPackages={showPackages} pin={{ scope: id, label: user.name, value: policy.pin, hint: `Replaces the shared PIN for ${user.name}. Unset, they use the shared one.` }} />
+      <h2>Delete</h2>
+      <DeleteUserButton userId={id} name={user.name} devices={devices.length} />
     </>
   );
 }

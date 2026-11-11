@@ -1,9 +1,12 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Icon } from "@/app/icons";
+import { useToast } from "@/app/toast";
 
 export function AddUserForm() {
   const router = useRouter();
+  const toast = useToast();
   const [error, setError] = useState("");
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -14,6 +17,7 @@ export function AddUserForm() {
     if (res.ok) {
       form.reset();
       setError("");
+      toast(`Added ${name}.`);
       router.refresh();
     } else {
       setError(res.status === 409 ? "A User with that name already exists." : "Could not add the User.");
@@ -21,10 +25,13 @@ export function AddUserForm() {
   }
 
   return (
-    <form className="inline" onSubmit={submit}>
-      <input name="name" placeholder="New User's name" maxLength={100} required />
-      <button>Add User</button>
-      {error && <span className="error">{error}</span>}
-    </form>
+    <div className="add-user">
+      <h3>Add a User</h3>
+      <form className="inline" onSubmit={submit}>
+        <label className="field"><input name="name" placeholder=" " maxLength={100} required /><span>Name</span></label>
+        <button><Icon name="plus" />Add User</button>
+        {error && <span className="error" role="alert">{error}</span>}
+      </form>
+    </div>
   );
 }

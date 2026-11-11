@@ -1,21 +1,27 @@
-import { users } from "@/db/schema";
+import { cookies } from "next/headers";
 import { requirePanel } from "@/lib/panel";
-import { getSharedPolicy, getUserPolicy } from "@/lib/policies";
-import { PinSettings } from "./pin-settings";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { LogoutButton } from "../logout-button";
+import { PageHero } from "../page-hero";
+import { AppearanceSettings } from "./appearance-settings";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const db = await requirePanel();
-  const rows = db.select().from(users).orderBy(users.name).all().map((u) => ({ scope: u.id, label: u.name, pin: getUserPolicy(db, u.id)?.pin }));
+  await requirePanel();
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <>
-      <h1>Settings</h1>
-      <h2>Offline PIN</h2>
-      <p className="muted">
-        One shared PIN, with an optional PIN per User. Devices only receive a hash of it. Online devices get a changed PIN within a few seconds; offline ones at their next sync.
-      </p>
-      <PinSettings shared={getSharedPolicy(db).pin} users={rows} />
+      <PageHero title="Settings" tone="blend" kind="settings">Make the panel yours, and sign out.</PageHero>
+      <h2>Appearance</h2>
+      <AppearanceSettings initial={theme} />
+      <h2>Session</h2>
+      <div className="card">
+        <div className="setting">
+          <div><strong>Signed in as admin</strong><small>Ruthless version {process.env.RUTHLESS_VERSION}</small></div>
+          <LogoutButton />
+        </div>
+      </div>
     </>
   );
 }

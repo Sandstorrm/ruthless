@@ -19,7 +19,9 @@ On first start with no admin password, the log prints a one-time setup code. Ope
 
 ## Admin panel
 
-Part of the Next.js app, behind the admin login. Pages: Home (`/`), shared policy (`/policy`), a User and their policy (`/users/{id}`), Logs (`/logs`) and Settings (`/settings`, the offline PIN). Pages read the database directly; the buttons call the `/api/admin` endpoints below. Policy editors only touch the fields they show, and send back the rest of the document unchanged.
+Part of the Next.js app, behind the admin login. Pages: Home (`/`), shared policy (`/policy`), a User and their policy (`/users/{id}`), Logs (`/logs`) and Settings (`/settings`: appearance and log out). The offline PIN is a row in the policy settings card on the shared policy page (everyone) and on each User's page (their override); Change opens a dialog. "Package names" is a switch in the policy editor. Pages read the database directly; the buttons call the `/api/admin` endpoints below. Policy editors only touch the fields they show, and send back the rest of the document unchanged.
+
+The look is Material 3 Expressive, hand-written in `src/app/globals.css` with no UI library. Color roles are generated from a seed color with `@material/material-color-utilities` (`src/lib/theme.ts`) and emitted by the root layout from the `ruthless-theme` cookie, so Settings > Appearance can change light, dark or system, the palette style and the seed color, per browser, with no flash on load. Roboto Flex (weight and width axes) is self-hosted through `@fontsource-variable/roboto-flex`. Shared pieces: `controls.tsx` (button group, switch row), `toast.tsx`, `confirm-dialog.tsx`, `icons.tsx`, `avatar.tsx` (lobed shapes), `app-icon.tsx` (each app morphs into its own outline on hover, made from its package name in `src/lib/app-shape.ts`) and `(panel)/page-hero.tsx`. The animated shapes behind each header (gear for Settings, house for Home, shield and padlock for Policy, document and clock for Logs, the User's own avatar shape on their page) are made in `src/lib/hero-shapes.ts` and drawn by `hero-blobs.tsx`; the device icons are Tabler's `device-mobile`, `device-ipad-horizontal`, `device-laptop` and `device-desktop`. The browser tab icon is `src/app/icon.svg`; the panel itself has no logo, and Log out is in Settings. Display preferences (`ruthless-prefs` cookie, for example show package names, off by default) are in Settings too.
 
 ## Environment
 
@@ -49,7 +51,7 @@ Device endpoints (the Guard protocol, from `schema/openapi.yaml`), authenticated
 Admin endpoints under `/api/admin`, authenticated by session cookie (panel) or `Authorization: Bearer` (Admin app). They are not part of the Guard protocol:
 
 - `GET /status`, `POST /setup`, `POST /login`, `POST /logout`
-- `GET`, `POST /users`; `GET /users/{id}` (includes the merged policy); `POST /users/{id}/pairing-tokens`
+- `GET`, `POST /users`; `GET /users/{id}` (includes the merged policy); `POST /users/{id}/pairing-tokens` (optional body `deviceName` and `deviceIcon`: `phone`, `tablet`, `laptop` or `desktop`; the device that pairs gets them, with `tablet` as the default icon)
 - `GET /devices`
 - `GET /apps?userId=`: apps reported by the User's devices (all devices without `userId`), by name
 - `GET /logs?userId=&deviceId=&type=&q=&since=&before=&limit=`: entries newest first, plus the chain flags

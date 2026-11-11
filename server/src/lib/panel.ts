@@ -5,9 +5,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb, type Db } from "@/db";
 import { devices, users } from "@/db/schema";
+import type { DeviceIcon } from "./device-icons";
 import { isSetUp, SESSION_COOKIE, validSession } from "./admin-auth";
 import { isLive } from "./live";
 import { listFlags, listLogs } from "./logs";
+import { parsePrefs, PREFS_COOKIE, type Prefs } from "./prefs";
 
 /** Sends the visitor to setup or login when they cannot see the panel. Call it at the top of every panel page. */
 export async function requirePanel(): Promise<Db> {
@@ -17,12 +19,18 @@ export async function requirePanel(): Promise<Db> {
   return db;
 }
 
+/** The panel display preferences from this browser's cookie. */
+export async function readPrefs(): Promise<Prefs> {
+  return parsePrefs((await cookies()).get(PREFS_COOKIE)?.value);
+}
+
 /** The Guard syncs every 5 minutes, so a device not heard from for two intervals is offline. */
 export const ONLINE_WITHIN_MS = 11 * 60 * 1000;
 
 export interface DeviceCard {
   id: string;
   name: string;
+  icon: DeviceIcon;
   version: number | null;
   osVersion: string | null;
   features: string[];
@@ -44,7 +52,7 @@ export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCa
   return rows.map((d) => {
     const beat = listLogs(db, { deviceId: d.id, type: "heartbeat", limit: 1 })[0]?.data;
     return {
-      id: d.id, name: d.name, version: d.version, osVersion: d.osVersion, features: JSON.parse(d.features) as string[],
+      id: d.id, name: d.name, icon: d.icon, version: d.version, osVersion: d.osVersion, features: JSON.parse(d.features) as string[],
       lastSeenAt: d.lastSeenAt, online: isLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < ONLINE_WITHIN_MS),
       batteryPercent: typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined,
       charging: typeof beat?.charging === "boolean" ? beat.charging : undefined,

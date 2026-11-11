@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { describeEvent, duration } from "./log-format";
+
+const app = (pkg: string) => (pkg === "com.duolingo" ? "Duolingo" : pkg);
+
+describe("describeEvent", () => {
+  it("says how long an app was used", () => {
+    const d = describeEvent("app_usage", { package: "com.duolingo", startTs: 0, endTs: 1, durationMs: 15 * 60_000 }, app);
+    expect(d).toEqual({ label: "App used", summary: "Duolingo for 15 min", tone: "info" });
+  });
+
+  it("explains tamper kinds in words and marks them bad", () => {
+    expect(describeEvent("tamper", { kind: "time_changed", deltaMs: -3_600_000 }, app)).toMatchObject({ tone: "bad", summary: "The clock was moved back by 1 h." });
+    expect(describeEvent("tamper", { kind: "usb_debugging_changed", enabled: true }, app).summary).toBe("USB debugging was turned on.");
+  });
+
+  it("describes battery, charging and network events", () => {
+    expect(describeEvent("heartbeat", { batteryPercent: 60, charging: true, online: true }, app).summary).toBe("Battery 60%, charging");
+    expect(describeEvent("charging_start", { batteryPercent: 40, plugged: "usb" }, app).summary).toBe("Plugged in (usb) at 40%");
+    expect(describeEvent("network_changed", { connected: true, transport: "wifi" }, app).summary).toBe("Connected over Wi-Fi");
+  });
+
+  it("falls back to key: value pairs for types it does not know", () => {
+    expect(describeEvent("new_thing", { a: 1, b: "x" }, app)).toEqual({ label: "New thing", summary: "a: 1 · b: x", tone: "quiet" });
+  });
+
+  it("formats durations", () => {
+    expect([duration(5_000), duration(90_000), duration(3_900_000), duration(7_200_000)]).toEqual(["5 s", "2 min", "1 h 5 min", "2 h"]);
+  });
+});

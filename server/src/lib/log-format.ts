@@ -1,0 +1,98 @@
+// Turns a log entry into words for the Logs page. The event types and their `data` are in schema/LOGS.md.
+// A newer Guard may send types this does not know; those fall back to "key: value" pairs.
+
+export type EventTone = "info" | "bad" | "quiet";
+
+export interface Described {
+  label: string;
+  summary: string;
+  tone: EventTone;
+}
+
+const LABELS: Record<string, string> = {
+  heartbeat: "Heartbeat",
+  boot: "Boot",
+  policy_applied: "Policy applied",
+  app_usage: "App used",
+  screen_on: "Screen on",
+  screen_off: "Screen off",
+  charging_start: "Charging",
+  charging_stop: "Unplugged",
+  app_installed: "App installed",
+  app_removed: "App removed",
+  network_changed: "Network",
+  app_blocked_attempt: "Blocked app opened",
+  pin_attempt: "PIN attempt",
+  command_ack: "Command done",
+  tamper: "Tamper",
+};
+
+/** Event types in the order the filter lists them. */
+export const EVENT_TYPES = Object.keys(LABELS);
+
+export const eventLabel = (type: string) => LABELS[type] ?? type.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+export function duration(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+}
+
+const TAMPER: Record<string, (d: Data) => string> = {
+  time_changed: (d) => `The clock was moved ${num(d.deltaMs) !== undefined && num(d.deltaMs)! < 0 ? "back" : "forward"} by ${duration(Math.abs(num(d.deltaMs) ?? 0))}.`,
+  usb_debugging_changed: (d) => `USB debugging was turned ${d.enabled ? "on" : "off"}.`,
+  user_count_changed: (d) => `Android users changed from ${d.previous} to ${d.count}.`,
+  boots_without_guard: (d) => `The tablet restarted ${d.missed} ${d.missed === 1 ? "time" : "times"} without the Guard noticing (safe mode, or the Guard was stopped).`,
+  guard_gap: (d) => `The Guard stopped logging for ${duration(num(d.gapMs) ?? 0)}.`,
+  admin_disabled: () => "The Guard's device admin was turned off.",
+};
+
+type Data = Record<string, unknown>;
+const num = (v: unknown) => (typeof v === "number" ? v : undefined);
+const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+
+/** `app` turns a package name into what to show for it (its name, and the package too when the panel is set to show them). */
+export function describeEvent(type: string, data: Data, app: (pkg: string) => string): Described {
+  const label = eventLabel(type);
+  const pkg = str(data.package);
+  const quiet = (summary: string): Described => ({ label, summary, tone: "quiet" });
+  const info = (summary: string): Described => ({ label, summary, tone: "info" });
+  switch (type) {
+    case "heartbeat":
+      return quiet([num(data.batteryPercent) !== undefined && `Battery ${data.batteryPercent}%${data.charging ? ", charging" : ""}`, data.online === false && "offline"].filter(Boolean).join(", "));
+    case "boot":
+      return quiet(num(data.bootCount) !== undefined ? `Boot number ${data.bootCount}` : "");
+    case "policy_applied":
+      return info(num(data.bundleVersion) !== undefined ? `Policy version ${data.bundleVersion}` : "");
+    case "app_usage":
+      if (pkg) return info(`${app(pkg)} for ${duration(num(data.durationMs) ?? 0)}`);
+      break;
+    case "screen_on":
+    case "screen_off":
+      return info("");
+    case "charging_start":
+      return info(`Plugged in${str(data.plugged) && data.plugged !== "none" ? ` (${data.plugged})` : ""}${num(data.batteryPercent) !== undefined ? ` at ${data.batteryPercent}%` : ""}`);
+    case "charging_stop":
+      return info(num(data.batteryPercent) !== undefined ? `At ${data.batteryPercent}%` : "");
+    case "app_installed":
+      if (pkg) return info(`${app(pkg)} ${data.replaced ? "was updated" : "was installed"}`);
+      break;
+    case "app_removed":
+      if (pkg) return info(`${app(pkg)} was removed`);
+      break;
+    case "network_changed":
+      return info(data.connected === false ? "Disconnected" : `Connected${str(data.transport) && data.transport !== "none" ? ` over ${data.transport === "wifi" ? "Wi-Fi" : data.transport}` : ""}`);
+    case "tamper": {
+      const kind = str(data.kind) ?? "";
+      return { label, summary: TAMPER[kind]?.(data) ?? pairs(data), tone: "bad" };
+    }
+  }
+  return { label, summary: pairs(data), tone: "quiet" };
+}
+
+function pairs(data: Data): string {
+  return Object.entries(data).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`).join(" · ");
+}

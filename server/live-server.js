@@ -17,6 +17,7 @@ const port = parseInt(process.env.PORT, 10) || 3000;
 const hostname = process.env.HOSTNAME || "0.0.0.0";
 const app = require("next")({ dev, dir, hostname, port });
 const handle = app.getRequestHandler();
+const nextUpgrade = () => app.getUpgradeHandler(); // Next's own websockets: the dev server's hot reload
 
 app.prepare().then(() => {
   const server = http.createServer((req, res) => handle(req, res));
@@ -24,6 +25,7 @@ app.prepare().then(() => {
     socket.on("error", () => socket.destroy());
     const upgrade = globalThis.__ruthlessLiveUpgrade;
     if (req.url && new URL(req.url, "http://localhost").pathname === "/v1/live" && upgrade) upgrade(req, socket, head);
+    else if (dev) nextUpgrade()(req, socket, head);
     else socket.destroy();
   });
   server.listen(port, hostname, () => console.log(`[ruthless] Listening on http://${hostname}:${port}`));
