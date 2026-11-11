@@ -8,6 +8,7 @@ One Dokploy **Application** pointing at the repo.
 | Build type | Dockerfile |
 | Build path (context) | `/` (the repo root, so the build can read `schema/VERSION`) |
 | Dockerfile path | `server/Dockerfile` |
+| Docker context path | `.` (must be set: when empty, Dokploy uses the Dockerfile's folder, `server/`, as the context, and `COPY server` and `COPY schema/VERSION` fail) |
 | Watch paths | `server/**` and `schema/**` (so Android-only pushes do not redeploy) |
 | Container port | `3000` |
 | Volume | A **Volume Mount** (a named Docker volume), mount path `/data` |
