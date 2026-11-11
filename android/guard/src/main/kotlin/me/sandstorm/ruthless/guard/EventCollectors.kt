@@ -1,0 +1,272 @@
+package me.sandstorm.ruthless.guard
+
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.Log
+import me.sandstorm.ruthless.core.policy.mergePolicy
+
+private const val TAG = "GuardCollectors"
+
+const val HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000L
+
+/** A wall-clock jump bigger than this between two checks counts as someone setting the clock. */
+private const val CLOCK_JUMP_MS = 2 * 60 * 1000L
+/** Sessions shorter than this are not worth an entry. */
+private const val MIN_SESSION_MS = 1_000L
+
+/**
+ * Watches the tablet and writes what it sees to the [EventLog]: screen, charging, installs, network, app usage,
+ * heartbeats and the tamper signs the Guard can detect itself (schema/LOGS.md). Started and stopped by the service.
+ * Everything here logs and carries on: nothing may throw into the service.
+ */
+class EventCollectors(private val context: Context) {
+    private val store = GuardStore(context)
+    private val owner = DeviceOwner(context)
+    private val handler = Handler(Looper.getMainLooper())
+    private val registered = ArrayList<BroadcastReceiver>()
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var adbObserver: ContentObserver? = null
+    private var lastNetwork: Pair<Boolean, String>? = null
+    private var online = false
+
+    /** Called whenever a broadcast says packages changed, so the service can re-enforce. */
+    var onPackagesChanged: () -> Unit = {}
+
+    private fun record(type: String, vararg data: Pair<String, Any?>) = EventLog.record(context, type, *data)
+    private fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+
+    fun start() {
+        recordStartup()
+        register(Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF) { intent ->
+            record(if (intent.action == Intent.ACTION_SCREEN_ON) "screen_on" else "screen_off")
+        }
+        register(Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED) { intent ->
+            val battery = batteryState()
+            record(
+                if (intent.action == Intent.ACTION_POWER_CONNECTED) "charging_start" else "charging_stop",
+                "batteryPercent" to battery.percent, "plugged" to battery.plugged,
+            )
+        }
+        register(Intent.ACTION_TIME_CHANGED) { checkClock() }
+        registerPackages()
+        watchNetwork()
+        watchUsbDebugging()
+    }
+
+    fun stop() {
+        registered.forEach { runCatching { context.unregisterReceiver(it) } }
+        registered.clear()
+        networkCallback?.let { runCatching { context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
+        adbObserver?.let { context.contentResolver.unregisterContentObserver(it) }
+    }
+
+    /** Runs on every pass of the service loop: the heartbeat, plus the checks that have no broadcast to hang off. */
+    fun tick() {
+        val now = SystemClock.elapsedRealtime()
+        val last = store.lastHeartbeatElapsed
+        if (last < 0 || now < last || now - last >= HEARTBEAT_INTERVAL_MS - 30_000) {
+            checkClock()
+            checkUsers()
+            pollUsage()
+            val battery = batteryState()
+            record(
+                "heartbeat",
+                "bundleVersion" to (store.loadBundle()?.bundleVersion ?: 0L), "batteryPercent" to battery.percent,
+                "charging" to battery.charging, "online" to online,
+            )
+            store.lastHeartbeatElapsed = now
+        }
+    }
+
+    /** Boot entry, and the tamper checks that compare this start with the last one. */
+    private fun recordStartup() {
+        val boot = bootCount()
+        val lastBoot = store.lastBootCount
+        if (boot != lastBoot) {
+            if (lastBoot >= 0 && boot - lastBoot > 1) record("tamper", "kind" to "boots_without_guard", "missed" to (boot - lastBoot - 1))
+            record("boot", "bootCount" to boot)
+            store.lastBootCount = boot
+        } else {
+            val last = store.lastHeartbeatElapsed
+            val gap = SystemClock.elapsedRealtime() - last
+            if (last >= 0 && gap > 3 * HEARTBEAT_INTERVAL_MS) record("tamper", "kind" to "guard_gap", "gapMs" to gap)
+        }
+        if (store.usageCursor < 0) store.usageCursor = System.currentTimeMillis()
+    }
+
+    private fun register(vararg actions: String, onEvent: (Intent) -> Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                try { onEvent(intent) } catch (e: RuntimeException) { Log.e(TAG, "Collector failed on ${intent.action}", e) }
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter().apply { actions.forEach(::addAction) })
+        registered.add(receiver)
+    }
+
+    private fun registerPackages() {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                try {
+                    val pkg = intent.data?.schemeSpecificPart
+                    val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+                    if (pkg != null && pkg != context.packageName) when (intent.action) {
+                        Intent.ACTION_PACKAGE_ADDED -> record("app_installed", "package" to pkg, "replaced" to replacing)
+                        // Hiding an app also announces a removal, but keeps its data. Only a real uninstall removes the data.
+                        Intent.ACTION_PACKAGE_REMOVED ->
+                            if (!replacing && intent.getBooleanExtra(Intent.EXTRA_DATA_REMOVED, false)) record("app_removed", "package" to pkg)
+                    }
+                } catch (e: RuntimeException) {
+                    Log.e(TAG, "Package collector failed", e)
+                }
+                onPackagesChanged()
+            }
+        }
+        context.registerReceiver(receiver, IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REPLACED); addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        })
+        registered.add(receiver)
+    }
+
+    private fun watchNetwork() {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            private var current: Network? = null
+
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                current = network
+                changed(true, transportOf(caps))
+            }
+
+            // A network that was already replaced as the default is not a disconnect.
+            override fun onLost(network: Network) {
+                if (network == current) changed(false, "none")
+            }
+
+            private fun changed(connected: Boolean, transport: String) {
+                online = connected
+                val state = connected to transport
+                if (state == lastNetwork) return
+                lastNetwork = state
+                record("network_changed", "connected" to connected, "transport" to transport)
+            }
+        }
+        cm.registerDefaultNetworkCallback(cb)
+        networkCallback = cb
+    }
+
+    private fun transportOf(caps: NetworkCapabilities) = when {
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+        else -> "other"
+    }
+
+    /** USB debugging is allowed unless the policy says otherwise (schema: `allowUsbDebugging`). Only a forbidden switch-on is tamper. */
+    private fun watchUsbDebugging() {
+        val observer = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                val enabled = Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+                val bundle = store.loadBundle() ?: return
+                if (!mergePolicy(bundle.shared, bundle.user).restrictions.allowUsbDebugging) {
+                    record("tamper", "kind" to "usb_debugging_changed", "enabled" to enabled)
+                }
+            }
+        }
+        context.contentResolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ADB_ENABLED), false, observer)
+        adbObserver = observer
+    }
+
+    /** Wall clock minus uptime stays put unless the clock is set. Only compared within one boot. */
+    private fun checkClock() {
+        val boot = bootCount()
+        val offset = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+        if (store.clockOffsetBoot == boot && store.clockOffset != Long.MIN_VALUE) {
+            val delta = offset - store.clockOffset
+            if (kotlin.math.abs(delta) > CLOCK_JUMP_MS) record("tamper", "kind" to "time_changed", "deltaMs" to delta)
+        }
+        store.clockOffset = offset
+        store.clockOffsetBoot = boot
+    }
+
+    private fun checkUsers() {
+        if (!owner.isOwner) return
+        val count = owner.dpm.getSecondaryUsers(owner.admin).size + 1
+        val previous = store.lastUserCount
+        if (previous >= 0 && previous != count) record("tamper", "kind" to "user_count_changed", "count" to count, "previous" to previous)
+        store.lastUserCount = count
+    }
+
+    /** True when the Guard may read usage stats. The Device Owner grants this to itself (see [GuardSync.grantOwnPermissions]). */
+    private fun usageAllowed(): Boolean {
+        val ops = context.getSystemService(AppOpsManager::class.java)
+        return ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
+    }
+
+    /** Reads foreground events since the last poll and writes one `app_usage` entry per finished session. */
+    private fun pollUsage() {
+        if (!usageAllowed()) {
+            Log.w(TAG, "No usage access, app usage is not being logged")
+            return
+        }
+        val now = System.currentTimeMillis()
+        val from = store.usageCursor.takeIf { it >= 0 } ?: now
+        val tracker = SessionTracker(store.openUsage)
+        val sessions = ArrayList<UsageSession>()
+        val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(from, now)
+        val e = UsageEvents.Event()
+        var newest = from
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            val kind = when (e.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> UsageKind.RESUMED
+                UsageEvents.Event.ACTIVITY_PAUSED -> UsageKind.PAUSED
+                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageKind.SCREEN_OFF
+                UsageEvents.Event.DEVICE_SHUTDOWN -> UsageKind.SHUTDOWN
+                else -> null
+            } ?: continue
+            if (e.timeStamp > newest) newest = e.timeStamp
+            sessions += tracker.feed(UsageEvent(e.packageName ?: "", kind, e.timeStamp))
+        }
+        sessions += tracker.settle(now)
+        for (s in sessions) {
+            if (s.durationMs < MIN_SESSION_MS) continue
+            record("app_usage", "package" to s.pkg, "startTs" to s.start, "endTs" to s.end, "durationMs" to s.durationMs)
+        }
+        store.openUsage = tracker.open
+        store.usageCursor = newest + 1
+    }
+
+    private class BatteryState(val percent: Int, val charging: Boolean, val plugged: String)
+
+    private fun batteryState(): BatteryState {
+        val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val plugged = when (i?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) {
+            0 -> "none"
+            BatteryManager.BATTERY_PLUGGED_AC -> "ac"
+            BatteryManager.BATTERY_PLUGGED_USB -> "usb"
+            BatteryManager.BATTERY_PLUGGED_WIRELESS -> "wireless"
+            BatteryManager.BATTERY_PLUGGED_DOCK -> "dock"
+            else -> "other"
+        }
+        return BatteryState(if (level >= 0 && scale > 0) level * 100 / scale else -1, plugged != "none", plugged)
+    }
+}

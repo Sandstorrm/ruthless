@@ -24,7 +24,7 @@ sealed interface SyncOutcome {
 }
 
 /** What this Guard can enforce. Only list what is implemented: the panel greys out the rest. */
-val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps")
+val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging")
 
 /**
  * Pairing, policy sync and enforcement. The server wins: whatever bundle it sends replaces the cached one.
@@ -58,20 +58,36 @@ class GuardSync(private val context: Context) {
         val api = GuardApi(p.serverUrl, p.deviceToken)
         return try {
             if (reportCapabilities) api.reportCapabilities(capabilities())
-            when (val pull = api.pullPolicy(store.loadBundle()?.bundleVersion)) {
+            val outcome = when (val pull = api.pullPolicy(store.loadBundle()?.bundleVersion)) {
                 PolicyPull.NotModified -> SyncOutcome.Unchanged
                 is PolicyPull.Updated -> {
                     store.saveBundle(pull.raw)
                     enforceCached()
+                    EventLog.record(context, "policy_applied", "bundleVersion" to pull.bundle.bundleVersion)
                     SyncOutcome.Updated(pull.bundle.bundleVersion)
                 }
             }
+            uploadLogs(api)
+            outcome
         } catch (e: ApiException) {
             Log.w(TAG, "Server said ${e.status}")
             if (e.status == 401) SyncOutcome.Unauthorized else SyncOutcome.Offline("HTTP ${e.status}")
         } catch (e: IOException) {
             Log.i(TAG, "Offline: ${e.message}")
             SyncOutcome.Offline(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** Sends queued log entries. A failure leaves them queued for the next sync and does not change the sync outcome. */
+    private fun uploadLogs(api: GuardApi) {
+        try {
+            EventLog.get(context).flush { batch ->
+                api.uploadLogs(batch).also { r ->
+                    if (r.flagged.isNotEmpty()) Log.w(TAG, "Server flagged the log chain: ${r.flagged.joinToString { "${it.kind}@${it.seq}" }}")
+                }
+            }
+        } catch (e: IOException) {
+            Log.i(TAG, "Log upload failed, will retry: ${e.message}")
         }
     }
 
@@ -85,9 +101,13 @@ class GuardSync(private val context: Context) {
     /** Grants the Guard the permissions it needs without asking anyone. Safe to call repeatedly. */
     fun grantOwnPermissions() {
         if (!owner.isOwner) return
-        val perm = "android.permission.ACCESS_LOCAL_NETWORK"
+        grant("android.permission.PACKAGE_USAGE_STATS") // Read app usage for the log.
+        grant("android.permission.ACCESS_LOCAL_NETWORK")
+    }
+
+    private fun grant(perm: String) {
         try {
-            // The permission only exists on Android 17 and later.
+            // Not every permission exists on every Android version (ACCESS_LOCAL_NETWORK needs 17).
             context.packageManager.getPermissionInfo(perm, 0)
             val ok = owner.dpm.setPermissionGrantState(owner.admin, context.packageName, perm, android.app.admin.DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
             Log.i(TAG, "Granted $perm: $ok")

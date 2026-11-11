@@ -6,6 +6,9 @@ import java.net.URL
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import me.sandstorm.ruthless.core.model.Capabilities
+import me.sandstorm.ruthless.core.model.LogEntry
+import me.sandstorm.ruthless.core.model.LogUpload
+import me.sandstorm.ruthless.core.model.LogUploadResult
 import me.sandstorm.ruthless.core.model.PairRequest
 import me.sandstorm.ruthless.core.model.PairResponse
 import me.sandstorm.ruthless.core.model.PolicyBundle
@@ -45,6 +48,12 @@ class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
         val (status, body) = request("GET", path, null, authed = true, ok = setOf(200, 304))
         if (status == 304) return PolicyPull.NotModified
         return PolicyPull.Updated(GuardJson.decodeFromString(body), body)
+    }
+
+    /** Uploads up to 500 entries, oldest first. The result says how far the server now holds the chain. */
+    fun uploadLogs(entries: List<LogEntry>): LogUploadResult {
+        val (_, body) = request("POST", "/v1/logs", GuardJson.encodeToString(LogUpload(entries)), authed = true, ok = setOf(200))
+        return GuardJson.decodeFromString(body)
     }
 
     private fun request(method: String, path: String, body: String?, authed: Boolean, ok: Set<Int>): Pair<Int, String> {

@@ -1,0 +1,61 @@
+# Log chain and events
+
+Every Guard keeps one append-only log per device. Entries are numbered and hash-chained, queued locally, and uploaded oldest first to `POST /v1/logs` whenever the server is reachable. Kotlin (`core/.../log/LogChain.kt`) and TypeScript (`server/src/lib/log-chain.ts`) must produce identical hashes. `testvectors/log-chain.json` holds cases that both test suites check.
+
+## Hash
+
+```
+hash = lowercase hex SHA-256 of the UTF-8 string
+       "{seq}|{ts}|{bootElapsedMs or 0}|{type}|{canonical data}|{prevHash}"
+```
+
+`prevHash` is the previous entry's `hash`, or 64 zeros for `seq` 1. `canonical data` is the RFC 8785 (JCS) form of `data`: object keys sorted by UTF-16 code units, no whitespace, strings escaped as `JSON.stringify` does.
+
+Numbers in `data` are integers with an absolute value below 2^53. The Guard refuses to log anything else. That keeps JCS number formatting trivial and identical in both languages.
+
+## What the server checks
+
+For each uploaded entry, oldest first:
+
+| Case | Result |
+|---|---|
+| `seq` is at or below the stored head and the hash matches the stored entry | Ignored (a retry). |
+| `seq` is at or below the stored head and the hash differs | `bad_hash` flag at that `seq`. History was rewritten, or the Guard lost its counter. The entry is not stored. |
+| `seq` is more than head + 1 | `gap` flag at the first missing `seq`. The entry is stored. |
+| `hash` is not what the fields hash to | `bad_hash` flag. The entry is stored. |
+| `prevHash` is not the stored head's `hash` (next in line only) | `bad_prev_hash` flag. The entry is stored. |
+| `ts` is more than 2 seconds below the previous entry's `ts` | `clock_moved_back` flag. The entry is stored. |
+
+Flagged entries are stored anyway, because the log is proof and a broken chain is worth reading. After any entry the head moves to it, so one break produces one flag. `acceptedThroughSeq` is the head.
+
+## Retention
+
+Entries older than 90 days are deleted daily (`RUTHLESS_LOG_RETENTION_DAYS` overrides). Tamper entries and entries named by a flag are kept for 365 days. The chain head is stored apart from the entries, so deleting old ones never looks like a gap.
+
+## Event types and their `data`
+
+Written by the Guard. A newer Guard may send other types; the server stores them as is.
+
+| Type | `data` |
+|---|---|
+| `heartbeat` | `bundleVersion`, `batteryPercent`, `charging` (bool), `online` (bool) |
+| `boot` | `bootCount` |
+| `policy_applied` | `bundleVersion` |
+| `app_usage` | `package`, `startTs`, `endTs`, `durationMs`: one foreground session of a second or more. Written when the session ends, at the next poll (every 5 minutes). Needs the usage-access app-op (`android/README.md`). |
+| `screen_on`, `screen_off` | none |
+| `charging_start`, `charging_stop` | `batteryPercent`, `plugged` (`ac`, `usb`, `wireless`, `dock`, `other`, `none`) |
+| `app_installed` | `package`, `replaced` (bool: an update) |
+| `app_removed` | `package` |
+| `network_changed` | `connected` (bool), `transport` (`wifi`, `cellular`, `ethernet`, `other`, `none`) |
+| `tamper` | `kind` plus details, below |
+
+`tamper` kinds:
+
+| Kind | Meaning | Details |
+|---|---|---|
+| `time_changed` | The wall clock jumped by more than 2 minutes. | `deltaMs` |
+| `usb_debugging_changed` | USB debugging changed while the policy forbids it. | `enabled` |
+| `user_count_changed` | A user was added or removed. | `count`, `previous` |
+| `boots_without_guard` | The tablet booted more than once since the last entry. Safe mode or a dead Guard. | `missed` |
+| `guard_gap` | The Guard stopped logging for longer than three heartbeats within one boot. | `gapMs` |
+| `admin_disabled` | The Guard's device admin was disabled. | none |

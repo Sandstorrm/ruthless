@@ -315,7 +315,8 @@ export interface components {
             prevHash: string;
             /** @description Lowercase hex SHA-256 of the UTF-8 string
              *     `{seq}|{ts}|{bootElapsedMs or 0}|{type}|{canonical data}|{prevHash}`
-             *     where canonical data is the RFC 8785 (JCS) serialisation of `data`.
+             *     where canonical data is the RFC 8785 (JCS) serialisation of `data`. In `data`, numbers must be
+             *     integers with an absolute value below 2^53, so Kotlin and TypeScript agree on every byte. See `LOGS.md`.
              *      */
             hash: string;
         };
@@ -325,7 +326,9 @@ export interface components {
         LogUploadResult: {
             /**
              * Format: int64
-             * @description Highest seq the server now holds contiguously. The device may drop entries up to here.
+             * @description Highest seq the server now holds. The device may drop entries up to here. A gap is flagged rather than
+             *     waited for, since a device that lost entries can never resend them.
+             *
              */
             acceptedThroughSeq: number;
             flagged: components["schemas"]["ChainFlag"][];

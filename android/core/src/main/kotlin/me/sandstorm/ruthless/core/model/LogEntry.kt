@@ -28,7 +28,7 @@ import kotlinx.serialization.Contextual
  * @param type Known types: heartbeat, boot, policy_applied, app_usage, screen_on, screen_off, charging_start, charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt, command_ack, tamper. A newer Guard may send others; the server stores them as is. 
  * @param `data` Free-form object. Its shape depends on the sibling `type`.
  * @param prevHash The previous entry's `hash`. 64 zeros for seq 1.
- * @param hash Lowercase hex SHA-256 of the UTF-8 string `{seq}|{ts}|{bootElapsedMs or 0}|{type}|{canonical data}|{prevHash}` where canonical data is the RFC 8785 (JCS) serialisation of `data`. 
+ * @param hash Lowercase hex SHA-256 of the UTF-8 string `{seq}|{ts}|{bootElapsedMs or 0}|{type}|{canonical data}|{prevHash}` where canonical data is the RFC 8785 (JCS) serialisation of `data`. In `data`, numbers must be integers with an absolute value below 2^53, so Kotlin and TypeScript agree on every byte. See `LOGS.md`. 
  * @param bootElapsedMs Milliseconds since boot (elapsedRealtime), so clock changes can be detected.
  */
 @Serializable
@@ -55,7 +55,7 @@ data class LogEntry (
     @SerialName(value = "prevHash")
     val prevHash: kotlin.String,
 
-    /* Lowercase hex SHA-256 of the UTF-8 string `{seq}|{ts}|{bootElapsedMs or 0}|{type}|{canonical data}|{prevHash}` where canonical data is the RFC 8785 (JCS) serialisation of `data`.  */
+    /* Lowercase hex SHA-256 of the UTF-8 string `{seq}|{ts}|{bootElapsedMs or 0}|{type}|{canonical data}|{prevHash}` where canonical data is the RFC 8785 (JCS) serialisation of `data`. In `data`, numbers must be integers with an absolute value below 2^53, so Kotlin and TypeScript agree on every byte. See `LOGS.md`.  */
     @SerialName(value = "hash")
     val hash: kotlin.String,
 

@@ -21,6 +21,7 @@ On first start with no admin password, the log prints a one-time setup code. Ope
 | Variable | Meaning |
 |---|---|
 | `RUTHLESS_DB_PATH` | SQLite file. Default `./data/ruthless.db` (`/data/ruthless.db` in the image). |
+| `RUTHLESS_LOG_RETENTION_DAYS` | How long log entries are kept. Default 90. Tamper entries and flagged entries are kept 365 days or this, whichever is longer. Cleanup runs at start and then daily. |
 | `RUTHLESS_ADMIN_RESET` | Any value. Clears the admin password and sessions once per distinct value, which brings back `/setup` with a new code in the log. Remove it after setting a new password. |
 
 ## Database
@@ -34,14 +35,14 @@ Device endpoints (the Guard protocol, from `schema/openapi.yaml`), authenticated
 - `POST /v1/pair`
 - `PUT /v1/device/capabilities`
 - `GET /v1/policy`
-
-`POST /v1/logs` arrives with plan step 9.
+- `POST /v1/logs`: stores uploaded log entries and checks the hash chain (`src/lib/logs.ts`, rules in `schema/LOGS.md`). Gaps and breaks are stored and flagged, never rejected.
 
 Admin endpoints under `/api/admin`, authenticated by session cookie (panel) or `Authorization: Bearer` (Admin app). They are not part of the Guard protocol:
 
 - `GET /status`, `POST /setup`, `POST /login`, `POST /logout`
 - `GET`, `POST /users`; `GET /users/{id}` (includes the merged policy); `POST /users/{id}/pairing-tokens`
 - `GET /devices`
+- `GET /logs?userId=&deviceId=&type=&since=&before=&limit=`: entries newest first, plus the chain flags
 - `GET`, `PUT /policy/shared`; `GET`, `PUT /policy/users/{id}` (a PUT replaces the whole document; the server assigns `version`)
 
 `GET /api/health` needs no auth and reports the repo version.

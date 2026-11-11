@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 // All timestamps are Unix epoch milliseconds, as in the protocol schema.
 
@@ -56,3 +56,42 @@ export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+/** One row per uploaded Guard log entry (schema/LOGS.md). */
+export const logEntries = sqliteTable(
+  "log_entries",
+  {
+    deviceId: text("device_id").notNull().references(() => devices.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    ts: integer("ts").notNull(),
+    bootElapsedMs: integer("boot_elapsed_ms"),
+    type: text("type").notNull(),
+    /** The entry's `data` as JSON. */
+    data: text("data").notNull(),
+    prevHash: text("prev_hash").notNull(),
+    hash: text("hash").notNull(),
+    receivedAt: integer("received_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.deviceId, t.seq] }), index("log_entries_ts_idx").on(t.ts), index("log_entries_type_idx").on(t.type)],
+);
+
+/** The newest entry seen per device. Kept apart from `log_entries` so retention can delete old entries freely. */
+export const logChains = sqliteTable("log_chains", {
+  deviceId: text("device_id").primaryKey().references(() => devices.id, { onDelete: "cascade" }),
+  seq: integer("seq").notNull(),
+  hash: text("hash").notNull(),
+  ts: integer("ts").notNull(),
+});
+
+/** Chain problems found on upload: the tamper blocks. */
+export const logFlags = sqliteTable(
+  "log_flags",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    deviceId: text("device_id").notNull().references(() => devices.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["gap", "bad_hash", "bad_prev_hash", "clock_moved_back"] }).notNull(),
+    seq: integer("seq").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("log_flags_device_idx").on(t.deviceId, t.seq)],
+);

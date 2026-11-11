@@ -69,3 +69,18 @@ export const capabilitiesInput: z.ZodType<S["Capabilities"]> = z.strictObject({
 });
 
 export const pairInput: z.ZodType<S["PairRequest"]> = z.strictObject({ pairingToken: z.string().min(1) });
+
+const hex64 = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** Only the shape. The chain itself is checked by `ingestLogs`, which flags rather than rejects. */
+export const logUploadInput: z.ZodType<S["LogUpload"]> = z.strictObject({
+  entries: z.array(z.strictObject({
+    seq: z.number().int().min(1),
+    ts: z.number().int().min(0),
+    bootElapsedMs: z.number().int().min(0).optional(),
+    type: z.string().min(1).max(64),
+    data: z.record(z.string(), z.unknown()),
+    prevHash: hex64,
+    hash: hex64,
+  })).max(500),
+});

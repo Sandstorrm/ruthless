@@ -24,14 +24,14 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
- * @param acceptedThroughSeq Highest seq the server now holds contiguously. The device may drop entries up to here.
+ * @param acceptedThroughSeq Highest seq the server now holds. The device may drop entries up to here. A gap is flagged rather than waited for, since a device that lost entries can never resend them. 
  * @param flagged 
  */
 @Serializable
 
 data class LogUploadResult (
 
-    /* Highest seq the server now holds contiguously. The device may drop entries up to here. */
+    /* Highest seq the server now holds. The device may drop entries up to here. A gap is flagged rather than waited for, since a device that lost entries can never resend them.  */
     @SerialName(value = "acceptedThroughSeq")
     val acceptedThroughSeq: kotlin.Long,
 

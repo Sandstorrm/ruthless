@@ -24,6 +24,19 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # gitignored
 - Never touched, whatever the policy says: the Guard, the home launcher(s), enabled keyboards, `android` and `com.android.systemui`.
 - On Android 17 and later the Guard grants itself `ACCESS_LOCAL_NETWORK`. On Android 16 the permission does not exist and this is skipped.
 
+## Logging
+
+`EventLog` (`EventLog.kt`) is the Guard's one log: a SQLite queue in device-protected storage, written through `LogWriter` in core (hash chain, schema/LOGS.md). `EventCollectors` writes boot, heartbeats, screen, charging, installs, network, app usage and the tamper signs the Guard can detect on its own (clock jumps, extra users, boots without the Guard, a gap in heartbeats, USB debugging switched on against policy, the device admin being disabled). Each sync uploads the queue and drops what the server confirms. The queue holds about two months of heartbeats offline.
+
+- **App usage needs one adb command.** A Device Owner can't grant `PACKAGE_USAGE_STATS` (`setPermissionGrantState` returns false), and only the shell can set the app-op. Without it the Guard logs everything else and skips `app_usage`. The dock will do this during setup (plan step 15); until then:
+
+  ```bash
+  adb shell appops set me.sandstorm.ruthless.guard GET_USAGE_STATS allow
+  ```
+
+- Timestamps are the wall clock until the boot-relative clock arrives with the rule engine (plan step 13).
+- `app_blocked_attempt` is not logged: Android gives a Device Owner no signal when a hidden or suspended app is tapped.
+
 ## Provisioning by hand (plan step 8)
 
 The tablet needs a factory reset with no accounts. Then:

@@ -45,4 +45,49 @@ class GuardStore(context: Context) {
     var touchedPackages: Set<String>
         get() = prefs.getStringSet("touched", emptySet()) ?: emptySet()
         set(value) { prefs.edit().putStringSet("touched", value).apply() }
+
+    // Bookkeeping for the event collectors (EventCollectors.kt). -1 means "not recorded yet".
+
+    var lastBootCount: Int
+        get() = prefs.getInt("last_boot_count", -1)
+        set(v) { prefs.edit().putInt("last_boot_count", v).apply() }
+
+    /** `elapsedRealtime` at the last heartbeat. Compared only within one boot. */
+    var lastHeartbeatElapsed: Long
+        get() = prefs.getLong("last_heartbeat_elapsed", -1)
+        set(v) { prefs.edit().putLong("last_heartbeat_elapsed", v).apply() }
+
+    var lastUserCount: Int
+        get() = prefs.getInt("last_user_count", -1)
+        set(v) { prefs.edit().putInt("last_user_count", v).apply() }
+
+    /** Wall clock minus `elapsedRealtime` at the last check, and the boot it was taken in. A jump means the clock was set. */
+    var clockOffset: Long
+        get() = prefs.getLong("clock_offset", Long.MIN_VALUE)
+        set(v) { prefs.edit().putLong("clock_offset", v).apply() }
+
+    var clockOffsetBoot: Int
+        get() = prefs.getInt("clock_offset_boot", -1)
+        set(v) { prefs.edit().putInt("clock_offset_boot", v).apply() }
+
+    /** Where the usage poll left off, epoch ms. */
+    var usageCursor: Long
+        get() = prefs.getLong("usage_cursor", -1)
+        set(v) { prefs.edit().putLong("usage_cursor", v).apply() }
+
+    var openUsage: OpenSession?
+        get() {
+            val pkg = prefs.getString("open_usage_pkg", null) ?: return null
+            val paused = prefs.getLong("open_usage_paused", -1)
+            return OpenSession(pkg, prefs.getLong("open_usage_start", 0), paused.takeIf { it >= 0 })
+        }
+        set(v) {
+            prefs.edit().apply {
+                if (v == null) {
+                    remove("open_usage_pkg"); remove("open_usage_start"); remove("open_usage_paused")
+                } else {
+                    putString("open_usage_pkg", v.pkg); putLong("open_usage_start", v.start); putLong("open_usage_paused", v.pausedAt ?: -1)
+                }
+            }.apply()
+        }
 }

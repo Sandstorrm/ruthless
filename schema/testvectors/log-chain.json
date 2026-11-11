@@ -1,0 +1,101 @@
+{
+  "genesis": "0000000000000000000000000000000000000000000000000000000000000000",
+  "canonical": [
+    {
+      "name": "sorts keys",
+      "data": {
+        "b": 1,
+        "a": 2
+      },
+      "canonical": "{\"a\":2,\"b\":1}"
+    },
+    {
+      "name": "empty object",
+      "data": {},
+      "canonical": "{}"
+    },
+    {
+      "name": "nested and arrays",
+      "data": {
+        "z": [
+          1,
+          "x",
+          true,
+          null,
+          {
+            "y": 2,
+            "x": 1
+          }
+        ],
+        "a": {
+          "d": -5,
+          "c": 0
+        }
+      },
+      "canonical": "{\"a\":{\"c\":0,\"d\":-5},\"z\":[1,\"x\",true,null,{\"x\":1,\"y\":2}]}"
+    },
+    {
+      "name": "string escapes",
+      "data": {
+        "s": "quote\" back\\ nl\n tab\t ctl\u0001 del é 日本 😀  "
+      },
+      "canonical": "{\"s\":\"quote\\\" back\\\\ nl\\n tab\\t ctl\\u0001 del é 日本 😀  \"}"
+    },
+    {
+      "name": "key order is UTF-16 code units",
+      "data": {
+        "😀": 1,
+        "￿": 2,
+        "a": 3,
+        "é": 4
+      },
+      "canonical": "{\"a\":3,\"é\":4,\"😀\":1,\"￿\":2}"
+    },
+    {
+      "name": "large integer",
+      "data": {
+        "n": 9007199254740991,
+        "m": -9007199254740991
+      },
+      "canonical": "{\"m\":-9007199254740991,\"n\":9007199254740991}"
+    }
+  ],
+  "chain": [
+    {
+      "seq": 1,
+      "ts": 1700000000000,
+      "bootElapsedMs": 1000,
+      "type": "boot",
+      "data": {
+        "bootCount": 12
+      },
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "953e4981731d054e6627385017b1070dde75bcb145542d01bea8b4e7ee246118"
+    },
+    {
+      "seq": 2,
+      "ts": 1700000300000,
+      "bootElapsedMs": 301000,
+      "type": "heartbeat",
+      "data": {
+        "bundleVersion": 7,
+        "batteryPercent": 88,
+        "charging": false,
+        "online": true
+      },
+      "prevHash": "953e4981731d054e6627385017b1070dde75bcb145542d01bea8b4e7ee246118",
+      "hash": "fe400e04bbb79fd45889623e5e4698f31fbca4fec4c6d4f14db23022a4253a85"
+    },
+    {
+      "seq": 3,
+      "ts": 1700000301000,
+      "type": "app_installed",
+      "data": {
+        "package": "com.example.é",
+        "replaced": false
+      },
+      "prevHash": "fe400e04bbb79fd45889623e5e4698f31fbca4fec4c6d4f14db23022a4253a85",
+      "hash": "e46fa71adf83c866b0bd43100d91e4e16eeab8f7c1160144bb4c76ce5bcc2baa"
+    }
+  ]
+}

@@ -10,6 +10,10 @@ class GuardAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         GuardService.start(context)
     }
+
+    override fun onDisabled(context: Context, intent: Intent) {
+        EventLog.record(context, "tamper", "kind" to "admin_disabled")
+    }
 }
 
 /** Device Owner helpers. The Guard becomes Device Owner through `adb shell dpm set-device-owner` (plan step 8). */

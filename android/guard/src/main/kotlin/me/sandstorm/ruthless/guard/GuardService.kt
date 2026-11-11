@@ -4,10 +4,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
@@ -34,20 +32,16 @@ private const val SYNC_INTERVAL_MS = 5 * 60 * 1000L
 /**
  * Foreground service that keeps the Guard alive. It enforces the cached policy straight away, then syncs with the
  * server every few minutes and whenever the network comes back, and re-enforces when apps are installed or removed.
+ * [EventCollectors] writes the log; each sync uploads it.
  */
 class GuardService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncNow = Channel<Unit>(Channel.CONFLATED)
     private val enforceNow = Channel<Unit>(Channel.CONFLATED)
     private lateinit var sync: GuardSync
+    private lateinit var collectors: EventCollectors
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var started = false
-
-    private val packageReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            enforceNow.trySend(Unit)
-        }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -63,15 +57,10 @@ class GuardService : Service() {
         sync = GuardSync(applicationContext)
         sync.grantOwnPermissions()
         watchNetwork()
-        registerReceiver(
-            packageReceiver,
-            IntentFilter().apply {
-                addAction(Intent.ACTION_PACKAGE_ADDED)
-                addAction(Intent.ACTION_PACKAGE_REPLACED)
-                addAction(Intent.ACTION_PACKAGE_REMOVED)
-                addDataScheme("package")
-            },
-        )
+        collectors = EventCollectors(this).also {
+            it.onPackagesChanged = { enforceNow.trySend(Unit) }
+            it.start()
+        }
         scope.launch { runEnforceLoop() }
         scope.launch { runSyncLoop() }
         WatchdogJobService.schedule(this)
@@ -87,6 +76,7 @@ class GuardService : Service() {
     private suspend fun runSyncLoop() {
         var reportCapabilities = true
         while (scope.isActive) {
+            collectors.tick() // Heartbeat first, so it goes up with this sync.
             val outcome = sync.sync(reportCapabilities)
             Log.i(TAG, "Sync: $outcome")
             // Capabilities go up on connect, so send them again until a sync gets through.
@@ -122,7 +112,7 @@ class GuardService : Service() {
 
     override fun onDestroy() {
         networkCallback?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
-        runCatching { unregisterReceiver(packageReceiver) }
+        if (::collectors.isInitialized) collectors.stop()
         scope.cancel()
         super.onDestroy()
     }
