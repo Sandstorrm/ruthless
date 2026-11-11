@@ -31,6 +31,7 @@ import kotlinx.serialization.Contextual
  * @param blockVpnChanges 
  * @param blockDateTimeChanges 
  * @param blockAccountChanges 
+ * @param blockInstalls No app can be installed or added by any route (Play Store, sideloading), except over ADB. Lifted while the tablet is docked, so overnight updates still happen. Installed apps are unaffected. 
  * @param allowUsbDebugging Default true for now.
  */
 @Serializable
@@ -60,6 +61,10 @@ data class Restrictions (
 
     @SerialName(value = "blockAccountChanges")
     val blockAccountChanges: kotlin.Boolean? = null,
+
+    /* No app can be installed or added by any route (Play Store, sideloading), except over ADB. Lifted while the tablet is docked, so overnight updates still happen. Installed apps are unaffected.  */
+    @SerialName(value = "blockInstalls")
+    val blockInstalls: kotlin.Boolean? = null,
 
     /* Default true for now. */
     @SerialName(value = "allowUsbDebugging")

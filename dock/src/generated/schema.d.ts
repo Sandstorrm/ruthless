@@ -156,7 +156,7 @@ export interface components {
             /** @description Capability ids. Free strings, so a new Guard can report new ones without a schema change.
              *     Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
              *     offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
-             *     current_app, app_inventory.
+             *     current_app, app_inventory, block_installs.
              *      */
             features: string[];
         };
@@ -276,6 +276,10 @@ export interface components {
             blockVpnChanges?: boolean;
             blockDateTimeChanges?: boolean;
             blockAccountChanges?: boolean;
+            /** @description No app can be installed or added by any route (Play Store, sideloading), except over ADB.
+             *     Lifted while the tablet is docked, so overnight updates still happen. Installed apps are unaffected.
+             *      */
+            blockInstalls?: boolean;
             /** @description Default true for now. */
             allowUsbDebugging?: boolean;
         };

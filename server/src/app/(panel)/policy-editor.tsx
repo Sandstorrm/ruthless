@@ -20,6 +20,15 @@ type PinProps = { scope: string; label: string; value?: string; hint: string };
 type Row = InstalledApp & { unknown?: boolean };
 type Tri = "inherit" | "on" | "off";
 type Show = "all" | "blocked" | "allowed" | "always";
+type Restrictions = NonNullable<SharedPolicy["restrictions"]>;
+
+/** `restrictions` with `blockInstalls` set, or removed when [value] is undefined. The other keys are kept as they are. */
+function withBlockInstalls(restrictions: Restrictions | undefined, value: boolean | undefined): Restrictions | undefined {
+  const { blockInstalls: _old, ...rest } = restrictions ?? {};
+  void _old;
+  const next = value === undefined ? rest : { ...rest, blockInstalls: value };
+  return Object.keys(next).length ? next : undefined;
+}
 
 export function PolicyEditor(props: Props) {
   const router = useRouter();
@@ -40,6 +49,11 @@ export function PolicyEditor(props: Props) {
   const [levels, setLevels] = useState(initialLevels);
   const initialSystem: Tri = initialUser.showSystemApps === undefined ? "inherit" : initialUser.showSystemApps ? "on" : "off";
   const [userSystem, setUserSystem] = useState(initialSystem);
+  // Block installs is on unless a policy says otherwise.
+  const initialSharedInstalls = initialShared.restrictions?.blockInstalls ?? true;
+  const [sharedInstalls, setSharedInstalls] = useState(initialSharedInstalls);
+  const initialUserInstalls: Tri = initialUser.restrictions?.blockInstalls === undefined ? "inherit" : initialUser.restrictions.blockInstalls ? "on" : "off";
+  const [userInstalls, setUserInstalls] = useState(initialUserInstalls);
 
   // Display preference, kept in a cookie so the Logs page follows it too.
   const [showPackages, setShowPackages] = useState(props.showPackages);
@@ -56,9 +70,15 @@ export function PolicyEditor(props: Props) {
   const supports = (cap: string) => props.features.length === 0 || props.features.includes(cap);
   const unsupported = (cap: string) => (supports(cap) ? undefined : "No device of this User reports this capability.");
 
-  const draftShared: SharedPolicy = { ...initialShared, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn };
+  const draftShared: SharedPolicy = {
+    ...initialShared, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn,
+    restrictions: withBlockInstalls(initialShared.restrictions, sharedInstalls),
+  };
   const userDoc = userDocFrom(levels, sharedAlways);
-  const draftUser: UserPolicy = { ...initialUser, ...userDoc, showSystemApps: userSystem === "inherit" ? undefined : userSystem === "on" };
+  const draftUser: UserPolicy = {
+    ...initialUser, ...userDoc, showSystemApps: userSystem === "inherit" ? undefined : userSystem === "on",
+    restrictions: withBlockInstalls(initialUser.restrictions, userInstalls === "inherit" ? undefined : userInstalls === "on"),
+  };
   const effective = mergePolicy(draftShared, isShared ? { version: 0 } : draftUser);
   // What a User gets from Default: the shared policy as it is saved.
   const sharedNow = mergePolicy(initialShared, { version: 0 });
@@ -67,9 +87,9 @@ export function PolicyEditor(props: Props) {
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
   const savedUserDoc = userDocFrom(initialLevels, sharedAlways);
   const changed = isShared
-    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false)
+    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls
       || !sameSet(listed, initialShared.apps ?? []) || !sameSet(sharedAlwaysOn, sharedAlways)
-    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || userSystem !== initialSystem;
+    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || userSystem !== initialSystem || userInstalls !== initialUserInstalls;
   const dirty = changed && state !== "saved";
 
   useEffect(() => {
@@ -87,6 +107,8 @@ export function PolicyEditor(props: Props) {
     setSharedAlwaysOn(sharedAlways);
     setLevels(initialLevels);
     setUserSystem(initialSystem);
+    setSharedInstalls(initialSharedInstalls);
+    setUserInstalls(initialUserInstalls);
     setState("idle");
   }
 
@@ -118,8 +140,8 @@ export function PolicyEditor(props: Props) {
     const { version: _v, ...doc } = isShared ? { ...initialShared } : { ...initialUser };
     void _v;
     const body: Record<string, unknown> = isShared
-      ? { ...doc, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn }
-      : { ...doc, ...userDoc, showSystemApps: draftUser.showSystemApps };
+      ? { ...doc, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, restrictions: draftShared.restrictions }
+      : { ...doc, ...userDoc, showSystemApps: draftUser.showSystemApps, restrictions: draftUser.restrictions };
     for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
     const url = isShared ? "/api/admin/policy/shared" : `/api/admin/policy/users/${(props as { userId: string }).userId}`;
     const res = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -154,6 +176,7 @@ export function PolicyEditor(props: Props) {
               ]} />
             </div>
             <SwitchRow label="Show system apps" hint="List them too, so they can be blocked on purpose." title={unsupported("show_system_apps")} checked={sharedSystem} disabled={!supports("show_system_apps")} onChange={edit(setSharedSystem)} />
+            <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store or any other source. Allowed while docked, and over ADB." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
           </>
         ) : (
           <>
@@ -166,6 +189,14 @@ export function PolicyEditor(props: Props) {
                 { value: "inherit", label: `Default ${initialShared.showSystemApps ? "On" : "Off"}`, disabled: !supports("show_system_apps") },
                 { value: "on", label: "On", disabled: !supports("show_system_apps") },
                 { value: "off", label: "Off", disabled: !supports("show_system_apps") },
+              ]} />
+            </div>
+            <div className="setting" title={unsupported("block_installs")}>
+              <div><strong>Block installs</strong><small>No app can be installed or added, except while docked and over ADB. Default follows the shared policy.</small></div>
+              <Segmented name="user-installs" label="Block installs" value={userInstalls} onChange={edit(setUserInstalls)} options={[
+                { value: "inherit", label: `Default ${initialSharedInstalls ? "On" : "Off"}`, disabled: !supports("block_installs") },
+                { value: "on", label: "On", disabled: !supports("block_installs") },
+                { value: "off", label: "Off", disabled: !supports("block_installs") },
               ]} />
             </div>
           </>

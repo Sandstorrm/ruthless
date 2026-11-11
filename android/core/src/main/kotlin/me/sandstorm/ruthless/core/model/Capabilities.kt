@@ -26,7 +26,7 @@ import kotlinx.serialization.Contextual
  *
  * @param platform 
  * @param version The repo version number the Guard was built from.
- * @param features Capability ids. Free strings, so a new Guard can report new ones without a schema change. Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions, offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it, current_app, app_inventory. 
+ * @param features Capability ids. Free strings, so a new Guard can report new ones without a schema change. Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions, offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it, current_app, app_inventory, block_installs. 
  * @param osVersion Free text, for example \"Android 17 / One UI 9\".
  */
 @Serializable
@@ -40,7 +40,7 @@ data class Capabilities (
     @SerialName(value = "version")
     val version: kotlin.Int,
 
-    /* Capability ids. Free strings, so a new Guard can report new ones without a schema change. Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions, offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it, current_app, app_inventory.  */
+    /* Capability ids. Free strings, so a new Guard can report new ones without a schema change. Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions, offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it, current_app, app_inventory, block_installs.  */
     @SerialName(value = "features")
     val features: kotlin.collections.Set<kotlin.String>,
 

@@ -3,13 +3,14 @@ package me.sandstorm.ruthless.guard
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.UserManager
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
 import me.sandstorm.ruthless.core.policy.EffectivePolicy
 
 private const val TAG = "GuardEnforcer"
 
-/** Applies the effective policy to the installed apps with Device Owner calls: hide or suspend what is blocked. */
+/** Applies the effective policy with Device Owner calls: hide or suspend blocked apps, and block installs. */
 class Enforcer(private val context: Context, private val store: GuardStore) {
     private val owner = DeviceOwner(context)
     private val pm: PackageManager = context.packageManager
@@ -25,6 +26,7 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
             Log.w(TAG, "Not Device Owner, nothing enforced")
             return
         }
+        applyInstallRestriction(policy.restrictions.blockInstalls)
         val apps = installed.list()
         val desired = desiredStates(policy, apps, protectedPackages())
         val touched = HashSet(store.touchedPackages)
@@ -39,6 +41,19 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
         }
         store.touchedPackages = touched
         Log.i(TAG, "Enforced ${desired.size} apps, ${desired.count { it.value != Desired.ALLOWED }} blocked")
+    }
+
+    /** Sets the install restriction to [blocked], touching it only when it differs. A failure is logged and retried on the next pass. */
+    private fun applyInstallRestriction(blocked: Boolean) {
+        try {
+            val set = owner.dpm.getUserRestrictions(owner.admin).getBoolean(UserManager.DISALLOW_INSTALL_APPS)
+            if (set == blocked) return
+            if (blocked) owner.dpm.addUserRestriction(owner.admin, UserManager.DISALLOW_INSTALL_APPS)
+            else owner.dpm.clearUserRestriction(owner.admin, UserManager.DISALLOW_INSTALL_APPS)
+            Log.i(TAG, "Installs ${if (blocked) "blocked" else "allowed"}")
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not set the install restriction", e)
+        }
     }
 
     /** True when the app now matches [state]. */

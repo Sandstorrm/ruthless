@@ -89,6 +89,12 @@ class MergeTest {
         assertTrue(e.restrictions.blockFactoryReset)
     }
 
+    @Test fun blocksInstallsByDefaultAndLetsAUserOverrideIt() {
+        assertTrue(mergePolicy(shared(), user()).restrictions.blockInstalls)
+        assertFalse(mergePolicy(shared(restrictions = Restrictions(blockInstalls = false)), user()).restrictions.blockInstalls)
+        assertTrue(mergePolicy(shared(restrictions = Restrictions(blockInstalls = false)), user(restrictions = Restrictions(blockInstalls = true))).restrictions.blockInstalls)
+    }
+
     @Test fun mergesRulesByIdDropsDisabledKeepsSharedOrderThenUserOnly() {
         val minutes1 = buildJsonObject { put("minutes", 1) }
         val e = mergePolicy(

@@ -34,6 +34,12 @@ describe("mergePolicy", () => {
     expect(e.restrictions).toMatchObject({ blockSafeMode: false, blockVpnChanges: false, blockFactoryReset: true });
   });
 
+  it("blocks installs by default and lets a User override it", () => {
+    expect(mergePolicy(shared(), user()).restrictions.blockInstalls).toBe(true);
+    expect(mergePolicy(shared({ restrictions: { blockInstalls: false } }), user()).restrictions.blockInstalls).toBe(false);
+    expect(mergePolicy(shared({ restrictions: { blockInstalls: false } }), user({ restrictions: { blockInstalls: true } })).restrictions.blockInstalls).toBe(true);
+  });
+
   it("merges rules by id, drops disabled ones, keeps shared order then User-only rules", () => {
     const r = (id: string, extra = {}) => ({ id, type: "daily_limit", params: {}, ...extra });
     const e = mergePolicy(

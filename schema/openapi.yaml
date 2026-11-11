@@ -167,7 +167,7 @@ components:
             Capability ids. Free strings, so a new Guard can report new ones without a schema change.
             Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
             offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
-            current_app, app_inventory.
+            current_app, app_inventory, block_installs.
     LiveMessage:
       type: object
       description: Sent by the server over the live channel.
@@ -337,6 +337,11 @@ components:
         blockVpnChanges: { type: boolean }
         blockDateTimeChanges: { type: boolean }
         blockAccountChanges: { type: boolean }
+        blockInstalls:
+          type: boolean
+          description: |
+            No app can be installed or added by any route (Play Store, sideloading), except over ADB.
+            Lifted while the tablet is docked, so overnight updates still happen. Installed apps are unaffected.
         allowUsbDebugging:
           type: boolean
           description: Default true for now.

@@ -33,6 +33,7 @@ export const RESTRICTION_DEFAULTS: Restrictions = {
   blockVpnChanges: true,
   blockDateTimeChanges: true,
   blockAccountChanges: true,
+  blockInstalls: true,
   allowUsbDebugging: true,
 };
 

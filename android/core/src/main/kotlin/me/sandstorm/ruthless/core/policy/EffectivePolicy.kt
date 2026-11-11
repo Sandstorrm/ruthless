@@ -17,6 +17,7 @@ data class EffectiveRestrictions(
     val blockVpnChanges: Boolean = true,
     val blockDateTimeChanges: Boolean = true,
     val blockAccountChanges: Boolean = true,
+    val blockInstalls: Boolean = true,
     val allowUsbDebugging: Boolean = true,
 )
 
@@ -70,6 +71,7 @@ fun mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePolicy {
             blockVpnChanges = u?.blockVpnChanges ?: s?.blockVpnChanges ?: d.blockVpnChanges,
             blockDateTimeChanges = u?.blockDateTimeChanges ?: s?.blockDateTimeChanges ?: d.blockDateTimeChanges,
             blockAccountChanges = u?.blockAccountChanges ?: s?.blockAccountChanges ?: d.blockAccountChanges,
+            blockInstalls = u?.blockInstalls ?: s?.blockInstalls ?: d.blockInstalls,
             allowUsbDebugging = u?.allowUsbDebugging ?: s?.allowUsbDebugging ?: d.allowUsbDebugging,
         ),
         rules = mergeRules(shared.rules ?: emptyList(), user.rules ?: emptyList()),

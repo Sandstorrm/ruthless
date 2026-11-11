@@ -17,6 +17,7 @@ const restrictions: z.ZodType<S["Restrictions"]> = z.strictObject({
   blockVpnChanges: z.boolean().optional(),
   blockDateTimeChanges: z.boolean().optional(),
   blockAccountChanges: z.boolean().optional(),
+  blockInstalls: z.boolean().optional(),
   allowUsbDebugging: z.boolean().optional(),
 });
 
