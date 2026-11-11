@@ -1,0 +1,70 @@
+// Data and the login check for the Admin panel pages. The pages read the database directly; the panel's
+// buttons use the same /api/admin endpoints as the Admin app.
+import { eq } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getDb, type Db } from "@/db";
+import { devices, users } from "@/db/schema";
+import { isSetUp, SESSION_COOKIE, validSession } from "./admin-auth";
+import { listFlags, listLogs } from "./logs";
+
+/** Sends the visitor to setup or login when they cannot see the panel. Call it at the top of every panel page. */
+export async function requirePanel(): Promise<Db> {
+  const db = getDb();
+  if (!isSetUp(db)) redirect("/setup");
+  if (!validSession(db, (await cookies()).get(SESSION_COOKIE)?.value)) redirect("/login");
+  return db;
+}
+
+/** The Guard syncs every 5 minutes, so a device not heard from for two intervals is offline. */
+export const ONLINE_WITHIN_MS = 11 * 60 * 1000;
+
+export interface DeviceCard {
+  id: string;
+  name: string;
+  version: number | null;
+  osVersion: string | null;
+  features: string[];
+  lastSeenAt: number | null;
+  online: boolean;
+  batteryPercent?: number;
+  charging?: boolean;
+}
+
+export interface UserCard {
+  id: string;
+  name: string;
+  devices: DeviceCard[];
+  tamperFlags: number;
+}
+
+export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCard[] {
+  const rows = userId ? db.select().from(devices).where(eq(devices.userId, userId)).all() : db.select().from(devices).all();
+  return rows.map((d) => {
+    const beat = listLogs(db, { deviceId: d.id, type: "heartbeat", limit: 1 })[0]?.data;
+    return {
+      id: d.id, name: d.name, version: d.version, osVersion: d.osVersion, features: JSON.parse(d.features) as string[],
+      lastSeenAt: d.lastSeenAt, online: d.lastSeenAt !== null && now - d.lastSeenAt < ONLINE_WITHIN_MS,
+      batteryPercent: typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined,
+      charging: typeof beat?.charging === "boolean" ? beat.charging : undefined,
+    };
+  });
+}
+
+export function userCards(db: Db, now = Date.now()): UserCard[] {
+  const flagsByUser = new Map<string, number>();
+  for (const f of listFlags(db, { limit: 500 })) flagsByUser.set(f.userId, (flagsByUser.get(f.userId) ?? 0) + 1);
+  return db.select().from(users).orderBy(users.name).all().map((u) => ({
+    id: u.id, name: u.name, devices: deviceCards(db, u.id, now), tamperFlags: flagsByUser.get(u.id) ?? 0,
+  }));
+}
+
+/** "3 min ago", "2 days ago". */
+export function ago(ts: number | null, now = Date.now()): string {
+  if (ts === null) return "never";
+  const s = Math.max(0, Math.round((now - ts) / 1000));
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+}

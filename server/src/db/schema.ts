@@ -95,3 +95,16 @@ export const logFlags = sqliteTable(
   },
   (t) => [index("log_flags_device_idx").on(t.deviceId, t.seq)],
 );
+
+/** The apps a device last reported (`PUT /v1/device/apps`). Replaced as a whole on every report. */
+export const deviceApps = sqliteTable(
+  "device_apps",
+  {
+    deviceId: text("device_id").notNull().references(() => devices.id, { onDelete: "cascade" }),
+    appId: text("app_id").notNull(),
+    label: text("label").notNull(),
+    launchable: integer("launchable", { mode: "boolean" }).notNull(),
+    system: integer("system", { mode: "boolean" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.deviceId, t.appId] })],
+);

@@ -16,6 +16,10 @@ npm run typecheck
 
 On first start with no admin password, the log prints a one-time setup code. Open `/setup`, enter it, and choose the password.
 
+## Admin panel
+
+Part of the Next.js app, behind the admin login. Pages: Home (`/`), shared policy (`/policy`), a User and their policy (`/users/{id}`), Logs (`/logs`) and Settings (`/settings`, the offline PIN). Pages read the database directly; the buttons call the `/api/admin` endpoints below. Policy editors only touch the fields they show, and send back the rest of the document unchanged.
+
 ## Environment
 
 | Variable | Meaning |
@@ -34,6 +38,7 @@ Device endpoints (the Guard protocol, from `schema/openapi.yaml`), authenticated
 
 - `POST /v1/pair`
 - `PUT /v1/device/capabilities`
+- `PUT /v1/device/apps`: replaces the apps this device reported (id, label, launchable, system). The panel uses them for names and pickers.
 - `GET /v1/policy`
 - `POST /v1/logs`: stores uploaded log entries and checks the hash chain (`src/lib/logs.ts`, rules in `schema/LOGS.md`). Gaps and breaks are stored and flagged, never rejected.
 
@@ -42,7 +47,8 @@ Admin endpoints under `/api/admin`, authenticated by session cookie (panel) or `
 - `GET /status`, `POST /setup`, `POST /login`, `POST /logout`
 - `GET`, `POST /users`; `GET /users/{id}` (includes the merged policy); `POST /users/{id}/pairing-tokens`
 - `GET /devices`
-- `GET /logs?userId=&deviceId=&type=&since=&before=&limit=`: entries newest first, plus the chain flags
+- `GET /apps?userId=`: apps reported by the User's devices (all devices without `userId`), by name
+- `GET /logs?userId=&deviceId=&type=&q=&since=&before=&limit=`: entries newest first, plus the chain flags
 - `GET`, `PUT /policy/shared`; `GET`, `PUT /policy/users/{id}` (a PUT replaces the whole document; the server assigns `version`)
 
 `GET /api/health` needs no auth and reports the repo version.

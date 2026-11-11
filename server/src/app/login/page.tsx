@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default function LoginPage() {
   if (!isSetUp(getDb())) redirect("/setup");
   return (
-    <main>
+    <main className="narrow">
       <h1>Ruthless</h1>
       <AuthForm mode="login" />
     </main>

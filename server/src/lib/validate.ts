@@ -68,6 +68,15 @@ export const capabilitiesInput: z.ZodType<S["Capabilities"]> = z.strictObject({
   features: z.array(z.string().min(1).max(64)).max(200),
 });
 
+export const appInventoryInput: z.ZodType<S["AppInventory"]> = z.strictObject({
+  apps: z.array(z.strictObject({
+    id: z.string().min(1).max(255),
+    label: z.string().max(255),
+    launchable: z.boolean(),
+    system: z.boolean(),
+  })).max(5000),
+});
+
 export const pairInput: z.ZodType<S["PairRequest"]> = z.strictObject({ pairingToken: z.string().min(1) });
 
 const hex64 = z.string().regex(/^[0-9a-f]{64}$/);

@@ -2,7 +2,6 @@ package me.sandstorm.ruthless.guard
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
@@ -14,6 +13,7 @@ private const val TAG = "GuardEnforcer"
 class Enforcer(private val context: Context, private val store: GuardStore) {
     private val owner = DeviceOwner(context)
     private val pm: PackageManager = context.packageManager
+    private val installed = InstalledApps(context)
 
     /**
      * Brings every manageable app in line with [policy]. Only changes what differs, so it is cheap to call often.
@@ -25,7 +25,7 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
             Log.w(TAG, "Not Device Owner, nothing enforced")
             return
         }
-        val apps = installedApps()
+        val apps = installed.list()
         val desired = desiredStates(policy, apps, protectedPackages())
         val touched = HashSet(store.touchedPackages)
 
@@ -57,35 +57,6 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
             true // Gone since we listed it.
         } catch (e: RuntimeException) {
             Log.w(TAG, "Could not set $pkg to $state", e)
-            false
-        }
-    }
-
-    /**
-     * Installed apps, including ones we have hidden (a hidden app only shows up with MATCH_UNINSTALLED_PACKAGES).
-     * Apps the user or system disabled are skipped. "Disabled until used" apps (Samsung preloads such as Chrome)
-     * report `enabled = false` but are launchable, so they count.
-     */
-    private fun installedApps(): List<Candidate> {
-        // Direct boot flags: before the first unlock a query only returns direct-boot-aware apps without them.
-        val flags = (PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE).toLong()
-        val launcher = pm.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
-            PackageManager.ResolveInfoFlags.of(flags),
-        ).mapTo(HashSet()) { it.activityInfo.packageName }
-        return pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(flags))
-            .filter { isInstalled(it) && isUsable(it) }
-            .map { Candidate(it.packageName, it.packageName in launcher, (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0) }
-    }
-
-    private fun isInstalled(ai: ApplicationInfo) =
-        (ai.flags and ApplicationInfo.FLAG_INSTALLED) != 0 || owner.dpm.isApplicationHidden(owner.admin, ai.packageName)
-
-    private fun isUsable(ai: ApplicationInfo): Boolean {
-        if (ai.enabled) return true
-        return try {
-            pm.getApplicationEnabledSetting(ai.packageName) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
-        } catch (e: IllegalArgumentException) {
             false
         }
     }

@@ -1,0 +1,32 @@
+import { eq, inArray } from "drizzle-orm";
+import type { Db } from "@/db";
+import { deviceApps, devices } from "@/db/schema";
+import type { components } from "@/generated/schema";
+
+export type InstalledApp = components["schemas"]["InstalledApp"];
+
+/** Replaces what a device has reported. Duplicate ids keep the last one. */
+export function replaceDeviceApps(db: Db, deviceId: string, apps: InstalledApp[]): void {
+  const unique = [...new Map(apps.map((a) => [a.id, a])).values()];
+  db.transaction((tx) => {
+    tx.delete(deviceApps).where(eq(deviceApps.deviceId, deviceId)).run();
+    // SQLite caps bound variables per statement, so insert in chunks.
+    for (let i = 0; i < unique.length; i += 100) {
+      tx.insert(deviceApps).values(unique.slice(i, i + 100).map((a) => ({ deviceId, appId: a.id, label: a.label || a.id, launchable: a.launchable, system: a.system }))).run();
+    }
+  });
+}
+
+/** The union of the apps reported by a User's devices, by name. With no `userId`, every device. */
+export function listApps(db: Db, userId?: string): InstalledApp[] {
+  const ids = userId ? db.select({ id: devices.id }).from(devices).where(eq(devices.userId, userId)).all().map((d) => d.id) : undefined;
+  if (ids && ids.length === 0) return [];
+  const rows = ids ? db.select().from(deviceApps).where(inArray(deviceApps.deviceId, ids)).all() : db.select().from(deviceApps).all();
+  const byId = new Map<string, InstalledApp>();
+  for (const r of rows) {
+    const prev = byId.get(r.appId);
+    // An app counts as launchable if any device shows an icon for it.
+    byId.set(r.appId, { id: r.appId, label: r.label, launchable: (prev?.launchable ?? false) || r.launchable, system: r.system });
+  }
+  return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+}

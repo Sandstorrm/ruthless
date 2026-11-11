@@ -5,6 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import me.sandstorm.ruthless.core.model.AppInventory
 import me.sandstorm.ruthless.core.model.Capabilities
 import me.sandstorm.ruthless.core.model.LogEntry
 import me.sandstorm.ruthless.core.model.LogUpload
@@ -40,6 +41,10 @@ class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
 
     fun reportCapabilities(capabilities: Capabilities) {
         request("PUT", "/v1/device/capabilities", GuardJson.encodeToString(capabilities), authed = true, ok = setOf(204))
+    }
+
+    fun reportApps(inventory: AppInventory) {
+        request("PUT", "/v1/device/apps", GuardJson.encodeToString(inventory), authed = true, ok = setOf(204))
     }
 
     /** Pass the `bundleVersion` the device holds to get [PolicyPull.NotModified] when nothing changed. */

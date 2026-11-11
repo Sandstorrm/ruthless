@@ -7,7 +7,9 @@ import java.io.IOException
 import me.sandstorm.ruthless.core.api.ApiException
 import me.sandstorm.ruthless.core.api.GuardApi
 import me.sandstorm.ruthless.core.api.PolicyPull
+import me.sandstorm.ruthless.core.model.AppInventory
 import me.sandstorm.ruthless.core.model.Capabilities
+import me.sandstorm.ruthless.core.model.InstalledApp
 import me.sandstorm.ruthless.core.model.Platform
 import me.sandstorm.ruthless.core.policy.mergePolicy
 
@@ -24,7 +26,7 @@ sealed interface SyncOutcome {
 }
 
 /** What this Guard can enforce. Only list what is implemented: the panel greys out the rest. */
-val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging")
+val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory")
 
 /**
  * Pairing, policy sync and enforcement. The server wins: whatever bundle it sends replaces the cached one.
@@ -34,6 +36,7 @@ class GuardSync(private val context: Context) {
     private val store = GuardStore(context)
     private val enforcer = Enforcer(context, store)
     private val owner = DeviceOwner(context)
+    private val installedApps = InstalledApps(context)
 
     val pairing: Pairing? get() = store.pairing
 
@@ -58,6 +61,7 @@ class GuardSync(private val context: Context) {
         val api = GuardApi(p.serverUrl, p.deviceToken)
         return try {
             if (reportCapabilities) api.reportCapabilities(capabilities())
+            reportApps(api, force = reportCapabilities)
             val outcome = when (val pull = api.pullPolicy(store.loadBundle()?.bundleVersion)) {
                 PolicyPull.NotModified -> SyncOutcome.Unchanged
                 is PolicyPull.Updated -> {
@@ -75,6 +79,23 @@ class GuardSync(private val context: Context) {
         } catch (e: IOException) {
             Log.i(TAG, "Offline: ${e.message}")
             SyncOutcome.Offline(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * Sends the installed apps when they changed since the last report (or [force]). Checking costs one package
+     * query; reading the labels only happens when there is something to send. A failure is retried on the next sync.
+     */
+    private fun reportApps(api: GuardApi, force: Boolean) {
+        try {
+            val current = installedApps.list()
+            val fingerprint = current.map { Triple(it.packageName, it.hasLauncherIcon, it.isSystem) }.sortedBy { it.first }.hashCode()
+            if (!force && fingerprint == store.reportedAppsHash) return
+            val apps = installedApps.list(withLabels = true).map { InstalledApp(it.packageName, it.label, it.hasLauncherIcon, it.isSystem) }
+            api.reportApps(AppInventory(apps))
+            store.reportedAppsHash = fingerprint
+        } catch (e: IOException) {
+            Log.i(TAG, "App report failed, will retry: ${e.message}")
         }
     }
 

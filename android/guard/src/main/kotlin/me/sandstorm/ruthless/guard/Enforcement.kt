@@ -7,7 +7,7 @@ import me.sandstorm.ruthless.core.policy.appAccess
 import me.sandstorm.ruthless.core.policy.isManageable
 
 /** An installed app as the Enforcer sees it. No Android types, so the decision below is unit testable. */
-data class Candidate(val packageName: String, val hasLauncherIcon: Boolean, val isSystem: Boolean)
+data class Candidate(val packageName: String, val hasLauncherIcon: Boolean, val isSystem: Boolean, val label: String = packageName)
 
 /** What an app should look like on the tablet. */
 enum class Desired {

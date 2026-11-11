@@ -41,6 +41,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/device/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Report the apps installed on the device.
+         * @description Replaces the stored inventory for this device. The panel uses it for app names and its pickers.
+         *     Send it on connect and whenever the set of apps changes.
+         *
+         */
+        put: operations["reportApps"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/policy": {
         parameters: {
             query?: never;
@@ -108,9 +130,22 @@ export interface components {
             /** @description Capability ids. Free strings, so a new Guard can report new ones without a schema change.
              *     Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
              *     offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
-             *     current_app.
+             *     current_app, app_inventory.
              *      */
             features: string[];
+        };
+        AppInventory: {
+            apps: components["schemas"]["InstalledApp"][];
+        };
+        InstalledApp: {
+            /** @description Android package name, or the platform's equivalent id. */
+            id: string;
+            /** @description Name shown to the User. Falls back to `id` when the device has none. */
+            label: string;
+            /** @description Has a home screen icon. These are the apps the policy manages by default. */
+            launchable: boolean;
+            /** @description Part of the system image (including updated system apps). */
+            system: boolean;
         };
         /** @description What a device receives. The Guard merges `user` over `shared`. */
         PolicyBundle: {
@@ -391,6 +426,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Capabilities"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    reportApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppInventory"];
             };
         };
         responses: {

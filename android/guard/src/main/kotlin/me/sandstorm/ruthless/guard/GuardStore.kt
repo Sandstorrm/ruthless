@@ -46,6 +46,11 @@ class GuardStore(context: Context) {
         get() = prefs.getStringSet("touched", emptySet()) ?: emptySet()
         set(value) { prefs.edit().putStringSet("touched", value).apply() }
 
+    /** Hash of the app list last sent to the server, so it is only sent again when it changes. */
+    var reportedAppsHash: Int
+        get() = prefs.getInt("reported_apps_hash", 0)
+        set(v) { prefs.edit().putInt("reported_apps_hash", v).apply() }
+
     // Bookkeeping for the event collectors (EventCollectors.kt). -1 means "not recorded yet".
 
     var lastBootCount: Int

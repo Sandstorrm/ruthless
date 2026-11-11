@@ -136,6 +136,23 @@ describe("listLogs", () => {
     expect(page.map((e) => e.seq)).toEqual([5, 4]);
     expect(listLogs(db, { deviceId, limit: 2, before: page[1].ts }).map((e) => e.seq)).toEqual([3, 2]);
   });
+
+  it("searches the type and the data, treating % and _ literally", () => {
+    const entry = (seq: number, type: string, data: Record<string, unknown>, prev: string) => {
+      const e = { seq, ts: 1_700_000_000_000 + seq, bootElapsedMs: 1, type, data, prevHash: prev, hash: "" };
+      e.hash = entryHash(e);
+      return e;
+    };
+    const a = entry(1, "app_installed", { package: "com.Example.game" }, GENESIS_HASH);
+    const b = entry(2, "app_removed", { package: "com.other_app" }, a.hash);
+    const c = entry(3, "heartbeat", { batteryPercent: 50 }, b.hash);
+    ingestLogs(db, deviceId, [a, b, c]);
+    expect(listLogs(db, { deviceId, text: "example", limit: 10 }).map((e) => e.seq)).toEqual([1]);
+    expect(listLogs(db, { deviceId, text: "removed", limit: 10 }).map((e) => e.seq)).toEqual([2]);
+    expect(listLogs(db, { deviceId, text: "other_app", limit: 10 }).map((e) => e.seq)).toEqual([2]);
+    expect(listLogs(db, { deviceId, text: "other%app", limit: 10 })).toEqual([]);
+    expect(listLogs(db, { deviceId, text: "_", limit: 10 }).map((e) => e.seq)).toEqual([2, 1]);
+  });
 });
 
 describe("retention", () => {

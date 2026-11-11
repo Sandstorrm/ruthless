@@ -49,6 +49,22 @@ paths:
       responses:
         "204": { description: Stored. }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/device/apps:
+    put:
+      operationId: reportApps
+      summary: Report the apps installed on the device.
+      description: |
+        Replaces the stored inventory for this device. The panel uses it for app names and its pickers.
+        Send it on connect and whenever the set of apps changes.
+      security: [{ deviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppInventory" }
+      responses:
+        "204": { description: Stored. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /v1/policy:
     get:
       operationId: pullPolicy
@@ -136,7 +152,31 @@ components:
             Capability ids. Free strings, so a new Guard can report new ones without a schema change.
             Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
             offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
-            current_app.
+            current_app, app_inventory.
+    AppInventory:
+      type: object
+      required: [apps]
+      properties:
+        apps:
+          type: array
+          maxItems: 5000
+          items: { $ref: "#/components/schemas/InstalledApp" }
+    InstalledApp:
+      type: object
+      required: [id, label, launchable, system]
+      properties:
+        id:
+          type: string
+          description: Android package name, or the platform's equivalent id.
+        label:
+          type: string
+          description: Name shown to the User. Falls back to `id` when the device has none.
+        launchable:
+          type: boolean
+          description: Has a home screen icon. These are the apps the policy manages by default.
+        system:
+          type: boolean
+          description: Part of the system image (including updated system apps).
 
     # ---- policy ----
     PolicyBundle:

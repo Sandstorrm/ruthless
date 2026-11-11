@@ -80,10 +80,12 @@ export interface LogQuery {
   since?: number;
   /** Paging: only entries with a ts below this one. */
   before?: number;
+  /** Text that must appear in the type or the data (case-insensitive). */
+  text?: string;
   limit: number;
 }
 
-/** Newest first. Used by the admin API; the Logs screen builds on it (plan step 10). */
+/** Newest first. Used by the admin API and the Logs screen. */
 export function listLogs(db: Db, q: LogQuery) {
   const rows = db
     .select({
@@ -98,6 +100,7 @@ export function listLogs(db: Db, q: LogQuery) {
       q.type ? eq(logEntries.type, q.type) : undefined,
       q.since !== undefined ? sql`${logEntries.ts} > ${q.since}` : undefined,
       q.before !== undefined ? lt(logEntries.ts, q.before) : undefined,
+      q.text ? sql`(${logEntries.type} || ' ' || ${logEntries.data}) LIKE ${`%${q.text.replace(/[\\%_]/g, "\\$&")}%`} ESCAPE '\\'` : undefined,
     ))
     .orderBy(desc(logEntries.ts), desc(logEntries.seq))
     .limit(q.limit)

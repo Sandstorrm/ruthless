@@ -1,0 +1,46 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { openDb, type Db } from "@/db";
+import { listApps, replaceDeviceApps } from "./apps";
+import { createPairingToken, pairDevice } from "./pairing";
+import { createUser, ensureSharedPolicy } from "./policies";
+
+let db: Db;
+let ada: string;
+let adaTablet: string;
+let adaPhone: string;
+beforeEach(() => {
+  db = openDb(":memory:");
+  ensureSharedPolicy(db);
+  ada = createUser(db, "Ada").id;
+  adaTablet = pairDevice(db, createPairingToken(db, ada).pairingToken)!.deviceId;
+  adaPhone = pairDevice(db, createPairingToken(db, ada).pairingToken)!.deviceId;
+});
+
+describe("app inventory", () => {
+  it("replaces what a device reported before", () => {
+    replaceDeviceApps(db, adaTablet, [{ id: "a", label: "A", launchable: true, system: false }, { id: "b", label: "B", launchable: true, system: false }]);
+    replaceDeviceApps(db, adaTablet, [{ id: "b", label: "B", launchable: true, system: false }]);
+    expect(listApps(db, ada).map((a) => a.id)).toEqual(["b"]);
+  });
+
+  it("merges a User's devices and sorts by name", () => {
+    replaceDeviceApps(db, adaTablet, [{ id: "z", label: "Zoo", launchable: false, system: true }, { id: "c", label: "Chrome", launchable: true, system: false }]);
+    replaceDeviceApps(db, adaPhone, [{ id: "z", label: "Zoo", launchable: true, system: true }]);
+    expect(listApps(db, ada)).toEqual([
+      { id: "c", label: "Chrome", launchable: true, system: false },
+      { id: "z", label: "Zoo", launchable: true, system: true },
+    ]);
+  });
+
+  it("copes with duplicates, empty labels and big lists", () => {
+    const many = Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, label: i === 0 ? "" : `P${i}`, launchable: true, system: false }));
+    replaceDeviceApps(db, adaTablet, [...many, many[1]]);
+    const all = listApps(db);
+    expect(all).toHaveLength(1000);
+    expect(all.find((a) => a.id === "p0")!.label).toBe("p0");
+  });
+
+  it("is empty for a User with no devices", () => {
+    expect(listApps(db, createUser(db, "Bo").id)).toEqual([]);
+  });
+});
