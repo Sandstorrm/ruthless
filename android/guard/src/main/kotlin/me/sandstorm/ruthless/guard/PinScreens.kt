@@ -12,6 +12,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,6 +47,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.material3.toShape
@@ -283,16 +287,38 @@ private fun PinDots(count: Int, width: Dp) {
     }
 }
 
-/** What the unlocked screen shows. */
-data class UnlockedState(val blocksInstalls: Boolean, val overrideLeftMs: Long)
+/** Where removal stands, for the dialogs on the home page. */
+sealed interface RemovalUi {
+    data object Idle : RemovalUi
+    data object Confirm : RemovalUi
+    data object Working : RemovalUi
+    /** The server could not be told. The Guard will not be around to tell it later. */
+    data class ServerUnreachable(val reason: String) : RemovalUi
+}
+
+/** What the unlocked screen shows. [canRemove] is only true after the hidden taps and a second correct PIN. */
+data class UnlockedState(val blocksInstalls: Boolean, val overrideLeftMs: Long, val canRemove: Boolean, val removal: RemovalUi)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun UnlockedScreen(state: UnlockedState, onAllowInstalls: () -> Unit) {
+fun UnlockedScreen(
+    state: UnlockedState,
+    onAllowInstalls: () -> Unit,
+    onTitleTap: () -> Unit,
+    onRemoveClick: () -> Unit,
+    onRemoveConfirm: () -> Unit,
+    onRemoveAnyway: () -> Unit,
+    onRemovalDismiss: () -> Unit,
+) {
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
-            Title(Modifier.align(Alignment.TopCenter).padding(top = 4.dp), size = 52.sp)
+            // Ten quick taps here are the way to the hidden removal screen. Nothing shows that the title can be tapped.
+            Title(
+                Modifier.align(Alignment.TopCenter).padding(top = 4.dp)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTitleTap),
+                size = 52.sp,
+            )
             Column(Modifier.align(Alignment.Center).widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Card(
                     Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp),
@@ -315,12 +341,50 @@ fun UnlockedScreen(state: UnlockedState, onAllowInstalls: () -> Unit) {
                         }
                     }
                 }
+                if (state.canRemove) {
+                    Spacer(Modifier.height(16.dp))
+                    Card(
+                        Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp),
+                        colors = CardDefaults.cardColors(containerColor = c.errorContainer, contentColor = c.onErrorContainer),
+                    ) {
+                        Column(Modifier.padding(24.dp)) {
+                            Text("Remove Guard", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Unblocks every app and takes this tablet off the server.", style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.height(20.dp))
+                            Button(
+                                onRemoveClick, shapes = ButtonDefaults.shapes(),
+                                colors = ButtonDefaults.buttonColors(containerColor = c.error, contentColor = c.onError),
+                            ) { Text("Remove Guard") }
+                        }
+                    }
+                }
             }
-            Text(
-                "Guard v${BuildConfig.REPO_VERSION}", Modifier.align(Alignment.BottomCenter),
-                style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant,
-            )
+            VersionLine(Modifier.align(Alignment.BottomCenter))
         }
+    }
+    when (val r = state.removal) {
+        RemovalUi.Idle -> Unit
+        RemovalUi.Confirm -> AlertDialog(
+            onDismissRequest = onRemovalDismiss,
+            title = { Text("Remove Guard?") },
+            text = { Text("Every app is unblocked, the server is told this tablet is gone, and Android then asks you to uninstall the Guard. Nothing manages this tablet afterwards.") },
+            confirmButton = { TextButton(onRemoveConfirm) { Text("Remove") } },
+            dismissButton = { TextButton(onRemovalDismiss) { Text("Cancel") } },
+        )
+        RemovalUi.Working -> AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Removing Guard") },
+            text = { Text("Telling the server and undoing the Guard's changes. Android will ask you to confirm the uninstall.") },
+            confirmButton = {},
+        )
+        is RemovalUi.ServerUnreachable -> AlertDialog(
+            onDismissRequest = onRemovalDismiss,
+            title = { Text("Can't reach the server") },
+            text = { Text("The server will not learn that this tablet was removed, and it will keep showing under its User. Remove anyway?\n\n${r.reason}") },
+            confirmButton = { TextButton(onRemoveAnyway) { Text("Remove anyway") } },
+            dismissButton = { TextButton(onRemovalDismiss) { Text("Cancel") } },
+        )
     }
 }
 

@@ -24,6 +24,8 @@ export const devices = sqliteTable("devices", {
   features: text("features").notNull().default("[]"),
   pairedAt: integer("paired_at").notNull(),
   lastSeenAt: integer("last_seen_at"),
+  /** Set when the Guard was removed on the tablet and unregistered itself. The device keeps its logs but no longer shows. */
+  removedAt: integer("removed_at"),
 });
 
 /** `scope` is "shared" or a user id. */

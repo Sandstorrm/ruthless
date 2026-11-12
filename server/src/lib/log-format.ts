@@ -24,6 +24,8 @@ const LABELS: Record<string, string> = {
   app_blocked_attempt: "Blocked app opened",
   pin_attempt: "PIN attempt",
   installs_override: "Installs allowed",
+  setup: "Set up",
+  removal_started: "Guard removal",
   command_ack: "Command done",
   tamper: "Tamper",
 };
@@ -88,6 +90,10 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return info(data.connected === false ? "Disconnected" : `Connected${str(data.transport) && data.transport !== "none" ? ` over ${data.transport === "wifi" ? "Wi-Fi" : data.transport}` : ""}`);
     case "pin_attempt":
       return info(data.success ? "Correct PIN" : `Wrong PIN${num(data.lockedMs) ? `, locked for ${duration(num(data.lockedMs)!)}` : ""}`);
+    case "setup":
+      return info(num(data.version) !== undefined ? `Guard version ${data.version} set up on this device` : "Guard set up on this device");
+    case "removal_started":
+      return { label, summary: "The Guard is being removed from this device. It unregistered itself from the User.", tone: "bad" };
     case "installs_override":
       return info(`Block installs lifted from the PIN screen for ${duration(num(data.durationMs) ?? 0)}`);
     case "tamper": {

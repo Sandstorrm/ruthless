@@ -63,6 +63,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/device/unregister": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell the server the Guard is being removed from this device.
+         * @description Sent by the Guard during removal (the hidden removal screen), after it has uploaded its log. The device
+         *     stops showing under its User and its token stops working. Its log entries are kept.
+         *
+         */
+        post: operations["unregisterDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/policy": {
         parameters: {
             query?: never;
@@ -382,7 +404,7 @@ export interface components {
             bootElapsedMs?: number;
             /** @description Known types: heartbeat, boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
              *     charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
-             *     command_ack, tamper. A newer Guard may send others; the server stores them as is.
+             *     command_ack, setup, installs_override, removal_started, tamper. A newer Guard may send others; the server stores them as is.
              *      */
             type: string;
             data: components["schemas"]["Params"];
@@ -493,6 +515,25 @@ export interface operations {
         };
         responses: {
             /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    unregisterDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unregistered. */
             204: {
                 headers: {
                     [name: string]: unknown;

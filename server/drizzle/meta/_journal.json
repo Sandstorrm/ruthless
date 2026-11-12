@@ -29,6 +29,13 @@
       "when": 1794427882160,
       "tag": "0003_device_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1794458668394,
+      "tag": "0004_device_removed",
+      "breakpoints": true
     }
   ]
 }

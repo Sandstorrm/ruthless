@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { deviceApps, devices } from "@/db/schema";
 import type { components } from "@/generated/schema";
@@ -19,7 +19,7 @@ export function replaceDeviceApps(db: Db, deviceId: string, apps: InstalledApp[]
 
 /** The union of the apps reported by a User's devices, by name. With no `userId`, every device. */
 export function listApps(db: Db, userId?: string): InstalledApp[] {
-  const ids = userId ? db.select({ id: devices.id }).from(devices).where(eq(devices.userId, userId)).all().map((d) => d.id) : undefined;
+  const ids = userId ? db.select({ id: devices.id }).from(devices).where(and(eq(devices.userId, userId), isNull(devices.removedAt))).all().map((d) => d.id) : undefined;
   if (ids && ids.length === 0) return [];
   const rows = ids ? db.select().from(deviceApps).where(inArray(deviceApps.deviceId, ids)).all() : db.select().from(deviceApps).all();
   const byId = new Map<string, InstalledApp>();

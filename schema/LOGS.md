@@ -48,6 +48,8 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `app_removed` | `package` |
 | `network_changed` | `connected` (bool), `transport` (`wifi`, `cellular`, `ethernet`, `other`, `none`) |
 | `pin_attempt` | `success` (bool), `lockedMs` (set on a wrong PIN that started a lockout). Not a tamper sign: Users will try often. |
+| `setup` | `version`, `deviceId`, `userId`, `osVersion`. Written when the Guard pairs, so a tablet that is set up again shows a fresh start in its history. |
+| `removal_started` | `version`. The hidden removal screen began removing the Guard. Uploaded, with the unregister call, before anything is undone. |
 | `installs_override` | `durationMs`: the PIN screen lifted Block installs for that long |
 | `tamper` | `kind` plus details, below |
 

@@ -33,11 +33,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.sandstorm.ruthless.core.model.PinHash
 import me.sandstorm.ruthless.core.model.PolicyBundle
 import me.sandstorm.ruthless.core.policy.mergePolicy
 
 private const val MAX_PIN_LENGTH = 12
+
+/** The hidden way to the removal screen: this many taps on the home page title, no more than this far apart. */
+private const val REMOVAL_TAPS = 10
+private const val TAP_GAP_MS = 2_000L
 
 /** One swipe from the keypad to the home page, one back. The PIN is checked while it starts, and takes far less than it does. */
 private const val SWIPE_MS = 480
@@ -68,6 +73,12 @@ class MainActivity : ComponentActivity() {
     private var unlocked by mutableStateOf(false)
     private var attempt: Job? = null
 
+    /** The ten title taps were made and a PIN has passed since: the home page offers removal. Lost when the Guard is left. */
+    private var removalArmed by mutableStateOf(false)
+    private var removal by mutableStateOf<RemovalUi>(RemovalUi.Idle)
+    private var titleTaps = 0
+    private var lastTapAt = 0L
+
     /** A scope that carries Compose's frame clock, which [pos] needs to animate. Set by the panel. */
     private lateinit var uiScope: CoroutineScope
 
@@ -83,6 +94,8 @@ class MainActivity : ComponentActivity() {
         // Leaving the panel locks it again, at once and with no swipe, and drops a check still in flight.
         attempt?.cancel()
         unlocked = false
+        removalArmed = false
+        if (removal != RemovalUi.Working) removal = RemovalUi.Idle
         lifecycleScope.launch { pos.snapTo(0f); rest.snapTo(0f) } // Snapping needs no frame clock.
         super.onStop()
     }
@@ -90,10 +103,11 @@ class MainActivity : ComponentActivity() {
     private fun now() = SystemClock.elapsedRealtime()
     private fun boot() = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
 
-    /** Back from the home page: one swipe back to the keypad. */
-    private fun lock() {
+    /** Back from the home page, or the removal taps: one swipe back to the keypad. */
+    private fun lock(arm: Boolean = false) {
         attempt?.cancel()
         unlocked = false
+        removalArmed = arm
         attempt = uiScope.launch {
             // The unlock swipe mirrored: same length and curve, then the same hold and settle.
             pos.animateTo(0f, tween(SWIPE_MS, easing = Standard))
@@ -143,12 +157,48 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Ten taps in a row on the title, each within [TAP_GAP_MS] of the last, send the Guard back to the keypad armed for removal. */
+    private fun onTitleTap() {
+        if (!unlocked) return
+        val t = now()
+        titleTaps = if (t - lastTapAt > TAP_GAP_MS) 1 else titleTaps + 1
+        lastTapAt = t
+        if (titleTaps >= REMOVAL_TAPS) {
+            titleTaps = 0
+            lock(arm = true)
+        }
+    }
+
+    private fun confirmRemoval() {
+        if (!unlocked || !removalArmed) return
+        removal = RemovalUi.Working
+        lifecycleScope.launch {
+            val told = withContext(Dispatchers.IO) { GuardRemoval.tellServer(this@MainActivity) }
+            if (told is ServerNotice.Failed) removal = RemovalUi.ServerUnreachable(told.reason) else finishRemoval()
+        }
+    }
+
+    private fun finishRemoval() {
+        if (!removalArmed) return
+        removal = RemovalUi.Working
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { GuardRemoval.releaseDevice(this@MainActivity) }
+            GuardRemoval.requestUninstall(this@MainActivity)
+            removal = RemovalUi.Idle
+        }
+    }
+
     @Composable
     private fun UnlockedPanel(bundle: PolicyBundle?, tick: Long, onChanged: () -> Unit) {
         val blocks = bundle?.let { mergePolicy(it.shared, it.user).restrictions.blockInstalls } ?: false
         val left = if (overrideActive(store.installsOverrideUntil, store.installsOverrideBoot, tick, boot())) store.installsOverrideUntil - tick else 0
         UnlockedScreen(
-            UnlockedState(blocks, left),
+            UnlockedState(blocks, left, removalArmed && unlocked, removal),
+            onTitleTap = { onTitleTap() },
+            onRemoveClick = { if (unlocked && removalArmed) removal = RemovalUi.Confirm },
+            onRemoveConfirm = { confirmRemoval() },
+            onRemoveAnyway = { finishRemoval() },
+            onRemovalDismiss = { removal = RemovalUi.Idle },
             onAllowInstalls = {
                 // The page is built while locked (off screen). Nothing on it works until a PIN has passed.
                 if (!unlocked) return@UnlockedScreen

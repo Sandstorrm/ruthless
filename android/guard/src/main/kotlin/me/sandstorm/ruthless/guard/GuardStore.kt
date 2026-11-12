@@ -47,6 +47,11 @@ class GuardStore(context: Context) {
         prefs.edit().putString("bundle", rawJson).apply()
     }
 
+    /** Forgets the pairing, the policy and the hidden-app list, for removal. After this the Guard enforces nothing. */
+    fun forgetEverything() {
+        prefs.edit().remove("server_url").remove("device_id").remove("user_id").remove("device_token").remove("bundle").remove("touched").apply()
+    }
+
     /** Packages the Enforcer has hidden or suspended, so it can undo them when the policy no longer blocks them. */
     var touchedPackages: Set<String>
         get() = prefs.getStringSet("touched", emptySet()) ?: emptySet()

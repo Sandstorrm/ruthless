@@ -55,6 +55,11 @@ class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
         return PolicyPull.Updated(GuardJson.decodeFromString(body), body)
     }
 
+    /** Tells the server this Guard is being removed. The device then stops showing under its User and the token stops working. */
+    fun unregister() {
+        request("POST", "/v1/device/unregister", null, authed = true, ok = setOf(204))
+    }
+
     /** Uploads up to 500 entries, oldest first. The result says how far the server now holds the chain. */
     fun uploadLogs(entries: List<LogEntry>): LogUploadResult {
         val (_, body) = request("POST", "/v1/logs", GuardJson.encodeToString(LogUpload(entries)), authed = true, ok = setOf(200))

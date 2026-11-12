@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { devices, users } from "@/db/schema";
 import { json, notFound, requireAdmin } from "@/lib/http";
@@ -17,7 +17,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const user = db.select().from(users).where(eq(users.id, id)).get();
   const policy = getUserPolicy(db, id);
   if (!user || !policy) return notFound();
-  const deviceRows = db.select().from(devices).where(eq(devices.userId, id)).all()
+  const deviceRows = db.select().from(devices).where(and(eq(devices.userId, id), isNull(devices.removedAt))).all()
     .map((d) => ({ ...d, features: JSON.parse(d.features) as string[] }));
   return json({
     user: { id: user.id, name: user.name, createdAt: user.createdAt },

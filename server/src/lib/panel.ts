@@ -1,6 +1,6 @@
 // Data and the login check for the Admin panel pages. The pages read the database directly; the panel's
 // buttons use the same /api/admin endpoints as the Admin app.
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb, type Db } from "@/db";
@@ -48,7 +48,8 @@ export interface UserCard {
 }
 
 export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCard[] {
-  const rows = userId ? db.select().from(devices).where(eq(devices.userId, userId)).all() : db.select().from(devices).all();
+  const active = isNull(devices.removedAt);
+  const rows = userId ? db.select().from(devices).where(and(eq(devices.userId, userId), active)).all() : db.select().from(devices).where(active).all();
   return rows.map((d) => {
     const beat = listLogs(db, { deviceId: d.id, type: "heartbeat", limit: 1 })[0]?.data;
     return {

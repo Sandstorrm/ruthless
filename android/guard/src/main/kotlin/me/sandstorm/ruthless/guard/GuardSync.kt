@@ -52,6 +52,11 @@ class GuardSync(private val context: Context) {
         val url = serverUrl.trim().trimEnd('/')
         val res = GuardApi(url).pair(pairingToken)
         store.pairing = Pairing(url, res.deviceId, res.userId, res.deviceToken)
+        // A tablet that is set up again shows a fresh start in its history.
+        EventLog.record(
+            context, "setup", "version" to BuildConfig.REPO_VERSION, "deviceId" to res.deviceId, "userId" to res.userId,
+            "osVersion" to "Android ${Build.VERSION.RELEASE} (${Build.MANUFACTURER} ${Build.MODEL})",
+        )
     }
 
     /** Blocking. [reportCapabilities] is true on the first sync after the service starts or the network returns. */

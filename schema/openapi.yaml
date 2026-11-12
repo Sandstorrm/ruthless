@@ -65,6 +65,17 @@ paths:
       responses:
         "204": { description: Stored. }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/device/unregister:
+    post:
+      operationId: unregisterDevice
+      summary: Tell the server the Guard is being removed from this device.
+      description: |
+        Sent by the Guard during removal (the hidden removal screen), after it has uploaded its log. The device
+        stops showing under its User and its token stops working. Its log entries are kept.
+      security: [{ deviceToken: [] }]
+      responses:
+        "204": { description: Unregistered. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /v1/policy:
     get:
       operationId: pullPolicy
@@ -470,7 +481,7 @@ components:
           description: |
             Known types: heartbeat, boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
             charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
-            command_ack, tamper. A newer Guard may send others; the server stores them as is.
+            command_ack, setup, installs_override, removal_started, tamper. A newer Guard may send others; the server stores them as is.
         data:
           $ref: "#/components/schemas/Params"
         prevHash:

@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { devices, users } from "@/db/schema";
@@ -12,7 +12,7 @@ export function GET(req: Request) {
   if (denied) return denied;
   const rows = getDb()
     .select({ id: users.id, name: users.name, createdAt: users.createdAt, devices: count(devices.id) })
-    .from(users).leftJoin(devices, eq(devices.userId, users.id)).groupBy(users.id).orderBy(users.name).all();
+    .from(users).leftJoin(devices, and(eq(devices.userId, users.id), isNull(devices.removedAt))).groupBy(users.id).orderBy(users.name).all();
   return json({ users: rows });
 }
 

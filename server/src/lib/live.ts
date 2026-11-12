@@ -98,3 +98,8 @@ export function notifyPolicyChanged(db: Db, userId?: string): void {
 export function disconnectUser(userId: string): void {
   for (const [ws, p] of hub().peers) if (p.userId === userId) ws.close(1008, "removed");
 }
+
+/** Drops a device's live connection, for when the Guard was removed from it. */
+export function disconnectDevice(deviceId: string): void {
+  for (const [ws, p] of hub().peers) if (p.deviceId === deviceId) ws.close(1000, "removed");
+}
