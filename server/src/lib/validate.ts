@@ -31,6 +31,11 @@ const scheduleParams: z.ZodType<S["ScheduleParams"]> = z.strictObject({
   to: time,
 });
 
+const volumeCapParams: z.ZodType<S["VolumeCapParams"]> = z.strictObject({
+  maxPercent: z.int().min(0).max(100),
+  headphoneMaxPercent: z.int().min(0).max(100).optional(),
+});
+
 const rule: z.ZodType<S["Rule"]> = z.strictObject({
   id: z.string().min(1),
   type: z.string().min(1),
@@ -38,7 +43,7 @@ const rule: z.ZodType<S["Rule"]> = z.strictObject({
   params,
 }).superRefine((r, ctx) => {
   // The rule types the Guard enforces are checked here. Other types are kept as they are: the Guard ignores what it does not know.
-  const check = r.type === "daily_limit" ? dailyLimitParams : r.type === "schedule" ? scheduleParams : undefined;
+  const check = r.type === "daily_limit" ? dailyLimitParams : r.type === "schedule" ? scheduleParams : r.type === "volume_cap" ? volumeCapParams : undefined;
   const result = check?.safeParse(r.params);
   if (result && !result.success) for (const issue of result.error.issues) ctx.addIssue({ ...issue, path: ["params", ...issue.path] });
 });

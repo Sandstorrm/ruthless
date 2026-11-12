@@ -11,7 +11,9 @@ import type { InstalledApp } from "@/lib/apps";
 import { PREFS_COOKIE } from "@/lib/prefs";
 import { appAccess, mergePolicy, type SharedPolicy, type UserPolicy } from "@/lib/merge";
 import { POLICY_SAVED, quickGrantsOf, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, withQuickGrants, type AppTimers, type UserAppTimers } from "@/lib/timer-rules";
+import { rulesWithVolume, userRulesWithVolume, userVolumeFromRules, volumeFromRules, type UserVolume, type VolumeCap } from "@/lib/volume-rules";
 import { AppTimersDialog, summaryOf } from "./app-timers-dialog";
+import { SharedVolume, UserVolumeSetting } from "./volume-settings";
 import { sharedLevelOf, userDocFrom, userLevelsFrom, withSharedLevel, type SharedLevel, type UserLevel } from "@/lib/policy-levels";
 
 type Props =
@@ -69,6 +71,9 @@ export function PolicyEditor(props: Props) {
   const [sharedReset, setSharedReset] = useState(initialShared.dailyResetTime ?? "04:00");
   const [userReset, setUserReset] = useState<string | undefined>(initialUser.dailyResetTime);
   const [timersApp, setTimersApp] = useState<string | null>(null);
+  // The volume cap is one `volume_cap` rule, kept next to the timers in `rules`.
+  const [sharedVolume, setSharedVolume] = useState<VolumeCap | undefined>(() => volumeFromRules(initialSharedRules));
+  const [userVolume, setUserVolume] = useState<UserVolume>(() => userVolumeFromRules(initialUserRules, initialSharedRules));
 
   // Display preference, kept in a cookie so the Logs page follows it too.
   const [showPackages, setShowPackages] = useState(props.showPackages);
@@ -85,10 +90,10 @@ export function PolicyEditor(props: Props) {
   const supports = (cap: string) => props.features.length === 0 || props.features.includes(cap);
   const unsupported = (cap: string) => (supports(cap) ? undefined : "No device of this User reports this capability.");
 
-  const sharedRules = rulesFromTimers(timers, initialSharedRules);
+  const sharedRules = rulesWithVolume(rulesFromTimers(timers, initialSharedRules), sharedVolume);
   const timerFields = isShared
     ? { rules: orUndefined(sharedRules), appSettings: withQuickGrants(initialShared.appSettings, sharedQuick), dailyResetTime: sharedReset === (initialShared.dailyResetTime ?? "04:00") ? initialShared.dailyResetTime : sharedReset }
-    : { rules: orUndefined(userRulesFromTimers(userTimers, initialUserRules, initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, userQuick), dailyResetTime: userReset };
+    : { rules: orUndefined(userRulesWithVolume(userRulesFromTimers(userTimers, initialUserRules, initialSharedRules), userVolume, initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, userQuick), dailyResetTime: userReset };
   const draftShared: SharedPolicy = {
     ...initialShared, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn,
     restrictions: withBlockInstalls(initialShared.restrictions, sharedInstalls),
@@ -109,8 +114,8 @@ export function PolicyEditor(props: Props) {
   const savedUserDoc = userDocFrom(initialLevels, sharedAlways);
   // The saved timers go through the same conversion as the draft, so only a real difference counts.
   const savedTimerFields = isShared
-    ? { rules: orUndefined(rulesFromTimers(timersFromRules(initialSharedRules), initialSharedRules)), appSettings: withQuickGrants(initialShared.appSettings, quickGrantsOf(initialShared.appSettings)), dailyResetTime: initialShared.dailyResetTime }
-    : { rules: orUndefined(userRulesFromTimers(userTimersFromRules(initialUserRules, initialSharedRules), initialUserRules, initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, quickGrantsOf(initialUser.appSettings)), dailyResetTime: initialUser.dailyResetTime };
+    ? { rules: orUndefined(rulesWithVolume(rulesFromTimers(timersFromRules(initialSharedRules), initialSharedRules), volumeFromRules(initialSharedRules))), appSettings: withQuickGrants(initialShared.appSettings, quickGrantsOf(initialShared.appSettings)), dailyResetTime: initialShared.dailyResetTime }
+    : { rules: orUndefined(userRulesWithVolume(userRulesFromTimers(userTimersFromRules(initialUserRules, initialSharedRules), initialUserRules, initialSharedRules), userVolumeFromRules(initialUserRules, initialSharedRules), initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, quickGrantsOf(initialUser.appSettings)), dailyResetTime: initialUser.dailyResetTime };
   const timersChanged = JSON.stringify(timerFields) !== JSON.stringify(savedTimerFields);
   const changed = timersChanged || (isShared
     ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls
@@ -137,6 +142,8 @@ export function PolicyEditor(props: Props) {
     setUserInstalls(initialUserInstalls);
     setTimers(timersFromRules(initialSharedRules));
     setUserTimers(userTimersFromRules(initialUserRules, initialSharedRules));
+    setSharedVolume(volumeFromRules(initialSharedRules));
+    setUserVolume(userVolumeFromRules(initialUserRules, initialSharedRules));
     setSharedQuick(quickGrantsOf(initialShared.appSettings));
     setUserQuick(quickGrantsOf(initialUser.appSettings));
     setSharedReset(initialShared.dailyResetTime ?? "04:00");
@@ -189,6 +196,7 @@ export function PolicyEditor(props: Props) {
 
   const alwaysDisabled = !supports("always_on_apps");
   const timersDisabled = !supports("rules_engine");
+  const volumeDisabled = !supports("volume_caps");
   const sharedResetSaved = initialShared.dailyResetTime ?? "04:00";
   const effectiveTimers = timersFromRules(effective.rules);
   const emptyTimers: AppTimers = { windows: [] };
@@ -220,6 +228,7 @@ export function PolicyEditor(props: Props) {
               <div><strong>Daily reset</strong><small>When daily limits start counting again. It follows each device's own time zone.</small></div>
               <input type="time" aria-label="Daily reset time" value={sharedReset} disabled={timersDisabled} onChange={(e) => e.target.value && edit(setSharedReset)(e.target.value)} />
             </div>
+            <SharedVolume value={sharedVolume} disabled={volumeDisabled} title={unsupported("volume_caps")} onChange={edit(setSharedVolume)} />
           </>
         ) : (
           <>
@@ -252,6 +261,7 @@ export function PolicyEditor(props: Props) {
                 {userReset !== undefined && <input type="time" aria-label="Daily reset time" value={userReset} onChange={(e) => e.target.value && edit(setUserReset)(e.target.value)} />}
               </div>
             </div>
+            <UserVolumeSetting value={userVolume} shared={volumeFromRules(initialSharedRules)} disabled={volumeDisabled} title={unsupported("volume_caps")} onChange={edit(setUserVolume)} />
           </>
         )}
         <PinRow scope={props.pin.scope} label={props.pin.label} pin={props.pin.value} hint={props.pin.hint} inherited={props.pin.inherited} />

@@ -55,6 +55,7 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `installs_override` | `durationMs`: the PIN screen lifted Block installs for that long |
 | `grant` | `action` (`start`, `extend`, `revoke`), `package`, `minutes` (0 for a revoke), `endsAt` (trusted epoch ms; 0 for a revoke). A timed grant changed, from a command. |
 | `rule_blocked` | `package`, `reason` (`daily_limit`, `schedule`, `restricted_day`). A rule just began blocking the app. |
+| `volume_clamped` | `fromPercent`, `toPercent`, `capPercent` (of the stream's range), `headphones` (the sound was going to headphones), `more` (further clamps in the 30 s after the last entry, which are counted, not logged). The Guard lowered the media volume to the cap. |
 | `tamper` | `kind` plus details, below |
 
 `tamper` kinds:

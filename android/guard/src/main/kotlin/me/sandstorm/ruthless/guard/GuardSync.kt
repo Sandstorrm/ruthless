@@ -29,7 +29,7 @@ sealed interface SyncOutcome {
 }
 
 /** What this Guard can enforce. Only list what is implemented: the panel greys out the rest. */
-val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants")
+val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants", "volume_caps")
 
 /**
  * Pairing, policy sync and enforcement. The server wins: whatever bundle it sends replaces the cached one.
@@ -41,6 +41,7 @@ class GuardSync(private val context: Context) {
     private val owner = DeviceOwner(context)
     private val installedApps = InstalledApps(context)
     val rules = RuleRuntime(context, store)
+    val volume = VolumeEnforcer(context, store)
 
     val pairing: Pairing? get() = store.pairing
 
@@ -179,11 +180,12 @@ class GuardSync(private val context: Context) {
         }
     }
 
-    /** Enforces the last bundle the server sent, with the limits, schedules and grants on top. Does nothing until the first policy has arrived. */
+    /** Enforces the last bundle the server sent, with the limits, schedules and grants on top, and the volume cap. Does nothing until the first policy has arrived. */
     fun enforceCached() = synchronized(enforceLock) {
         val bundle = store.loadBundle() ?: return@synchronized
         val view = rules.view()
         enforcer.enforce(mergePolicy(bundle.shared, bundle.user), view)
+        volume.enforce()
         lastEnforced = view?.signature
     }
 

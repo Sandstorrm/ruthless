@@ -26,6 +26,7 @@ const LABELS: Record<string, string> = {
   installs_override: "Installs allowed",
   grant: "Timed grant",
   rule_blocked: "Blocked by a rule",
+  volume_clamped: "Volume lowered",
   setup: "Set up",
   removal_started: "Guard removal",
   removal_requested: "Removal requested",
@@ -122,6 +123,11 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
     case "rule_blocked": {
       const why = RULE_REASONS[str(data.reason) ?? ""] ?? "a rule";
       return info(`${pkg ? app(pkg) : "An app"} blocked by ${why}`);
+    }
+    case "volume_clamped": {
+      const more = num(data.more) ?? 0;
+      const where = data.headphones === true ? " on headphones" : "";
+      return info(`Media volume lowered from ${num(data.fromPercent) ?? "?"}% to ${num(data.toPercent) ?? "?"}%${where} (cap ${num(data.capPercent) ?? "?"}%)${more > 0 ? `, and ${more} more time${more === 1 ? "" : "s"} within 30 s` : ""}`);
     }
     case "installs_override":
       return info(`Block installs lifted from the PIN screen for ${duration(num(data.durationMs) ?? 0)}`);

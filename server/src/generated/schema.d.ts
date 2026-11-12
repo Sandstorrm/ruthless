@@ -549,7 +549,7 @@ export interface components {
             bootElapsedMs?: number;
             /** @description Known types: boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
              *     charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
-             *     command_ack, setup, installs_override, grant, rule_blocked, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry.
+             *     command_ack, setup, installs_override, grant, rule_blocked, volume_clamped, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry.
              *      */
             type: string;
             data: components["schemas"]["Params"];

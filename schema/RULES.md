@@ -18,6 +18,10 @@ How the Guard evaluates the rules in a policy (`rules`, merged as in `MERGE.md`)
 
 For one app, all its schedules combine: the app is blocked when any `block` window is open, or when it has `allow` windows and none is open. An app with no schedules is unaffected.
 
+## volume_cap
+
+`{maxPercent, headphoneMaxPercent?}`, percents of the media stream's range. The Guard keeps the media volume (`STREAM_MUSIC`) at or under the cap: it checks on every volume change, when an output is added or removed, when a policy is applied and in the timer loop as a backstop, and sets the volume back down when it is over. Other streams (ringer, alarm, notifications, calls) are not touched. The index allowed is the nearest step to the percent (a half rounds up, so 50% of 15 steps is step 8). While the media sound goes to headphones (wired, USB, Bluetooth, LE audio, hearing aid; Android cannot tell a Bluetooth speaker from headphones, so that counts too) the cap is `headphoneMaxPercent`, never above `maxPercent`, and `maxPercent` when there is none. With several rules, the smallest of each field wins. The panel writes one rule with the id `volume`, so a User's own rule replaces the shared one (and `enabled: false` switches it off for that User). A clamp is logged as `volume_clamped`, at most once every 30 s with the others counted in it.
+
 ## Timed grants
 
 A grant makes an app accessible for a set time, whatever else blocks it: policy block, hidden, daily limit, schedule, restricted day. It ends at its time with no grace, and the app closes. Grants are kept on the device, survive reboots (by the trusted clock) and are not affected by policy changes. Whether time used during a grant counts towards a daily limit is a setting in the panel (`grantsCountTowardsLimits`, default yes). When it is off, that time is still recorded and shown, but the limit ignores it. A grant lasts from the moment it is given, not from when the app is opened, so a grant of 1 minute can be used for 14 seconds and still ends after the minute.

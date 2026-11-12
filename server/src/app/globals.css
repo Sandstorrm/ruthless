@@ -453,6 +453,9 @@ input, textarea { caret-color: var(--md-primary); }
 .days input:checked + span { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .days input:focus-visible + span { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 .app-table .c-timers button { max-width: 100%; height: auto; min-height: 2rem; padding: 0.25rem 0.75rem; font-size: 0.8125rem; text-align: left; white-space: normal; }
+.slider { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 12rem; max-width: 20rem; }
+.slider input[type=range] { flex: 1; min-width: 0; accent-color: var(--md-primary); }
+.slider output { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .inline-fields { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .timers-card { gap: 1.5rem; overflow-anchor: none; } /* Its rows come and go on their own; the browser must not pick them to hold the scroll position. */
 .timers-section { display: grid; gap: 0.5rem; }

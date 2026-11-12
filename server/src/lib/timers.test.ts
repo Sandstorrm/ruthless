@@ -82,7 +82,7 @@ describe("validation", () => {
     expect(timersReportInput.safeParse({ day: "2026-11-12", usageMs: { yt: -1 }, grants: [] }).success).toBe(false);
   });
 
-  it("checks the params of daily_limit and schedule rules but keeps other types as they are", () => {
+  it("checks the params of daily_limit, schedule and volume_cap rules but keeps other types as they are", () => {
     const rules = (r: unknown) => sharedPolicyInput.safeParse({ rules: [r] }).success;
     expect(rules({ id: "a", type: "daily_limit", params: { app: "yt", minutes: 30 } })).toBe(true);
     expect(rules({ id: "a", type: "daily_limit", params: { app: "yt" } })).toBe(false);
@@ -90,7 +90,10 @@ describe("validation", () => {
     expect(rules({ id: "a", type: "schedule", params: { app: "yt", days: [8], from: "15:00", to: "18:00" } })).toBe(false);
     expect(rules({ id: "a", type: "schedule", params: { app: "yt", days: [1], from: "25:00", to: "18:00" } })).toBe(false);
     expect(rules({ id: "a", type: "schedule", params: { app: "yt", days: [1], from: "15:00", to: "18:00", mode: "maybe" } })).toBe(false);
-    expect(rules({ id: "a", type: "volume_cap", params: { whatever: true } })).toBe(true);
+    expect(rules({ id: "a", type: "volume_cap", params: { maxPercent: 60, headphoneMaxPercent: 40 } })).toBe(true);
+    expect(rules({ id: "a", type: "volume_cap", params: { maxPercent: 101 } })).toBe(false);
+    expect(rules({ id: "a", type: "volume_cap", params: { headphoneMaxPercent: 40 } })).toBe(false);
+    expect(rules({ id: "a", type: "docking", params: { whatever: true } })).toBe(true);
   });
 
   it("requires an app and minutes on grant commands", () => {

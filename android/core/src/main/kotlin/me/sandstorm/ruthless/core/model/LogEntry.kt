@@ -25,7 +25,7 @@ import kotlinx.serialization.Contextual
  *
  * @param seq Starts at 1 per device and increases by exactly 1. Never reused, even after a wipe-free reinstall.
  * @param ts Best-known real time in epoch ms (boot-relative clock plus last server time).
- * @param type Known types: boot, policy_applied, app_usage, screen_on, screen_off, charging_start, charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt, command_ack, setup, installs_override, grant, rule_blocked, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry. 
+ * @param type Known types: boot, policy_applied, app_usage, screen_on, screen_off, charging_start, charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt, command_ack, setup, installs_override, grant, rule_blocked, volume_clamped, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry. 
  * @param `data` Free-form object. Its shape depends on the sibling `type`.
  * @param prevHash The previous entry's `hash`. 64 zeros for seq 1.
  * @param hash Lowercase hex SHA-256 of the UTF-8 string `{seq}|{ts}|{bootElapsedMs or 0}|{type}|{canonical data}|{prevHash}` where canonical data is the RFC 8785 (JCS) serialisation of `data`. In `data`, numbers must be integers with an absolute value below 2^53, so Kotlin and TypeScript agree on every byte. See `LOGS.md`. 
@@ -43,7 +43,7 @@ data class LogEntry (
     @SerialName(value = "ts")
     val ts: kotlin.Long,
 
-    /* Known types: boot, policy_applied, app_usage, screen_on, screen_off, charging_start, charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt, command_ack, setup, installs_override, grant, rule_blocked, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry.  */
+    /* Known types: boot, policy_applied, app_usage, screen_on, screen_off, charging_start, charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt, command_ack, setup, installs_override, grant, rule_blocked, volume_clamped, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry.  */
     @SerialName(value = "type")
     val type: kotlin.String,
 

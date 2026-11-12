@@ -90,6 +90,7 @@ class GuardService : Service() {
         )
         live = LiveChannel(store, onSignal = { syncNow.trySend(Unit) }, onCommand = { commands.trySend(it) })
         sync.grantOwnPermissions()
+        sync.volume.start()
         watchNetwork()
         collectors = EventCollectors(this).also {
             it.onPackagesChanged = { enforceNow.trySend(Unit) }
@@ -142,6 +143,7 @@ class GuardService : Service() {
         while (scope.isActive) {
             try {
                 collectors.pollUsage()
+                sync.volume.enforce() // A backstop for the volume watchers.
                 val snapshot = sync.rules.report()
                 val nowElapsed = SystemClock.elapsedRealtime()
                 val reported = snapshot.day to (snapshot.usageMs to snapshot.grantedMs)
@@ -303,6 +305,7 @@ class GuardService : Service() {
     override fun onDestroy() {
         networkCallback?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         if (::collectors.isInitialized) collectors.stop()
+        if (::sync.isInitialized) sync.volume.stop()
         scope.cancel()
         super.onDestroy()
     }

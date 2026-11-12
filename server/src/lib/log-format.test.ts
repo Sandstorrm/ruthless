@@ -23,6 +23,11 @@ describe("describeEvent", () => {
     expect(describeEvent("rule_blocked", { package: "com.duolingo", reason: "schedule" }, app).summary).toBe("Duolingo blocked by its schedule");
   });
 
+  it("describes a volume clamp, with the extra ones within the window", () => {
+    expect(describeEvent("volume_clamped", { fromPercent: 87, toPercent: 53, capPercent: 50, headphones: false, more: 0 }, app).summary).toBe("Media volume lowered from 87% to 53% (cap 50%)");
+    expect(describeEvent("volume_clamped", { fromPercent: 100, toPercent: 33, capPercent: 30, headphones: true, more: 4 }, app).summary).toBe("Media volume lowered from 100% to 33% on headphones (cap 30%), and 4 more times within 30 s");
+  });
+
   it("describes command results and marks failures bad", () => {
     expect(describeEvent("command_ack", { type: "sync_policy", status: "done", detail: "Policy already up to date" }, app)).toMatchObject({ tone: "info", summary: "Ran sync policy: Policy already up to date" });
     expect(describeEvent("command_ack", { type: "find_it", status: "rejected", detail: "This Guard does not support find_it." }, app)).toMatchObject({ tone: "bad", summary: "find it rejected: This Guard does not support find_it." });
