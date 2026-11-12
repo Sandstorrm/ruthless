@@ -1,0 +1,229 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Modal } from "@/app/confirm-dialog";
+import { Segmented } from "@/app/controls";
+import { Icon } from "@/app/icons";
+import { useToast } from "@/app/toast";
+import { canSetUp, NEED_TEXT, type TabletNeed } from "@/lib/dock-need";
+import type { TabletCard } from "@/lib/dock-tablets";
+import type { DockCard } from "@/lib/panel";
+
+export interface DocksPayload {
+  docks: DockCard[];
+  serverVersion: number;
+}
+
+export interface UserChoice {
+  id: string;
+  name: string;
+  devices: { id: string; name: string }[];
+}
+
+/** The Docks and the tablets they see, refreshed every few seconds while the page is open. */
+export function useDocks(initial: DocksPayload, everyMs = 4000): DocksPayload {
+  const [data, setData] = useState(initial);
+  useEffect(() => setData(initial), [initial]);
+  useEffect(() => {
+    let stopped = false;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const res = await fetch("/api/admin/docks", { cache: "no-store" }).catch(() => null);
+      if (stopped || !res?.ok) return;
+      setData((await res.json()) as DocksPayload);
+    }, everyMs);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [everyMs]);
+  return data;
+}
+
+const CHIP: Record<TabletNeed, { label: string; tone: string }> = {
+  new: { label: "New", tone: "info" },
+  reprovision: { label: "Set up again", tone: "info" },
+  allow: { label: "Allow USB debugging", tone: "warn" },
+  accounts: { label: "Accounts to clear", tone: "warn" },
+  foreign_owner: { label: "Factory reset needed", tone: "bad" },
+  offline: { label: "Not answering", tone: "warn" },
+  busy: { label: "Setting up", tone: "info" },
+  set_up: { label: "Set up", tone: "ok" },
+};
+
+export const tabletName = (t: TabletCard) => t.model ?? t.serial;
+
+/** One tablet a Dock can see: what it is, what it needs, and the button when it can be set up. */
+export function TabletRow({ tablet: t, dockName, dockOnline, onSetup }: { tablet: TabletCard; dockName?: string; dockOnline: boolean; onSetup: (t: TabletCard) => void }) {
+  const chip = CHIP[t.need];
+  const meta = [
+    t.model ? t.serial : undefined,
+    t.androidVersion ? `Android ${t.androidVersion}` : undefined,
+    t.batteryPercent !== null ? `${t.batteryPercent}%${t.charging ? " charging" : ""}` : undefined,
+    t.known ? `Known as ${t.known.name}` : undefined,
+    dockName ? `Seen by ${dockName}` : undefined,
+  ].filter(Boolean).join(" · ");
+  return (
+    <div className="device">
+      <div className="device-main">
+        <span className="device-icon"><Icon name="tablet" /></span>
+        <div className="device-text">
+          <strong>{tabletName(t)}</strong>
+          {meta && <span className="meta">{meta}</span>}
+          <span className="meta">{t.need === "busy" ? t.busy : NEED_TEXT[t.need]}</span>
+        </div>
+      </div>
+      <div className="device-side">
+        <span className={`chip ${chip.tone}`}>{t.need === "busy" && <span className="loader" />}{chip.label}</span>
+        {canSetUp(t.need) && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={() => onSetup(t)}>Set up tablet</button>}
+      </div>
+    </div>
+  );
+}
+
+type Phase = { kind: "form" } | { kind: "working"; commandId: string; dockId: string } | { kind: "failed"; detail: string };
+
+/** Asks which User the tablet is for, then queues the setup and follows it to the end. */
+export function SetupDialog({ target, users, onClose }: { target: TabletCard | null; users: UserChoice[]; onClose: () => void }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [phase, setPhase] = useState<Phase>({ kind: "form" });
+  const [userId, setUserId] = useState("");
+  const [newName, setNewName] = useState("");
+  const [deviceName, setDeviceName] = useState("");
+  const [replace, setReplace] = useState<"replace" | "add">("add");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
+  const last = useRef<TabletCard | null>(null);
+  if (target) last.current = target;
+  const tablet = target ?? last.current;
+
+  // A fresh form for each tablet.
+  const key = target ? `${target.dockId}/${target.serial}` : "";
+  useEffect(() => {
+    if (!target) return;
+    setPhase({ kind: "form" });
+    setError("");
+    setNewName("");
+    setDeviceName(target.known?.name ?? target.model ?? "Tablet");
+    setUserId(target.known?.userId ?? users[0]?.id ?? "");
+    setReplace(target.known ? "replace" : "add");
+    // Only when a different tablet is chosen, not whenever the lists refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const isNew = userId === "";
+  const user = users.find((u) => u.id === userId);
+  const existing = user?.devices ?? [];
+  const replaceIds = replace === "replace" ? (target?.known && existing.some((d) => d.id === target.known!.id) ? [target.known.id] : existing.map((d) => d.id)) : [];
+
+  // Follow the command until the Dock answers it.
+  useEffect(() => {
+    if (phase.kind !== "working") return;
+    const { commandId, dockId } = phase;
+    const serial = tablet?.serial;
+    let stopped = false;
+    setProgress("");
+    const timer = setInterval(async () => {
+      const [res, dockRes] = await Promise.all([
+        fetch(`/api/admin/docks/${dockId}/commands`, { cache: "no-store" }).catch(() => null),
+        fetch("/api/admin/docks", { cache: "no-store" }).catch(() => null),
+      ]);
+      if (stopped || !res?.ok) return;
+      if (dockRes?.ok) {
+        const { docks: now } = (await dockRes.json()) as DocksPayload;
+        setProgress(now.find((d) => d.id === dockId)?.tablets.find((t) => t.serial === serial)?.busy ?? "");
+      }
+      const { commands } = (await res.json()) as { commands: { id: string; status: string; detail: string | null }[] };
+      const c = commands.find((x) => x.id === commandId);
+      if (!c || c.status === "pending") return;
+      clearInterval(timer);
+      if (c.status === "done") {
+        toast("Tablet set up. Its Guard is paired.");
+        onClose();
+        router.refresh();
+      } else {
+        setPhase({ kind: "failed", detail: c.detail ?? (c.status === "expired" ? "The Dock did not pick it up in time." : "The Dock could not set the tablet up.") });
+      }
+    }, 1500);
+    return () => { stopped = true; clearInterval(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!tablet) return;
+    if (isNew && !newName.trim()) return setError("Give the new User a name.");
+    setBusy(true);
+    setError("");
+    const res = await fetch(`/api/admin/docks/${tablet.dockId}/tablets/${encodeURIComponent(tablet.serial)}/setup`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(isNew ? { newUserName: newName.trim() } : { userId }), deviceName: deviceName.trim() || "Tablet", deviceIcon: "tablet",
+        ...(replaceIds.length > 0 && { replaceDeviceIds: replaceIds }),
+      }),
+    }).catch(() => null);
+    setBusy(false);
+    if (res?.status === 202) {
+      const body = (await res.json()) as { commandId: string };
+      return setPhase({ kind: "working", commandId: body.commandId, dockId: tablet.dockId });
+    }
+    const body = res ? ((await res.json().catch(() => ({}))) as { error?: string; need?: TabletNeed }) : {};
+    setError(
+      body.error === "name_taken" ? "A User with that name already exists."
+      : body.error === "server_url_required" ? "Set the Server URL in Settings first, so the tablet knows where to pair."
+      : body.error === "apk_missing" ? "This Server has no Guard APK to install."
+      : body.error === "dock_offline" ? "The Dock is offline."
+      : body.error === "not_ready" && body.need ? NEED_TEXT[body.need]
+      : "Could not start the setup.",
+    );
+  }
+
+  const title = tablet ? `Set up ${tabletName(tablet)}` : "Set up tablet";
+
+  return (
+    <Modal open={target !== null} title={title} onClose={() => { if (phase.kind !== "working") onClose(); }}>
+      {phase.kind === "working" && (
+        <>
+          <p className="waiting"><span className="loader" />{progress || "Waiting for the Dock..."}</p>
+          <p className="muted">The Dock installs the Guard, makes it Device Owner and pairs it. Keep the tablet plugged in. This takes a minute or two.</p>
+        </>
+      )}
+      {phase.kind === "failed" && (
+        <>
+          <p className="error" role="alert">{phase.detail}</p>
+          <div className="card-actions">
+            <button type="button" className="link" onClick={onClose}>Close</button>
+            <button type="button" onClick={() => setPhase({ kind: "form" })}>Try again</button>
+          </div>
+        </>
+      )}
+      {phase.kind === "form" && (
+        <form onSubmit={submit}>
+          <p className="muted">The Dock installs the Guard on this tablet, makes it Device Owner and pairs it with the User you choose, who then gets their policy.</p>
+          <label className="field"><input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder=" " maxLength={100} required autoComplete="off" /><span>Device name</span></label>
+          <label className="field">
+            <select value={userId} onChange={(e) => { setUserId(e.target.value); setReplace("add"); }} aria-label="User">
+              {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              <option value="">New User...</option>
+            </select>
+          </label>
+          {isNew && <label className="field"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder=" " maxLength={100} autoFocus autoComplete="off" /><span>New User's name</span></label>}
+          {existing.length > 0 && (
+            <div className="setup-replace">
+              <small className="muted">{user?.name} already has {existing.map((d) => d.name).join(", ")}.</small>
+              <Segmented name="setup-replace" label="Existing devices" value={replace} onChange={setReplace} options={[
+                { value: "replace", label: "Replace it" },
+                { value: "add", label: "Add as another" },
+              ]} />
+              {replace === "replace" && <small className="muted">The old device is asked to remove its Guard once this one has paired. Its logs stay.</small>}
+            </div>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="card-actions">
+            <button type="button" className="link" onClick={onClose}>Cancel</button>
+            <button disabled={busy}>{busy && <span className="loader" />}Set up tablet</button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}

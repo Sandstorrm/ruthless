@@ -1,4 +1,4 @@
-// Starts Next with a plain HTTP server so WebSocket upgrades on /v1/live can be handled (see src/lib/live.ts).
+// Starts Next with a plain HTTP server so WebSocket upgrades on /v1/live and /v1/dock/live can be handled (see src/lib/live.ts and dock-live.ts).
 // Used by `npm run dev`, `npm start` and the Docker image, instead of `next dev` / `next start` / the standalone server.js.
 const http = require("node:http");
 const path = require("node:path");
@@ -23,8 +23,9 @@ app.prepare().then(() => {
   const server = http.createServer((req, res) => handle(req, res));
   server.on("upgrade", (req, socket, head) => {
     socket.on("error", () => socket.destroy());
-    const upgrade = globalThis.__ruthlessLiveUpgrade;
-    if (req.url && new URL(req.url, "http://localhost").pathname === "/v1/live" && upgrade) upgrade(req, socket, head);
+    const pathname = req.url ? new URL(req.url, "http://localhost").pathname : "";
+    const upgrade = pathname === "/v1/dock/live" ? globalThis.__ruthlessDockLiveUpgrade : pathname === "/v1/live" ? globalThis.__ruthlessLiveUpgrade : undefined;
+    if (upgrade) upgrade(req, socket, head);
     else if (dev) nextUpgrade()(req, socket, head);
     else socket.destroy();
   });

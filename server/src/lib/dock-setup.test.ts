@@ -1,0 +1,146 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { openDb, sqliteOf, type Db } from "@/db";
+import { devices } from "@/db/schema";
+import { type Command, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
+import { onDockAck, startSetup, type SetupRequest } from "./dock-setup";
+import { tabletNeed } from "./dock-need";
+import { tabletCards } from "./dock-tablets";
+import { createDockCode, pairDock, reportDockStatus } from "./docks";
+import { pairDevice } from "./pairing";
+import { createPairingToken } from "./pairing";
+import { createUser, ensureSharedPolicy } from "./policies";
+
+let db: Db;
+let dockId: string;
+beforeEach(() => {
+  db = openDb(":memory:");
+  ensureSharedPolicy(db);
+  dockId = pairDock(db, createDockCode(db).code, { version: 22, platform: "linux" })!.dockId;
+});
+
+const GUARD = "me.sandstorm.ruthless.guard/.GuardAdminReceiver";
+const report = (...tablets: Record<string, unknown>[]) =>
+  reportDockStatus(db, dockId, { version: 22, platform: "linux", tablets: tablets.map((t) => ({ adbSerial: String(t.serial), state: "device", ...t })) as never });
+const dispatch = (id: string, input: { type: string; params: Record<string, unknown>; expiresAt: number }): Command | null => queueDockCommand(db, id, input);
+const request = (over: Partial<SetupRequest> = {}): SetupRequest => ({
+  dockId, serial: "T1", deviceName: "Ada tablet", serverUrl: "http://s:3000", apkUrl: "http://s:3000/v1/guard.apk", apkSha256: "ab".repeat(32), ...over,
+});
+
+describe("tabletNeed", () => {
+  const base = { state: "device" as const, accounts: 0, deviceOwner: null, busy: null, known: null };
+  it("works out what each tablet needs, most blocking first", () => {
+    expect(tabletNeed({ ...base, state: "unauthorized" })).toBe("allow");
+    expect(tabletNeed({ ...base, state: "offline" })).toBe("offline");
+    expect(tabletNeed({ ...base, busy: "Installing" })).toBe("busy");
+    expect(tabletNeed({ ...base, deviceOwner: GUARD })).toBe("set_up");
+    expect(tabletNeed({ ...base, deviceOwner: "com.other/.Admin" })).toBe("foreign_owner");
+    expect(tabletNeed({ ...base, accounts: 2 })).toBe("accounts");
+    expect(tabletNeed({ ...base, known: { id: "d", name: "n", userId: "u" } })).toBe("reprovision");
+    expect(tabletNeed(base)).toBe("new");
+    expect(tabletNeed({ ...base, accounts: null })).toBe("new");
+  });
+});
+
+describe("startSetup", () => {
+  it("queues setup_tablet for the Dock with a pairing token tied to the tablet", () => {
+    report({ serial: "T1" });
+    const user = createUser(db, "Ada");
+    const r = startSetup(db, request({ userId: user.id }), dispatch, true);
+    if ("error" in r) throw new Error(r.error);
+    const [cmd] = pendingDockCommands(db, dockId);
+    expect(cmd).toMatchObject({ id: r.command.id, type: "setup_tablet" });
+    expect(cmd.params).toMatchObject({ serial: "T1", serverUrl: "http://s:3000", apkSha256: "ab".repeat(32), deviceName: "Ada tablet", userId: user.id });
+    const paired = pairDevice(db, (cmd.params as { pairingToken: string }).pairingToken)!;
+    expect(paired.userId).toBe(user.id);
+    expect(db.select().from(devices).get()).toMatchObject({ serial: "T1", name: "Ada tablet" });
+    expect(tabletCards(db, dockId)[0].known?.id).toBe(paired.deviceId);
+  });
+
+  it("makes a new User only after the checks pass", () => {
+    report({ serial: "T1", accounts: 1 });
+    expect(startSetup(db, request({ newUserName: "Bo" }), dispatch, true)).toEqual({ error: "not_ready", need: "accounts" });
+    expect(sqliteOf(db).prepare("select count(*) n from users").get()).toEqual({ n: 0 });
+    report({ serial: "T1" });
+    const r = startSetup(db, request({ newUserName: "Bo" }), dispatch, true);
+    expect("error" in r).toBe(false);
+    expect(sqliteOf(db).prepare("select name from users").all()).toEqual([{ name: "Bo" }]);
+  });
+
+  it("refuses an offline Dock, an unknown tablet, a taken name, an unknown User and no User", () => {
+    report({ serial: "T1" });
+    createUser(db, "Ada");
+    expect(startSetup(db, request({ newUserName: "Bo" }), dispatch, false)).toEqual({ error: "dock_offline" });
+    expect(startSetup(db, request({ serial: "nope", newUserName: "Bo" }), dispatch, true)).toEqual({ error: "tablet_not_found" });
+    expect(startSetup(db, request({ newUserName: "Ada" }), dispatch, true)).toEqual({ error: "name_taken" });
+    expect(startSetup(db, request({ userId: "nobody" }), dispatch, true)).toEqual({ error: "unknown_user" });
+    expect(startSetup(db, request(), dispatch, true)).toEqual({ error: "user_required" });
+  });
+
+  it("only replaces devices that belong to the chosen User", () => {
+    report({ serial: "T1" });
+    const ada = createUser(db, "Ada");
+    const bo = createUser(db, "Bo");
+    const theirs = pairDevice(db, createPairingToken(db, bo.id).pairingToken)!;
+    expect(startSetup(db, request({ userId: ada.id, replaceDeviceIds: [theirs.deviceId] }), dispatch, true)).toEqual({ error: "bad_replace" });
+    expect(startSetup(db, request({ newUserName: "Cy", replaceDeviceIds: [theirs.deviceId] }), dispatch, true)).toEqual({ error: "bad_replace" });
+  });
+
+  it("offers set up again for a wiped tablet the Server already knows", () => {
+    report({ serial: "T1" });
+    const user = createUser(db, "Ada");
+    const first = startSetup(db, request({ userId: user.id }), dispatch, true);
+    if ("error" in first) throw new Error(first.error);
+    const token = (pendingDockCommands(db, dockId)[0].params as { pairingToken: string }).pairingToken;
+    pairDevice(db, token);
+    expect(tabletCards(db, dockId)[0].need).toBe("reprovision");
+    expect("error" in startSetup(db, request({ userId: user.id }), dispatch, true)).toBe(false);
+  });
+});
+
+describe("a setup's ack", () => {
+  function setup(replace?: string[]) {
+    report({ serial: "T1" });
+    const user = createUser(db, "Ada");
+    const r = startSetup(db, request({ userId: user.id, replaceDeviceIds: replace }), dispatch, true);
+    if ("error" in r) throw new Error(r.error);
+    return { id: r.command.id, user };
+  }
+  const params = (id: string) => JSON.parse((sqliteOf(db).prepare("select params from commands where id = ?").get(id) as { params: string }).params);
+
+  it("drops the pairing token once it is done", () => {
+    const { id } = setup();
+    expect(params(id).pairingToken).toBeTruthy();
+    onDockAck(db, dockId, recordDockAck(db, dockId, { commandId: id, status: "done", ackedAt: 1 }));
+    expect(params(id).pairingToken).toBeUndefined();
+    expect(params(id).serial).toBe("T1");
+  });
+
+  it("drops it when the setup failed, too", () => {
+    const { id } = setup();
+    onDockAck(db, dockId, recordDockAck(db, dockId, { commandId: id, status: "failed", ackedAt: 1, detail: "accounts" }));
+    expect(params(id).pairingToken).toBeUndefined();
+  });
+
+  it("removes the replaced devices only when the new one paired", () => {
+    const ada = createUser(db, "Ada");
+    const old = pairDevice(db, createPairingToken(db, ada.id).pairingToken)!;
+    report({ serial: "T1" });
+    const r = startSetup(db, request({ userId: ada.id, replaceDeviceIds: [old.deviceId] }), dispatch, true);
+    if ("error" in r) throw new Error(r.error);
+    const removalPending = () => (sqliteOf(db).prepare("select removal_requested_at r from devices where id = ?").get(old.deviceId) as { r: number | null }).r;
+    onDockAck(db, dockId, recordDockAck(db, dockId, { commandId: r.command.id, status: "failed", ackedAt: 1 }));
+    expect(removalPending()).toBeNull();
+    // A fresh attempt that succeeds.
+    const r2 = startSetup(db, request({ userId: ada.id, replaceDeviceIds: [old.deviceId] }), dispatch, true);
+    if ("error" in r2) throw new Error(r2.error);
+    onDockAck(db, dockId, recordDockAck(db, dockId, { commandId: r2.command.id, status: "done", ackedAt: 2 }));
+    expect(removalPending()).not.toBeNull();
+  });
+
+  it("ignores another Dock's ack", () => {
+    const { id } = setup();
+    const other = pairDock(db, createDockCode(db).code, { version: 22, platform: "linux" })!.dockId;
+    expect(recordDockAck(db, other, { commandId: id, status: "done", ackedAt: 1 })).toBeNull();
+    expect(pendingDockCommands(db, dockId)).toHaveLength(1);
+  });
+});

@@ -148,3 +148,46 @@ export const commandInput = z.strictObject({
   const check = c.type === "grant_app" || c.type === "extend_grant" ? grantParams : c.type === "revoke_grant" ? appParams : undefined;
   if (check && !check.safeParse(c.params).success) ctx.addIssue({ code: "custom", path: ["params"], message: `${c.type} needs ${check === grantParams ? "an app and minutes from 1 to 1440" : "an app"}` });
 });
+
+// ---- docks ----
+
+export const dockPairInput: z.ZodType<S["DockPairRequest"]> = z.strictObject({
+  code: z.string().min(1).max(64),
+  name: z.string().trim().min(1).max(100).optional(),
+  version: z.int().min(0),
+  platform: z.string().min(1).max(32),
+});
+
+const short = (n: number) => z.string().min(1).max(n);
+
+const dockTablet: z.ZodType<S["DockTablet"]> = z.strictObject({
+  serial: short(128),
+  adbSerial: short(128),
+  state: z.enum(["device", "unauthorized", "offline"]),
+  model: short(100).optional(),
+  androidVersion: short(40).optional(),
+  batteryPercent: z.int().min(-1).max(100).optional(),
+  charging: z.boolean().optional(),
+  accounts: z.int().min(0).max(1000).optional(),
+  deviceOwner: short(255).optional(),
+  guardInstalled: z.boolean().optional(),
+  guardVersion: z.int().min(0).optional(),
+  busy: short(200).optional(),
+});
+
+export const dockStatusInput: z.ZodType<S["DockStatus"]> = z.strictObject({
+  version: z.int().min(0),
+  platform: short(32),
+  hostname: short(255).optional(),
+  adb: z.strictObject({ version: short(200), source: z.enum(["system", "downloaded"]) }).optional(),
+  tablets: z.array(dockTablet).max(100),
+});
+
+/** What the panel sends to start a setup. */
+export const setupTabletInput = z.strictObject({
+  userId: z.string().min(1).optional(),
+  newUserName: z.string().trim().min(1).max(100).optional(),
+  deviceName: z.string().trim().min(1).max(100),
+  deviceIcon: z.enum(["phone", "tablet", "laptop", "desktop"]).optional(),
+  replaceDeviceIds: z.array(z.string().min(1)).max(20).optional(),
+}).refine((b) => !!b.userId !== !!b.newUserName, "give either userId or newUserName");

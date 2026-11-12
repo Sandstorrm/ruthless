@@ -35,7 +35,7 @@ function hub(): Hub {
   return g.__ruthlessLive;
 }
 
-const toHeaders = (h: IncomingHttpHeaders) =>
+export const toHeaders = (h: IncomingHttpHeaders) =>
   new Headers(Object.entries(h).flatMap(([k, v]): [string, string][] => (v === undefined ? [] : [[k, Array.isArray(v) ? v.join(", ") : v]])));
 
 /** Authenticates the device token and upgrades the connection. A second connection from a device replaces the first. */

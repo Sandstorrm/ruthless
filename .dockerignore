@@ -1,8 +1,11 @@
-# The Docker build context is the repo root (see server/Dockerfile). Send only what the server image needs.
+# The Docker build context is the repo root (see server/Dockerfile). Send only what the server image needs (the server, and the Dock it hosts).
 *
 !server
+!dock
 !schema/VERSION
 server/node_modules
 server/.next
 server/data
 server/*.tsbuildinfo
+dock/node_modules
+dock/dist

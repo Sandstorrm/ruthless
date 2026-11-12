@@ -21,7 +21,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * A live action sent to a device. The device acknowledges each one by id. Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams), extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app. `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running; `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once (done even if there is none). 
+ * A live action sent to a device. The device acknowledges each one by id. Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams), extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app. Commands for a Dock: setup_tablet (SetupTabletParams). `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running; `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once (done even if there is none). 
  *
  * @param id Unique per command. The ack echoes it.
  * @param type 

@@ -6,10 +6,10 @@ One Dokploy **Application** pointing at the repo.
 |---|---|
 | Provider | GitHub, `Sandstorrm/ruthless`, branch `main` |
 | Build type | Dockerfile |
-| Build path (context) | `/` (the repo root, so the build can read `schema/VERSION`) |
+| Build path (context) | `/` (the repo root, so the build can read `schema/VERSION` and `dock/`) |
 | Dockerfile path | `server/Dockerfile` |
-| Docker context path | `.` (must be set: when empty, Dokploy uses the Dockerfile's folder, `server/`, as the context, and `COPY server` and `COPY schema/VERSION` fail) |
-| Watch paths | `server/**` and `schema/**` (so Android-only pushes do not redeploy) |
+| Docker context path | `.` (must be set: when empty, Dokploy uses the Dockerfile's folder, `server/`, as the context, and `COPY server`, `COPY dock` and `COPY schema/VERSION` fail) |
+| Watch paths | `server/**`, `schema/**` and `dock/**` (so Android-only pushes do not redeploy; the Dock is built into the image) |
 | Container port | `3000` |
 | Volume | A **Volume Mount** (a named Docker volume), mount path `/data` |
 | Environment | none required. Optional: `RUTHLESS_ADMIN_RESET` (see README) |

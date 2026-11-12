@@ -31,7 +31,48 @@ export const devices = sqliteTable("devices", {
   removedAt: integer("removed_at"),
   /** Set when the admin asked for the device to be removed. The Guard acts on it when it next connects; after 24 hours the server forgets the device. */
   removalRequestedAt: integer("removal_requested_at"),
+  /** The tablet's hardware serial, when a Dock set it up. Lets the panel tell which attached tablet is which device. */
+  serial: text("serial"),
 });
+
+/** A paired Dock (`/v1/dock/*`). Its token lives in `tokens` (kind "dock"). */
+export const docks = sqliteTable("docks", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  platform: text("platform"),
+  hostname: text("hostname"),
+  version: integer("version"),
+  /** From `DockStatus.adb`: the adb version text and where the binary came from. */
+  adbVersion: text("adb_version"),
+  adbSource: text("adb_source"),
+  pairedAt: integer("paired_at").notNull(),
+  lastSeenAt: integer("last_seen_at"),
+  /** Set when the admin revoked it. Its token stops working and it no longer shows. */
+  revokedAt: integer("revoked_at"),
+});
+
+/** The tablets a Dock last reported (`PUT /v1/dock/status`), replaced as a whole on every report. */
+export const dockTablets = sqliteTable(
+  "dock_tablets",
+  {
+    dockId: text("dock_id").notNull().references(() => docks.id, { onDelete: "cascade" }),
+    serial: text("serial").notNull(),
+    adbSerial: text("adb_serial").notNull(),
+    state: text("state", { enum: ["device", "unauthorized", "offline"] }).notNull(),
+    model: text("model"),
+    androidVersion: text("android_version"),
+    batteryPercent: integer("battery_percent"),
+    charging: integer("charging", { mode: "boolean" }),
+    accounts: integer("accounts"),
+    deviceOwner: text("device_owner"),
+    guardInstalled: integer("guard_installed", { mode: "boolean" }),
+    guardVersion: integer("guard_version"),
+    busy: text("busy"),
+    firstSeenAt: integer("first_seen_at").notNull(),
+    lastSeenAt: integer("last_seen_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.dockId, t.serial] })],
+);
 
 /** `scope` is "shared" or a user id. */
 export const policies = sqliteTable("policies", {
@@ -48,11 +89,15 @@ export const tokens = sqliteTable(
   "tokens",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    kind: text("kind", { enum: ["pairing", "device", "admin"] }).notNull(),
+    kind: text("kind", { enum: ["pairing", "device", "admin", "dock_pairing", "dock"] }).notNull(),
     hash: text("hash").notNull().unique(),
     userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
     deviceId: text("device_id").references(() => devices.id, { onDelete: "cascade" }),
+    /** For "dock_pairing" tokens (until used) and "dock" tokens: the Dock. */
+    dockId: text("dock_id").references(() => docks.id, { onDelete: "cascade" }),
     label: text("label"),
+    /** For pairing tokens made for a Dock's tablet setup: the tablet's serial, copied onto the device that pairs with it. */
+    serial: text("serial"),
     /** For pairing tokens: the icon the new device gets. */
     deviceIcon: text("device_icon", { enum: DEVICE_ICONS }),
     createdAt: integer("created_at").notNull(),
@@ -121,12 +166,14 @@ export const deviceApps = sqliteTable(
   (t) => [primaryKey({ columns: [t.deviceId, t.appId] })],
 );
 
-/** Live actions queued for a device (`Command` in the protocol schema). A command stays `pending` until its ack arrives. */
+/** Live actions queued for a device or a Dock (`Command` in the protocol schema). A command stays `pending` until its ack arrives. */
 export const commands = sqliteTable(
   "commands",
   {
     id: text("id").primaryKey(),
-    deviceId: text("device_id").notNull().references(() => devices.id, { onDelete: "cascade" }),
+    /** The device it is for. Null for a Dock's command, which has `dockId` instead. */
+    deviceId: text("device_id").references(() => devices.id, { onDelete: "cascade" }),
+    dockId: text("dock_id").references(() => docks.id, { onDelete: "cascade" }),
     type: text("type").notNull(),
     /** The command's `params` as JSON. */
     params: text("params"),
@@ -136,7 +183,7 @@ export const commands = sqliteTable(
     ackedAt: integer("acked_at"),
     detail: text("detail"),
   },
-  (t) => [index("commands_device_status_idx").on(t.deviceId, t.status)],
+  (t) => [index("commands_device_status_idx").on(t.deviceId, t.status), index("commands_dock_status_idx").on(t.dockId, t.status)],
 );
 
 /** What a device last reported with `PUT /v1/device/timers`: today's usage per app and its running timed grants. */

@@ -1,4 +1,4 @@
-# Build context is the repo root, so the build can reach schema/VERSION:
+# Build context is the repo root, so the build can reach schema/VERSION and dock/:
 #   docker build -f server/Dockerfile .
 FROM node:22-bookworm-slim AS deps
 # better-sqlite3 ships prebuilt binaries; the toolchain is only a fallback and is not part of the final image.
@@ -6,6 +6,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 WORKDIR /repo/server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci
+
+# The Dock program, bundled into one JavaScript file that the Server hands out (see dock/build.mjs).
+FROM node:22-bookworm-slim AS dock
+WORKDIR /repo/dock
+COPY dock/package.json dock/package-lock.json ./
+RUN npm ci
+COPY dock ./
+COPY schema/VERSION /repo/schema/VERSION
+RUN npm run build
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /repo/server
@@ -30,6 +39,8 @@ COPY --from=build --chown=node:node /repo/server/drizzle ./drizzle
 COPY --from=build --chown=node:node /repo/server/live-server.js ./live-server.js
 # The Guard APK, built on the dev machine and committed. Next's tracing can't see it, since the route reads it by path at runtime.
 COPY --from=build --chown=node:node /repo/server/apk ./apk
+# The Dock bundle (served at /v1/dock/dock.mjs and checked by the run and install scripts).
+COPY --from=dock --chown=node:node /repo/dock/dist/dock.mjs ./dock/dock.mjs
 # The SQLite file lives here. Mount the persistent volume at /data.
 RUN mkdir /data && chown node:node /data
 VOLUME /data

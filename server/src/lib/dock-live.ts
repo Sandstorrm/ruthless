@@ -1,0 +1,107 @@
+// The Dock's live channel (`GET /v1/dock/live`, a WebSocket). Like live.ts, for Docks: the Server sends them commands
+// and they answer with acks. The custom server (live-server.js) hands upgrade requests here through globalThis.
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
+import { eq } from "drizzle-orm";
+import { WebSocketServer, type WebSocket } from "ws";
+import { getDb, type Db } from "@/db";
+import { docks } from "@/db/schema";
+import { type Command, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
+import { authenticateDock } from "./docks";
+import { onDockAck } from "./dock-setup";
+import { toHeaders, type LiveMessage } from "./live";
+import { liveClientMessageInput } from "./validate";
+
+const PING_MS = 30_000;
+
+interface Peer {
+  dockId: string;
+  alive: boolean;
+}
+
+interface Hub {
+  wss: WebSocketServer;
+  peers: Map<WebSocket, Peer>;
+}
+
+const g = globalThis as unknown as { __ruthlessDockLive?: Hub; __ruthlessDockLiveUpgrade?: typeof handleDockUpgrade };
+
+function hub(): Hub {
+  g.__ruthlessDockLive ??= { wss: new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 }), peers: new Map() };
+  return g.__ruthlessDockLive;
+}
+
+/** Authenticates the Dock token and upgrades the connection. A second connection from a Dock replaces the first. */
+export function handleDockUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, db: Db = getDb()): void {
+  const who = authenticateDock(db, new Request("http://localhost/v1/dock/live", { headers: toHeaders(req.headers) }));
+  if (!who) {
+    socket.end("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+    return;
+  }
+  const { wss, peers } = hub();
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    for (const [other, p] of peers) if (p.dockId === who.dockId) other.close(1000, "replaced");
+    peers.set(ws, { dockId: who.dockId, alive: true });
+    ws.on("pong", () => {
+      const p = peers.get(ws);
+      if (!p) return;
+      p.alive = true;
+      db.update(docks).set({ lastSeenAt: Date.now() }).where(eq(docks.id, p.dockId)).run();
+    });
+    ws.on("message", (data) => {
+      let raw: unknown;
+      try {
+        raw = JSON.parse(String(data));
+      } catch {
+        return;
+      }
+      const m = liveClientMessageInput.safeParse(raw);
+      if (m.success) onDockAck(db, who.dockId, recordDockAck(db, who.dockId, m.data.ack));
+    });
+    ws.on("error", () => ws.terminate());
+    ws.on("close", () => peers.delete(ws));
+    sendPendingToDock(db, who.dockId); // Anything queued while it was away.
+  });
+}
+
+/** Called once at server start. */
+export function installDockLive(): void {
+  const h = hub();
+  g.__ruthlessDockLiveUpgrade = handleDockUpgrade;
+  setInterval(() => {
+    for (const [ws, p] of h.peers) {
+      if (!p.alive) {
+        ws.terminate();
+        continue;
+      }
+      p.alive = false;
+      ws.ping();
+    }
+  }, PING_MS).unref();
+}
+
+/** True while the Dock holds a live connection. */
+export function isDockLive(dockId: string): boolean {
+  for (const p of hub().peers.values()) if (p.dockId === dockId) return true;
+  return false;
+}
+
+/** Sends the Dock's unacknowledged commands, oldest first, if it is online. Sending one again is safe: the Dock answers repeats with its earlier ack. */
+export function sendPendingToDock(db: Db, dockId: string): void {
+  for (const [ws, p] of hub().peers) {
+    if (p.dockId !== dockId || ws.readyState !== ws.OPEN) continue;
+    for (const command of pendingDockCommands(db, dockId)) ws.send(JSON.stringify({ type: "command", command } satisfies LiveMessage));
+  }
+}
+
+/** Queues a command and sends it at once if the Dock is online. Returns null when the Dock is unknown or revoked. */
+export function dispatchDockCommand(db: Db, dockId: string, input: { type: string; params?: Record<string, unknown>; expiresAt?: number }): Command | null {
+  const command = queueDockCommand(db, dockId, input);
+  if (command) sendPendingToDock(db, dockId);
+  return command;
+}
+
+/** Drops a Dock's live connection, for when it is revoked. */
+export function disconnectDock(dockId: string): void {
+  for (const [ws, p] of hub().peers) if (p.dockId === dockId) ws.close(1008, "revoked");
+}

@@ -4,10 +4,12 @@ import { and, eq, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb, type Db } from "@/db";
-import { devices, users } from "@/db/schema";
+import { devices, docks, users } from "@/db/schema";
 import type { DeviceIcon } from "./device-icons";
 import { isSetUp, SESSION_COOKIE, validSession } from "./admin-auth";
 import { getHeartbeatMs, onlineWithinMs } from "./heartbeat";
+import { isDockLive } from "./dock-live";
+import { tabletCards, type TabletCard } from "./dock-tablets";
 import { isLive } from "./live";
 import { forgetExpiredRemovals } from "./remove-device";
 import { listFlags, listLogs } from "./logs";
@@ -82,4 +84,31 @@ export function ago(ts: number | null, now = Date.now()): string {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return `${Math.floor(s / 86400)} d ago`;
+}
+
+/** A Dock counts as online while its live socket is open, and for a short while after a request, in case the socket is reconnecting. */
+export const DOCK_ONLINE_WITHIN_MS = 90_000;
+
+export interface DockCard {
+  id: string;
+  name: string;
+  platform: string | null;
+  hostname: string | null;
+  /** The repo version it reports; null before its first report. */
+  version: number | null;
+  adbVersion: string | null;
+  adbSource: string | null;
+  pairedAt: number;
+  lastSeenAt: number | null;
+  online: boolean;
+  tablets: TabletCard[];
+}
+
+export function dockCards(db: Db, now = Date.now()): DockCard[] {
+  return db.select().from(docks).where(isNull(docks.revokedAt)).orderBy(docks.pairedAt).all().map((d) => ({
+    id: d.id, name: d.name, platform: d.platform, hostname: d.hostname, version: d.version, adbVersion: d.adbVersion, adbSource: d.adbSource,
+    pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt,
+    online: isDockLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < DOCK_ONLINE_WITHIN_MS),
+    tablets: tabletCards(db, d.id),
+  }));
 }

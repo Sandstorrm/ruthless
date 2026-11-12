@@ -9,7 +9,7 @@ Needs Node 22 or newer.
 ```bash
 cd server
 npm install
-npm run dev        # http://localhost:3000, database in server/data/ruthless.db
+npm run dev        # http://localhost:3000, database in server/data/ruthless.db (builds the Dock bundle first, see below)
 npm run build && npm start   # production mode, same server as the Docker image
 npm test
 npm run typecheck
@@ -29,6 +29,7 @@ The look is Material 3 Expressive, hand-written in `src/app/globals.css` with no
 |---|---|
 | `RUTHLESS_DB_PATH` | SQLite file. Default `./data/ruthless.db` (`/data/ruthless.db` in the image). |
 | `RUTHLESS_LOG_RETENTION_DAYS` | How long log entries are kept. Default 90. Tamper entries and flagged entries are kept 365 days or this, whichever is longer. Cleanup runs at start and then daily. |
+| `RUTHLESS_DOCK_PATH` | The Dock bundle the Server hands out. Default `dock/dock.mjs` (where the Docker build puts it), else `../dock/dist/dock.mjs` (where `npm run build` in `dock/` writes it). |
 | `RUTHLESS_ADMIN_RESET` | Any value. Clears the admin password and sessions once per distinct value, which brings back `/setup` with a new code in the log. Remove it after setting a new password. |
 
 ## Database
@@ -48,6 +49,8 @@ Device endpoints (the Guard protocol, from `schema/openapi.yaml`), authenticated
 - `GET /v1/policy`
 - `PUT /v1/device/timers`: the day's usage per app and the running timed grants. The answer holds what the User's other devices used on the same day, for shared daily limits (`src/lib/timers.ts`).
 - `GET /v1/live`: WebSocket. The server sends queued commands as `{"type":"command","command":{...}}`, and the Guard answers with `{"type":"ack","ack":{...}}`. Saving a policy or PIN queues `sync_policy` for the User's online devices; the Guard then pulls `/v1/policy`. Offline devices get none and pull when they connect. `POST /v1/commands/ack` is the fallback for acks (`src/lib/commands.ts`). Pings every 30 seconds (`src/lib/live.ts`). The Guard's 5 minute pull stays as the fallback.
+- `POST /v1/dock/pair`, `PUT /v1/dock/status`, `GET /v1/dock/live` (WebSocket), `POST /v1/dock/commands/ack`: the Dock protocol (`src/lib/docks.ts`, `dock-live.ts`, `dock-setup.ts`). A Dock pairs with a one-time code (12 characters, valid 10 minutes, single use; 10 wrong codes in 10 minutes lock pairing for everyone for a while) and then holds its own revocable token, kept hashed in `tokens` beside the devices' (kinds `dock_pairing` and `dock`). A device token does not work on these endpoints and a Dock token does not work on the others. It reports its version and the tablets its adb sees (`DockTablet`); the Server decides what each needs (`src/lib/dock-need.ts`: `new`, `reprovision`, `accounts`, `allow`, `foreign_owner`, `set_up`, `busy`, `offline`). The command queue is the devices' one, with a `dock_id` instead of a `device_id`; the only Dock command is `setup_tablet`.
+- `GET /v1/dock/dock.mjs`, `GET /v1/dock/run.sh`, `GET /v1/dock/install.sh`: public, like the APK. `dock.mjs` is the bundle; the two scripts are what the panel's commands run, with the Server URL (from Settings, not from the request) and the bundle's SHA-256 written in (`src/lib/dock-files.ts`). They answer 409 until the Server URL is set.
 - `POST /v1/logs`: stores uploaded log entries and checks the hash chain (`src/lib/logs.ts`, rules in `schema/LOGS.md`). Gaps and breaks are stored and flagged, never rejected.
 
 Admin endpoints under `/api/admin`, authenticated by session cookie (panel) or `Authorization: Bearer` (Admin app). They are not part of the Guard protocol:
@@ -57,6 +60,7 @@ Admin endpoints under `/api/admin`, authenticated by session cookie (panel) or `
 - `PUT`, `DELETE /policy/shared/pin` and `/policy/users/{id}/pin` (body `{pin}` for PUT): set or clear only the PIN. Clearing a User's PIN makes their devices use the shared one
 - `POST /devices/{id}/forget`: "Remove now" for a device whose removal is pending; it is forgotten at once
 - `GET /devices`
+- `GET /docks`: the paired Docks with online state and the tablets each sees. `POST /docks/codes` makes a one-time Dock code and the two commands that carry it (`run` and `install`; 409 until the Server URL is set). `DELETE /docks/{id}` revokes a Dock and drops its connection. `GET /docks/{id}/commands`: its commands and their results. `POST /docks/{id}/tablets/{serial}/setup` (body `{userId}` or `{newUserName}`, `deviceName`, optional `deviceIcon` and `replaceDeviceIds`, the User's devices to remove once the new one has paired) queues `setup_tablet` for the Dock that sees the tablet and answers `{commandId, userId}`; the plain pairing token inside the command is removed once the Dock has answered it
 - `GET /users/{id}/timers`: usage today per app and running grants, as the devices last reported; `POST /users/{id}/grants` (body `{action: start|extend|revoke, app, minutes}`) queues `grant_app`, `extend_grant` or `revoke_grant` for each of the User's devices that report `timed_grants`
 - `GET /apps?userId=`: apps reported by the User's devices (all devices without `userId`), by name
 - `GET /logs?userId=&deviceId=&type=&q=&since=&before=&limit=`: entries newest first, plus the chain flags

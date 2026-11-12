@@ -1,0 +1,127 @@
+import { createHash } from "node:crypto";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FakeAdb } from "./adb/fake";
+import type { SetupTabletParams } from "./api";
+import { fetchApk, q, setupTablet, SetupFailed, type ProvisionDeps } from "./provision";
+import { TabletScanner } from "./tablets";
+
+const fixture = (name: string) => readFileSync(new URL(`./adb/fixtures/${name}`, import.meta.url), "utf8");
+const APK = Buffer.from("pretend this is an apk");
+const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+
+let dir: string;
+let adb: FakeAdb;
+let deps: ProvisionDeps;
+let downloads: number;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "dock-prov-"));
+  adb = new FakeAdb();
+  downloads = 0;
+  deps = {
+    adb, scanner: new TabletScanner(adb), dataDir: dir,
+    fetchFile: (async () => { downloads++; return new Response(APK); }) as typeof fetch,
+  };
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+const params = (over: Partial<SetupTabletParams> = {}): SetupTabletParams => ({
+  serial: "RZ2Y700FRESH", serverUrl: "http://s:3010", apkUrl: "http://s:3010/v1/guard.apk", apkSha256: sha(APK), pairingToken: "tok-en_123", deviceName: "Ada tablet", ...over,
+});
+/** A fresh tablet with its accounts gone, which is what setup starts from. */
+const cleanTablet = (replies: Record<string, string> = {}) => adb.tablets.push({
+  adbSerial: "usb-1", state: "device", facts: fixture("fresh-tablet.txt").replace("  Accounts: 1\n    Account {name=someone@example.com, type=com.google}\n", "  Accounts: 0\n"),
+  replies: { "dpm set-device-owner": "Success: Device owner set to package ComponentInfo{me.sandstorm.ruthless.guard/me.sandstorm.ruthless.guard.GuardAdminReceiver}", "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device dev-1"', ...replies },
+});
+const commands = () => adb.calls.map((c) => c.replace(/^shell usb-1 /, ""));
+
+describe("setupTablet", () => {
+  it("installs the Guard, makes it Device Owner, grants usage access and pairs it", async () => {
+    cleanTablet();
+    expect(await setupTablet(deps, params())).toBe("OK: paired as device dev-1");
+    const c = commands().filter((x) => !x.includes("##serial"));
+    expect(c[0]).toMatch(/^install usb-1 .*ruthless-guard-.*\.apk$/);
+    expect(c[1]).toBe("dpm set-device-owner me.sandstorm.ruthless.guard/.GuardAdminReceiver");
+    expect(c[2]).toBe("appops set me.sandstorm.ruthless.guard GET_USAGE_STATS allow");
+    expect(c[3]).toBe("am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver -a me.sandstorm.ruthless.guard.PROVISION --es server 'http://s:3010' --es token 'tok-en_123'");
+  });
+
+  it("stops before touching a tablet that has accounts", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("fresh-tablet.txt") });
+    await expect(setupTablet(deps, params())).rejects.toThrow(/1 account signed in/);
+    expect(commands().some((c) => c.startsWith("install"))).toBe(false);
+    expect(downloads).toBe(0);
+  });
+
+  it("stops for a tablet that already has the Guard, another Device Owner, no permission, or that is gone", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt") });
+    await expect(setupTablet(deps, params({ serial: "RZ2Y700TEST" }))).rejects.toThrow(/already Device Owner/);
+    adb.tablets[0].facts = fixture("tablet-with-guard.txt").replace("me.sandstorm.ruthless.guard/me.sandstorm.ruthless.guard.GuardAdminReceiver", "com.other/com.other.Admin");
+    await expect(setupTablet(deps, params({ serial: "RZ2Y700TEST" }))).rejects.toThrow(/Another app is already Device Owner/);
+    adb.tablets[0].state = "unauthorized";
+    await expect(setupTablet(deps, params({ serial: "usb-1" }))).rejects.toThrow(/allow USB debugging/);
+    adb.tablets.length = 0;
+    await expect(setupTablet(deps, params())).rejects.toThrow(/not attached/);
+  });
+
+  it("says why Android refused Device Owner", async () => {
+    cleanTablet({ "dpm set-device-owner": "java.lang.IllegalStateException: Not allowed to set the device owner because there are already some accounts on the device" });
+    await expect(setupTablet(deps, params())).rejects.toThrow(/already some accounts/);
+  });
+
+  it("says when the install failed, and when the Guard did not pair", async () => {
+    cleanTablet();
+    adb.installError = "Failure [INSTALL_FAILED_VERSION_DOWNGRADE]";
+    await expect(setupTablet(deps, params())).rejects.toThrow(/VERSION_DOWNGRADE/);
+    adb.installError = undefined;
+    adb.tablets[0].replies!["am broadcast"] = 'Broadcast completed: result=0, data="FAILED: Pairing failed: 401"';
+    await expect(setupTablet(deps, params())).rejects.toThrow(/did not pair: FAILED: Pairing failed: 401/);
+    adb.tablets[0].replies!["am broadcast"] = "Broadcast completed: result=0";
+    await expect(setupTablet(deps, params())).rejects.toThrow(/no answer|Broadcast completed/);
+  });
+
+  it("shows progress on the tablet while it works, and clears it after", async () => {
+    cleanTablet();
+    const seen: (string | undefined)[] = [];
+    const orig = adb.install.bind(adb);
+    adb.install = async (s, a) => { seen.push(deps.scanner.find("RZ2Y700FRESH")?.busy); return orig(s, a); };
+    await setupTablet(deps, params());
+    expect(seen).toEqual(["Installing the Guard"]);
+    expect(deps.scanner.find("RZ2Y700FRESH")?.busy).toBeUndefined();
+  });
+
+  it("clears the progress even when the setup fails", async () => {
+    cleanTablet({ "dpm set-device-owner": "Error: nope" });
+    await expect(setupTablet(deps, params())).rejects.toBeInstanceOf(SetupFailed);
+    expect(deps.scanner.find("RZ2Y700FRESH")?.busy).toBeUndefined();
+  });
+});
+
+describe("fetchApk", () => {
+  it("downloads once and reuses the copy while the checksum matches", async () => {
+    const a = await fetchApk(deps, "http://s/apk", sha(APK));
+    const b = await fetchApk(deps, "http://s/apk", sha(APK));
+    expect(a).toBe(b);
+    expect(downloads).toBe(1);
+    expect(readFileSync(a)).toEqual(APK);
+  });
+
+  it("refuses a download that is not what the Server said, and keeps nothing", async () => {
+    await expect(fetchApk(deps, "http://s/apk", "0".repeat(64))).rejects.toThrow(/checksum/);
+    expect(() => readFileSync(join(dir, "apk", `ruthless-guard-${"0".repeat(12)}.apk`))).toThrow();
+    expect(() => readFileSync(join(dir, "apk", `ruthless-guard-${"0".repeat(12)}.apk.part`))).toThrow();
+  });
+
+  it("explains a failed download", async () => {
+    deps.fetchFile = (async () => new Response("no", { status: 404 })) as typeof fetch;
+    await expect(fetchApk(deps, "http://s/apk", sha(APK))).rejects.toThrow(/404/);
+  });
+});
+
+describe("quoting for the tablet's shell", () => {
+  it("keeps odd characters inside one word", () => {
+    expect(q("a b'c")).toBe(`'a b'\\''c'`);
+  });
+});

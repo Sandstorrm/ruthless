@@ -1,6 +1,8 @@
 import { getDb } from "@/db";
 import { deleteOldCommands, expireCommands } from "./commands";
 import { applyEnvReset, ensureSetupCode } from "./admin-auth";
+import { installDockLive } from "./dock-live";
+import { scrubSetupTokens } from "./dock-setup";
 import { installLive } from "./live";
 import { forgetExpiredRemovals } from "./remove-device";
 import { deleteOldLogs } from "./logs";
@@ -16,6 +18,7 @@ export function bootstrap(): void {
   scheduleRemovalSweep(db);
   scheduleCommandSweep(db);
   installLive();
+  installDockLive();
   console.log(`[ruthless] Server version ${process.env.RUTHLESS_VERSION ?? "unknown"} ready.`);
 }
 
@@ -53,6 +56,7 @@ function scheduleCommandSweep(db: ReturnType<typeof getDb>): void {
   const run = () => {
     try {
       expireCommands(db);
+      scrubSetupTokens(db);
     } catch (e) {
       console.error("[ruthless] Command sweep failed", e);
     }

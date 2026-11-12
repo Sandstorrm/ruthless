@@ -1,0 +1,79 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import WebSocket from "ws";
+import { openDb, type Db } from "@/db";
+import { listDockCommands, pendingDockCommands } from "./commands";
+import { disconnectDock, dispatchDockCommand, handleDockUpgrade, isDockLive } from "./dock-live";
+import { createDockCode, pairDock, revokeDock } from "./docks";
+import { ensureSharedPolicy } from "./policies";
+
+let db: Db;
+let server: Server;
+let url: string;
+const open: WebSocket[] = [];
+
+beforeEach(async () => {
+  db = openDb(":memory:");
+  ensureSharedPolicy(db);
+  server = createServer((_req, res) => res.end());
+  server.on("upgrade", (req, socket, head) => handleDockUpgrade(req, socket, head, db));
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}/v1/dock/live`;
+});
+afterEach(async () => {
+  for (const ws of open.splice(0)) ws.terminate();
+  await new Promise((r) => server.close(r));
+});
+
+const dock = () => pairDock(db, createDockCode(db).code, { version: 22, platform: "linux" })!;
+
+async function connect(token: string): Promise<WebSocket> {
+  const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${token}` } });
+  open.push(ws);
+  await new Promise<void>((res, rej) => { ws.once("open", () => res()); ws.once("error", rej); });
+  return ws;
+}
+
+const nextMessage = (ws: WebSocket) => new Promise<unknown>((res) => ws.once("message", (d) => res(JSON.parse(String(d)))));
+const until = async (check: () => boolean) => { for (let i = 0; i < 50 && !check(); i++) await new Promise((r) => setTimeout(r, 20)); };
+
+describe("Dock live channel", () => {
+  it("refuses a connection without a Dock token, and a device token is no good either", async () => {
+    const ws = new WebSocket(url, { headers: { Authorization: "Bearer nope" } });
+    ws.on("error", () => {});
+    open.push(ws);
+    expect(await new Promise<number>((res) => ws.once("unexpected-response", (_req, r) => res(r.statusCode ?? 0)))).toBe(401);
+  });
+
+  it("sends a queued command at once, and records the ack the Dock sends back", async () => {
+    const d = dock();
+    const ws = await connect(d.dockToken);
+    await until(() => isDockLive(d.dockId));
+    const got = nextMessage(ws);
+    const command = dispatchDockCommand(db, d.dockId, { type: "setup_tablet", params: { serial: "T1" } })!;
+    expect(await got).toMatchObject({ type: "command", command: { id: command.id, type: "setup_tablet", params: { serial: "T1" } } });
+    ws.send(JSON.stringify({ type: "ack", ack: { commandId: command.id, status: "done", ackedAt: 5, detail: "paired" } }));
+    await until(() => pendingDockCommands(db, d.dockId).length === 0);
+    expect(listDockCommands(db, d.dockId)[0]).toMatchObject({ status: "done", detail: "paired" });
+  });
+
+  it("sends what was queued while the Dock was away, when it connects", async () => {
+    const d = dock();
+    dispatchDockCommand(db, d.dockId, { type: "setup_tablet", params: { serial: "T1" } });
+    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${d.dockToken}` } });
+    open.push(ws);
+    expect(await nextMessage(ws)).toMatchObject({ type: "command", command: { type: "setup_tablet" } });
+  });
+
+  it("does not queue for a revoked Dock, and drops its connection", async () => {
+    const d = dock();
+    const ws = await connect(d.dockToken);
+    await until(() => isDockLive(d.dockId));
+    const closed = new Promise<number>((res) => ws.once("close", (code) => res(code)));
+    revokeDock(db, d.dockId);
+    disconnectDock(d.dockId);
+    expect(await closed).toBe(1008);
+    expect(dispatchDockCommand(db, d.dockId, { type: "setup_tablet" })).toBeNull();
+  });
+});

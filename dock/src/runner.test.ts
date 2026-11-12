@@ -1,0 +1,59 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { Command } from "./api";
+import { BadParams, CommandRunner, readSetupParams } from "./runner";
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+const ledger = () => {
+  const d = mkdtempSync(join(tmpdir(), "dock-runner-"));
+  dirs.push(d);
+  return join(d, "acks.json");
+};
+const cmd = (over: Partial<Command> = {}): Command => ({ id: "c1", type: "setup_tablet", issuedAt: 1, ...over });
+
+describe("CommandRunner", () => {
+  it("runs a command once and answers a repeat with the first ack", async () => {
+    let runs = 0;
+    const r = new CommandRunner({ setup_tablet: async () => `ran ${++runs}` }, ledger(), () => 100);
+    expect(await r.run(cmd())).toEqual({ commandId: "c1", status: "done", detail: "ran 1", ackedAt: 100 });
+    expect(await r.run(cmd())).toMatchObject({ detail: "ran 1" });
+    expect(runs).toBe(1);
+  });
+
+  it("runs it once even when it is sent again while it is still running", async () => {
+    let runs = 0;
+    let release!: () => void;
+    const r = new CommandRunner({ setup_tablet: () => { runs++; return new Promise<void>((res) => { release = res; }); } }, ledger());
+    const first = r.run(cmd());
+    const second = r.run(cmd());
+    release();
+    expect((await first).status).toBe("done");
+    expect(await second).toEqual(await first);
+    expect(runs).toBe(1);
+  });
+
+  it("remembers across a restart", async () => {
+    const file = ledger();
+    await new CommandRunner({ setup_tablet: async () => "first" }, file).run(cmd());
+    const again = await new CommandRunner({ setup_tablet: async () => "second" }, file).run(cmd());
+    expect(again.detail).toBe("first");
+  });
+
+  it("rejects what it does not know, expires what is late, and fails what throws", async () => {
+    const r = new CommandRunner({ setup_tablet: async () => { throw new Error("no accounts please"); } }, ledger(), () => 1000);
+    expect(await r.run(cmd({ id: "a", type: "find_it" }))).toMatchObject({ status: "rejected" });
+    expect(await r.run(cmd({ id: "b", expiresAt: 1000 }))).toMatchObject({ status: "expired" });
+    expect(await r.run(cmd({ id: "c" }))).toMatchObject({ status: "failed", detail: "no accounts please" });
+  });
+
+  it("rejects bad parameters", async () => {
+    const r = new CommandRunner({ setup_tablet: async (p) => void readSetupParams(p) }, ledger());
+    expect(await r.run(cmd({ params: { serial: "x" } }))).toMatchObject({ status: "rejected" });
+    expect(() => readSetupParams({ serial: "s", serverUrl: "u", apkUrl: "a", apkSha256: "nothex", pairingToken: "t" })).toThrow(BadParams);
+  });
+});

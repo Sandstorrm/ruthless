@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Avatar } from "@/app/avatar";
 import { Icon } from "@/app/icons";
-import { requirePanel, userCards } from "@/lib/panel";
+import { dockCards, requirePanel, userCards } from "@/lib/panel";
 import { AddUserForm } from "./add-user-form";
 import { DeviceRow } from "./device-row";
+import { HomeTablets } from "./home-tablets";
 import { PageHero } from "./page-hero";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,10 @@ export default async function Home() {
           </div>
         </section>
       )}
+      <HomeTablets
+        initial={{ docks: dockCards(db), serverVersion: Number(process.env.RUTHLESS_VERSION) }}
+        users={cards.map((c) => ({ id: c.id, name: c.name, devices: c.devices.map((d) => ({ id: d.id, name: d.name })) }))}
+      />
       <div className="cards">
         {cards.map((c, i) => (
           <section className="card" data-tone={i % 3} key={c.id}>

@@ -71,6 +71,13 @@
       "when": 1794515579768,
       "tag": "0009_granted",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1794519476897,
+      "tag": "0010_docks",
+      "breakpoints": true
     }
   ]
 }

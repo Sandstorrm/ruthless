@@ -1,13 +1,10 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
-import { join } from "node:path";
 import { Readable } from "node:stream";
+import { apkPath } from "@/lib/dock-files";
 import { notFound } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
-
-/** The Guard APK is built on the dev machine and committed under `server/apk/`, so it ships with every deploy. */
-const apkPath = () => process.env.RUTHLESS_APK_PATH ?? join(/*turbopackIgnore: true*/ process.cwd(), "apk", "ruthless-guard.apk");
 
 const headers = (size: number) => ({
   "Content-Type": "application/vnd.android.package-archive",

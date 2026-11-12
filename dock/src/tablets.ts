@@ -1,0 +1,87 @@
+// Finds the tablets attached to this computer and works out what to tell the Server about each.
+import type { DockTablet } from "./api";
+import { FACTS_SCRIPT, parseFacts, type TabletFacts } from "./adb/parse";
+import type { Adb } from "./adb/types";
+
+/** Facts that change (battery, accounts) are read again this often; the rest of a scan only lists devices. */
+const REFRESH_MS = 30_000;
+
+interface Seen {
+  facts: TabletFacts;
+  at: number;
+}
+
+export class TabletScanner {
+  private seen = new Map<string, Seen>();
+  private busy = new Map<string, string>();
+  private latest: DockTablet[] = [];
+
+  /** `onBusyChange` runs when a tablet's busy text changes, so the Server can hear about progress at once. */
+  constructor(private readonly adb: Adb, private readonly now: () => number = Date.now, private readonly onBusyChange: () => void = () => {}) {}
+
+  /** The result of the latest scan. */
+  get tablets(): DockTablet[] {
+    return this.latest;
+  }
+
+  /** The tablet with this serial (the stable one, or adb's), from the latest scan. */
+  find(serial: string): DockTablet | undefined {
+    return this.latest.find((t) => t.serial === serial || t.adbSerial === serial);
+  }
+
+  /** Marks a tablet as being worked on (or not, with null). Takes effect in the next scan, and in `tablets` at once. */
+  setBusy(serial: string, text: string | null): void {
+    if (text === null) this.busy.delete(serial);
+    else this.busy.set(serial, text);
+    this.latest = this.latest.map((t) => (t.serial === serial ? withBusy(t, text) : t));
+    this.onBusyChange();
+  }
+
+  /** Lists the devices and reads the facts of those that need it. `force` reads every tablet's facts again. */
+  async scan(force = false): Promise<DockTablet[]> {
+    const devices = await this.adb.devices();
+    const now = this.now();
+    const out: DockTablet[] = [];
+    const live = new Set<string>();
+    for (const d of devices) {
+      live.add(d.serial);
+      if (d.state !== "device") {
+        out.push({ serial: d.serial, adbSerial: d.serial, state: d.state });
+        continue;
+      }
+      let seen = this.seen.get(d.serial);
+      if (force || !seen || now - seen.at >= REFRESH_MS) {
+        const r = await this.adb.shell(d.serial, FACTS_SCRIPT, { timeoutMs: 20_000 });
+        // A failure keeps what was known; a tablet that stopped answering shows up as offline in the next listing.
+        if (r.code === 0) seen = { facts: parseFacts(r.out), at: now };
+        else if (!seen) {
+          out.push({ serial: d.serial, adbSerial: d.serial, state: "offline" });
+          continue;
+        }
+        this.seen.set(d.serial, seen!);
+      }
+      const f = seen!.facts;
+      const serial = f.serial || d.serial;
+      const tablet: DockTablet = {
+        serial, adbSerial: d.serial, state: "device",
+        ...(f.model && { model: f.model }),
+        ...(f.androidVersion && { androidVersion: f.androidVersion }),
+        ...(f.batteryPercent !== undefined && { batteryPercent: f.batteryPercent }),
+        ...(f.charging !== undefined && { charging: f.charging }),
+        ...(f.accounts !== undefined && { accounts: f.accounts }),
+        ...(f.deviceOwner && { deviceOwner: f.deviceOwner }),
+        guardInstalled: f.guardVersion !== undefined,
+        ...(f.guardVersion !== undefined && { guardVersion: f.guardVersion }),
+      };
+      out.push(withBusy(tablet, this.busy.get(serial) ?? null));
+    }
+    for (const k of this.seen.keys()) if (!live.has(k)) this.seen.delete(k);
+    this.latest = out;
+    return out;
+  }
+}
+
+function withBusy(t: DockTablet, text: string | null): DockTablet {
+  const { busy: _old, ...rest } = t;
+  return text ? { ...rest, busy: text } : rest;
+}

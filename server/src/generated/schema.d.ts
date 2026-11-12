@@ -226,6 +226,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dock/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pair a Dock using a one-time code.
+         * @description The Dock sends the code the Admin panel showed (a short-lived, single-use code) and gets its own long-lived
+         *     Dock token. A Dock token is separate from device tokens, works only on the `/v1/dock/*` endpoints, and can be
+         *     revoked from the Admin panel, because a Dock can provision tablets over ADB.
+         *
+         */
+        post: operations["pairDock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dock/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Report the Dock's version and the tablets it can see over ADB.
+         * @description Sent when the Dock connects, whenever the set of tablets or one of their states changes, and about every 30
+         *     seconds otherwise. Replaces the tablets the Server holds for this Dock. The Server decides what each tablet
+         *     needs (setup, accounts cleared, nothing) and the Admin panel shows it.
+         *
+         */
+        put: operations["reportDockStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dock/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the Dock's live channel (WebSocket).
+         * @description Works like `/v1/live`, with the Dock token in the `Authorization` header. The Server sends `LiveMessage`
+         *     commands (`setup_tablet`, see SetupTabletParams) and the Dock answers each with a `LiveClientMessage` ack, or
+         *     posts it to `/v1/dock/commands/ack` when the socket is gone. A command stays queued until acked, so the Dock
+         *     runs each id at most once and answers a repeat with the ack it already gave. A Dock counts as online while
+         *     this socket is open.
+         *
+         */
+        get: operations["connectDockLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dock/commands/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge Dock commands when the live channel is not available. */
+        post: operations["ackDockCommands"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dock/dock.mjs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the Dock program.
+         * @description One platform-neutral JavaScript file, built from `dock/` in the Server's Docker build. Run it with Node.js 22
+         *     or newer. No login, because a computer that is not paired yet has no token; the run and install scripts check its SHA-256.
+         *
+         */
+        get: operations["downloadDock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dock/run.sh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The script behind the Admin panel's "run" command.
+         * @description A POSIX shell script with the Server URL and the bundle's SHA-256 written into it. It checks for Node.js 22 or
+         *     newer (trying the system's package manager if it is missing), downloads the bundle into `./ruthless-dock/`,
+         *     checks the hash and runs it in preview mode, pairing with the code given as its first argument.
+         *
+         */
+        get: operations["downloadDockRunScript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dock/install.sh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The script behind the Admin panel's "install" command.
+         * @description Like `run.sh`, but installs the bundle under `~/.local/share/ruthless-dock/` and starts it on boot with a
+         *     systemd service (Linux with systemd only; needs sudo for the unit file).
+         *
+         */
+        get: operations["downloadDockInstallScript"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -489,6 +644,7 @@ export interface components {
         /** @description A live action sent to a device. The device acknowledges each one by id.
          *     Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
          *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
+         *     Commands for a Dock: setup_tablet (SetupTabletParams).
          *     `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
          *     `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
          *     (done even if there is none).
@@ -530,6 +686,77 @@ export interface components {
             detail?: string;
             /** Format: int64 */
             ackedAt: number;
+        };
+        DockPairRequest: {
+            /** @description The one-time code from the Admin panel, with or without dashes. */
+            code: string;
+            /** @description What the panel calls this Dock. The Dock's host name when absent. */
+            name?: string;
+            /** @description The repo version number the Dock was built from. */
+            version: number;
+            /** @description Node's `process.platform`, for example linux. */
+            platform: string;
+        };
+        DockPairResponse: {
+            dockId: string;
+            dockToken: string;
+        };
+        DockStatus: {
+            version: number;
+            platform: string;
+            hostname?: string;
+            adb?: {
+                /** @description The adb binary's version text. */
+                version: string;
+                /**
+                 * @description Whether the Dock found adb on the computer or downloaded platform-tools into its own folder.
+                 * @enum {string}
+                 */
+                source: "system" | "downloaded";
+            };
+            tablets: components["schemas"]["DockTablet"][];
+        };
+        /** @description A device the Dock's own adb server can see. `serial` is the stable hardware serial (`ro.serialno`) when the
+         *     tablet has been allowed on its screen, otherwise the adb serial. `adbSerial` is what adb calls it now (a USB
+         *     serial, or `host:port` over wireless debugging). The facts after `state` are only known when it is `device`.
+         *      */
+        DockTablet: {
+            serial: string;
+            adbSerial: string;
+            /**
+             * @description `unauthorized` is waiting for "Allow USB debugging" on the tablet's screen.
+             * @enum {string}
+             */
+            state: "device" | "unauthorized" | "offline";
+            model?: string;
+            androidVersion?: string;
+            batteryPercent?: number;
+            charging?: boolean;
+            /** @description Accounts signed in on the tablet. Device Owner cannot be set while there are any. */
+            accounts?: number;
+            /** @description The Device Owner component, when there is one. */
+            deviceOwner?: string;
+            guardInstalled?: boolean;
+            guardVersion?: number;
+            /** @description What the Dock is doing to it right now, while a setup runs. */
+            busy?: string;
+        };
+        DockStatusReply: {
+            serverVersion: number;
+        };
+        /** @description Params of the `setup_tablet` Dock command. The Dock checks the tablet has no accounts and no Device Owner,
+         *     installs the APK at `apkUrl` (after checking `apkSha256`), makes the Guard Device Owner, grants usage
+         *     access, and pairs it with the Server using `pairingToken`. Acked `done` with the new device id in `detail`,
+         *     or `failed` with the reason (for example accounts present).
+         *      */
+        SetupTabletParams: {
+            /** @description The tablet's `DockTablet.serial`. */
+            serial: string;
+            serverUrl: string;
+            apkUrl: string;
+            apkSha256: string;
+            pairingToken: string;
+            deviceName?: string;
         };
         LogEntry: {
             /**
@@ -832,6 +1059,180 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    pairDock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DockPairRequest"];
+            };
+        };
+        responses: {
+            /** @description Paired. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DockPairResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Too many wrong codes. Try again in a few minutes. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportDockStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DockStatus"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DockStatusReply"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    connectDockLive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switching protocols. */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    ackDockCommands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommandAcks"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    downloadDock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundle (text/javascript). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This Server was built without the Dock. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    downloadDockRunScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The script (text/x-shellscript). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Server URL is not set in the Admin panel. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    downloadDockInstallScript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The script (text/x-shellscript). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Server URL is not set in the Admin panel. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }
