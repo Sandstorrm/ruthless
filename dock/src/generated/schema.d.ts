@@ -63,6 +63,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/device/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say the device is alive, with its battery.
+         * @description Sent every `heartbeatIntervalMs` (from the policy bundle). The server keeps only the latest values on the device,
+         *     for its online status and the battery shown in the panel. Heartbeats are not log entries.
+         *
+         */
+        post: operations["sendHeartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/device/timers": {
         parameters: {
             query?: never;
@@ -273,6 +295,12 @@ export interface components {
              *     it. While it is true the server answers every pull in full, ignoring `ifVersion`.
              *      */
             removalRequested?: boolean;
+            /** @description How often the Guard sends a heartbeat (`POST /v1/device/heartbeat`). Absent means 300000 (5 minutes). Set in the panel's Settings. */
+            heartbeatIntervalMs?: number;
+            /** @description Whether time used under a timed grant counts towards daily limits. Absent means true. When false, a grant is
+             *     extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md).
+             *      */
+            grantsCountTowardsLimits?: boolean;
             /** @description Hash of the effective PIN (User override, else shared). The tablet never gets the PIN itself. */
             pinHash?: components["schemas"]["PinHash"] | null;
         };
@@ -419,6 +447,11 @@ export interface components {
         SubtractTimeParams: {
             minutes: number;
         };
+        Heartbeat: {
+            /** @description -1 when unknown. */
+            batteryPercent: number;
+            charging: boolean;
+        };
         /** @description A timed grant that is running on a device. */
         GrantState: {
             app: string;
@@ -506,9 +539,9 @@ export interface components {
              * @description Milliseconds since boot (elapsedRealtime), so clock changes can be detected.
              */
             bootElapsedMs?: number;
-            /** @description Known types: heartbeat, boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
+            /** @description Known types: boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
              *     charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
-             *     command_ack, setup, installs_override, grant, rule_blocked, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is.
+             *     command_ack, setup, installs_override, grant, rule_blocked, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry.
              *      */
             type: string;
             data: components["schemas"]["Params"];
@@ -615,6 +648,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AppInventory"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    sendHeartbeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Heartbeat"];
             };
         };
         responses: {

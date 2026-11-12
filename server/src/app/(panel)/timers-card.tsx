@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/app/toast";
-import { DEFAULT_QUICK_GRANTS } from "@/lib/timer-rules";
+import { DEFAULT_QUICK_GRANTS, POLICY_SAVED } from "@/lib/timer-rules";
 import type { UserTimers } from "@/lib/timers";
 
 interface AppRow {
@@ -10,6 +10,8 @@ interface AppRow {
 }
 
 const MIN = 60_000;
+/** How often the numbers are fetched. The Guard reports usage about every 30 seconds while it changes. */
+const POLL_MS = 5_000;
 
 /** "12 min", "1 h 5 min", "45 s". */
 function span(ms: number): string {
@@ -47,8 +49,11 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant }: {
 
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    const poll = setInterval(refresh, 10_000);
-    return () => { clearInterval(tick); clearInterval(poll); };
+    const poll = setInterval(refresh, POLL_MS);
+    // A saved policy reaches the device in a second or two, and the device reports back; look again soon after.
+    const afterSave = () => { setTimeout(refresh, 1500); setTimeout(refresh, 4000); };
+    window.addEventListener(POLICY_SAVED, afterSave);
+    return () => { clearInterval(tick); clearInterval(poll); window.removeEventListener(POLICY_SAVED, afterSave); };
   }, [refresh]);
 
   async function send(body: { action: "start" | "extend" | "revoke"; app: string; minutes?: number }) {
@@ -72,7 +77,9 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant }: {
   for (const d of data.devices) for (const g of d.grants) grants.set(g.app, Math.max(grants.get(g.app) ?? 0, g.endsAt));
   const running = [...grants].filter(([, endsAt]) => endsAt > now).sort((a, b) => a[1] - b[1]);
 
-  const used = Object.entries(data.usageMs).filter(([id, ms]) => ms >= MIN || id in limits).sort((a, b) => b[1] - a[1]);
+  // Apps the panel does not know (the home launcher, system services) are left out unless they have a limit.
+  const known = new Set(apps.map((a) => a.id));
+  const used = Object.entries(data.usageMs).filter(([id, ms]) => (known.has(id) && ms >= 1000) || id in limits).sort((a, b) => b[1] - a[1]);
   const reported = data.devices.length > 0;
   const minutes = quick[app]?.length ? quick[app] : DEFAULT_QUICK_GRANTS;
 

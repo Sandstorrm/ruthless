@@ -20,7 +20,7 @@ For one app, all its schedules combine: the app is blocked when any `block` wind
 
 ## Timed grants
 
-A grant makes an app accessible for a set time, whatever else blocks it: policy block, hidden, daily limit, schedule, restricted day. It ends at its time with no grace, and the app closes. Grants are kept on the device, survive reboots (by the trusted clock) and are not affected by policy changes. Time used during a grant still counts towards the daily total.
+A grant makes an app accessible for a set time, whatever else blocks it: policy block, hidden, daily limit, schedule, restricted day. It ends at its time with no grace, and the app closes. Grants are kept on the device, survive reboots (by the trusted clock) and are not affected by policy changes. Whether time used during a grant counts towards a daily limit is a setting in the panel (`grantsCountTowardsLimits`, default yes). When it is off, that time is still recorded and shown, but the limit ignores it. A grant lasts from the moment it is given, not from when the app is opened, so a grant of 1 minute can be used for 14 seconds and still ends after the minute.
 
 ## Always-on apps
 

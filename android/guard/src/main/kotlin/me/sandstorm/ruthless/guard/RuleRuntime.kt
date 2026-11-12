@@ -5,6 +5,7 @@ import java.time.ZoneId
 import me.sandstorm.ruthless.core.model.GrantState
 import me.sandstorm.ruthless.core.policy.EffectivePolicy
 import me.sandstorm.ruthless.core.policy.mergePolicy
+import me.sandstorm.ruthless.core.rules.GrantWindows
 import me.sandstorm.ruthless.core.rules.Grants
 import me.sandstorm.ruthless.core.rules.RuleContext
 import me.sandstorm.ruthless.core.rules.RuleEngine
@@ -21,6 +22,8 @@ class RuleRuntime(private val context: Context, private val store: GuardStore = 
     @Volatile private var foreground: String? = null
 
     private fun policy(): EffectivePolicy? = store.loadBundle()?.let { mergePolicy(it.shared, it.user) }
+    /** Whether time used under a timed grant counts towards daily limits (a setting in the panel, on by default). */
+    private fun grantsCount(): Boolean = store.loadBundle()?.grantsCountTowardsLimits ?: true
     private fun zone(): ZoneId = ZoneId.systemDefault()
     private fun now() = GuardClock.now(context)
 
@@ -33,7 +36,9 @@ class RuleRuntime(private val context: Context, private val store: GuardStore = 
         val segments = snapshot.sessions.map { Segment(it.pkg, it.start + shift, it.end + shift) }.toMutableList()
         val open = snapshot.open
         if (open != null) segments += Segment(open.pkg, open.start + shift, (open.pausedAt ?: snapshot.wallNow) + shift)
-        store.usage = store.usage.rolled(now, zone(), reset).add(segments, zone(), reset)
+        val usage = store.usage.rolled(now, zone(), reset).add(segments, zone(), reset, store.grantWindows)
+        store.usage = usage
+        store.grantWindows = GrantWindows.pruned(store.grantWindows, usage.countedUntil)
         foreground = open?.takeIf { it.pausedAt == null }?.pkg
     }
 
@@ -43,7 +48,7 @@ class RuleRuntime(private val context: Context, private val store: GuardStore = 
         val now = now()
         val usage = store.usage.rolled(now, zone(), policy.dailyResetTime)
         val others = store.othersUsage?.takeIf { it.day == usage.day }?.othersMs ?: emptyMap()
-        val verdict = RuleEngine.evaluate(RuleContext(policy, now, zone(), usage.perApp, others, foreground))
+        val verdict = RuleEngine.evaluate(RuleContext(policy, now, zone(), usage.countable(grantsCount()), others, foreground))
         val grants = Grants.running(store.grants, now)
         val next = (listOfNotNull(verdict.nextChangeAt) + grants.map { it.endsAt }).min()
         return RuleView(verdict, grants.mapTo(HashSet()) { it.app }, next, now)
@@ -53,20 +58,27 @@ class RuleRuntime(private val context: Context, private val store: GuardStore = 
     @Synchronized fun report(): Triple<String, Map<String, Long>, List<GrantState>> {
         val now = now()
         val usage = store.usage.rolled(now, zone(), policy()?.dailyResetTime ?: DEFAULT_RESET)
-        return Triple(usage.day, usage.perApp, Grants.running(store.grants, now))
+        // What the server gets is what counts towards limits, so devices share the same view of it.
+        return Triple(usage.day, usage.countable(grantsCount()), Grants.running(store.grants, now))
     }
 
     @Synchronized fun startGrant(app: String, minutes: Int): GrantState {
-        val grants = Grants.start(store.grants, app, minutes, now())
+        val now = now()
+        val grants = Grants.start(store.grants, app, minutes, now)
         store.grants = grants
-        return grants.first { it.app == app }
+        val granted = grants.first { it.app == app }
+        store.grantWindows = GrantWindows.opened(store.grantWindows, app, now, granted.endsAt)
+        return granted
     }
 
     /** Null when no grant for [app] is running. */
     @Synchronized fun extendGrant(app: String, minutes: Int): GrantState? {
-        val grants = Grants.extend(store.grants, app, minutes, now()) ?: return null
+        val now = now()
+        val grants = Grants.extend(store.grants, app, minutes, now) ?: return null
         store.grants = grants
-        return grants.first { it.app == app }
+        val granted = grants.first { it.app == app }
+        store.grantWindows = GrantWindows.extended(store.grantWindows, app, now, granted.endsAt)
+        return granted
     }
 
     /** True when a grant was running. */
@@ -74,6 +86,7 @@ class RuleRuntime(private val context: Context, private val store: GuardStore = 
         val now = now()
         val before = Grants.running(store.grants, now)
         store.grants = Grants.revoke(before, app, now)
+        store.grantWindows = GrantWindows.revoked(store.grantWindows, app, now)
         return before.any { it.app == app }
     }
 

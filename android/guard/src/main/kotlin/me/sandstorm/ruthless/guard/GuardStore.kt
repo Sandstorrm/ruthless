@@ -8,6 +8,7 @@ import kotlinx.serialization.encodeToString
 import me.sandstorm.ruthless.core.model.GrantState
 import me.sandstorm.ruthless.core.model.PolicyBundle
 import me.sandstorm.ruthless.core.model.TimersReply
+import me.sandstorm.ruthless.core.rules.GrantWindow
 import me.sandstorm.ruthless.core.rules.TrustedClock
 import me.sandstorm.ruthless.core.rules.UsageState
 
@@ -37,6 +38,11 @@ class GuardStore(context: Context) {
     var grants: List<GrantState>
         get() = prefs.getString("grants", null)?.let { runCatching { GuardJson.decodeFromString<List<GrantState>>(it) }.getOrNull() } ?: emptyList()
         set(v) { prefs.edit().putString("grants", GuardJson.encodeToString(v)).apply() }
+
+    /** When each timed grant ran, including ones that ended, until the usage inside it has been counted. */
+    var grantWindows: List<GrantWindow>
+        get() = prefs.getString("grant_windows", null)?.let { runCatching { GuardJson.decodeFromString<List<GrantWindow>>(it) }.getOrNull() } ?: emptyList()
+        set(v) { prefs.edit().putString("grant_windows", GuardJson.encodeToString(v)).apply() }
 
     /** What the User's other devices last reported for a day. Only used while its `day` is the current one. */
     var othersUsage: TimersReply?
@@ -77,7 +83,7 @@ class GuardStore(context: Context) {
     /** Forgets the pairing, the policy and the hidden-app list, for removal. After this the Guard enforces nothing. */
     fun forgetEverything() {
         prefs.edit().remove("server_url").remove("device_id").remove("user_id").remove("device_token").remove("bundle").remove("touched")
-            .remove("usage").remove("grants").remove("others_usage").remove("trusted_clock").apply()
+            .remove("usage").remove("grants").remove("grant_windows").remove("others_usage").remove("trusted_clock").apply()
     }
 
     /** Packages the Enforcer has hidden or suspended, so it can undo them when the policy no longer blocks them. */
@@ -120,8 +126,8 @@ class GuardStore(context: Context) {
         get() = prefs.getInt("last_boot_count", -1)
         set(v) { prefs.edit().putInt("last_boot_count", v).apply() }
 
-    /** `elapsedRealtime` at the last heartbeat. Compared only within one boot. */
-    var lastHeartbeatElapsed: Long
+    /** `elapsedRealtime` at the last maintenance pass. Compared only within one boot. (The preference keeps its old name.) */
+    var lastMaintenanceElapsed: Long
         get() = prefs.getLong("last_heartbeat_elapsed", -1)
         set(v) { prefs.edit().putLong("last_heartbeat_elapsed", v).apply() }
 

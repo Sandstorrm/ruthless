@@ -44,6 +44,8 @@ private const val LIVE_RETRY_MAX_MS = 60_000L
 /** How often the timer loop reads usage while the screen is on and when it is off. It also wakes at the moment a limit, grant or schedule ends. */
 private const val TIMER_POLL_MS = 3_000L
 private const val TIMER_IDLE_MS = 60_000L
+/** The panel's progress bars follow usage: the Guard reports the day's usage this often while it is changing. */
+private const val TIMERS_REPORT_MS = 30_000L
 /** A grant can last at most a day. */
 private const val MAX_GRANT_MINUTES = 24 * 60
 
@@ -98,6 +100,7 @@ class GuardService : Service() {
         scope.launch { runEnforceLoop() }
         scope.launch { runOverrideLoop() }
         scope.launch { runTimerLoop() }
+        scope.launch { runHeartbeatLoop() }
         scope.launch { runSyncLoop() }
         scope.launch { runLiveLoop() }
         scope.launch { runCommandLoop() }
@@ -134,9 +137,18 @@ class GuardService : Service() {
     private suspend fun runTimerLoop() {
         val power = getSystemService(PowerManager::class.java)
         var previous: Map<String, BlockReason> = emptyMap()
+        var lastReportAt = 0L
+        var lastReported: Pair<String, Map<String, Long>>? = null
         while (scope.isActive) {
             try {
                 collectors.pollUsage()
+                val (day, usage, _) = sync.rules.report()
+                val nowElapsed = SystemClock.elapsedRealtime()
+                if ((day to usage) != lastReported && nowElapsed - lastReportAt >= TIMERS_REPORT_MS) {
+                    lastReported = day to usage
+                    lastReportAt = nowElapsed
+                    scope.launch { sync.reportTimersNow() }
+                }
                 val view = sync.rules.view()
                 if (view != null) {
                     if (view.signature != sync.lastEnforced) {
@@ -153,6 +165,28 @@ class GuardService : Service() {
                 Log.e(TAG, "Timer loop failed", e)
                 delay(TIMER_POLL_MS)
             }
+        }
+    }
+
+    /**
+     * Tells the Server the device is alive, with its battery, every `heartbeatIntervalMs` from the policy (Settings in the
+     * panel, 1 second to 1 hour). It is a request of its own and not a log entry. A new interval takes effect within a second.
+     */
+    private suspend fun runHeartbeatLoop() {
+        var lastSent = 0L
+        while (scope.isActive) {
+            val interval = sync.heartbeatIntervalMs()
+            val now = SystemClock.elapsedRealtime()
+            val due = lastSent + interval
+            if (lastSent == 0L || now >= due) {
+                lastSent = now
+                try {
+                    sync.sendHeartbeat(collectors.battery())
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "Heartbeat failed", e)
+                }
+            }
+            delay((lastSent + interval - SystemClock.elapsedRealtime()).coerceIn(50, 1_000))
         }
     }
 

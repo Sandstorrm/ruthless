@@ -31,6 +31,8 @@ import kotlinx.serialization.Contextual
  * @param shared 
  * @param user 
  * @param removalRequested True when the admin asked for this device to be removed. The Guard then uploads its log, calls `/v1/device/unregister`, restores everything it changed, gives up Device Owner and asks Android to uninstall it. While it is true the server answers every pull in full, ignoring `ifVersion`. 
+ * @param heartbeatIntervalMs How often the Guard sends a heartbeat (`POST /v1/device/heartbeat`). Absent means 300000 (5 minutes). Set in the panel's Settings.
+ * @param grantsCountTowardsLimits Whether time used under a timed grant counts towards daily limits. Absent means true. When false, a grant is extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md). 
  * @param pinHash 
  */
 @Serializable
@@ -53,6 +55,14 @@ data class PolicyBundle (
     /* True when the admin asked for this device to be removed. The Guard then uploads its log, calls `/v1/device/unregister`, restores everything it changed, gives up Device Owner and asks Android to uninstall it. While it is true the server answers every pull in full, ignoring `ifVersion`.  */
     @SerialName(value = "removalRequested")
     val removalRequested: kotlin.Boolean? = null,
+
+    /* How often the Guard sends a heartbeat (`POST /v1/device/heartbeat`). Absent means 300000 (5 minutes). Set in the panel's Settings. */
+    @SerialName(value = "heartbeatIntervalMs")
+    val heartbeatIntervalMs: kotlin.Int? = null,
+
+    /* Whether time used under a timed grant counts towards daily limits. Absent means true. When false, a grant is extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md).  */
+    @SerialName(value = "grantsCountTowardsLimits")
+    val grantsCountTowardsLimits: kotlin.Boolean? = null,
 
     @SerialName(value = "pinHash")
     val pinHash: PinHash? = null

@@ -9,6 +9,7 @@ import me.sandstorm.ruthless.core.model.AppInventory
 import me.sandstorm.ruthless.core.model.Capabilities
 import me.sandstorm.ruthless.core.model.CommandAck
 import me.sandstorm.ruthless.core.model.CommandAcks
+import me.sandstorm.ruthless.core.model.Heartbeat
 import me.sandstorm.ruthless.core.model.LogEntry
 import me.sandstorm.ruthless.core.model.LogUpload
 import me.sandstorm.ruthless.core.model.LogUploadResult
@@ -53,6 +54,11 @@ class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
 
     fun reportApps(inventory: AppInventory) {
         request("PUT", "/v1/device/apps", GuardJson.encodeToString(inventory), authed = true, ok = setOf(204))
+    }
+
+    /** Says the device is alive. Not a log entry: the server keeps the latest battery reading and the time. */
+    fun sendHeartbeat(heartbeat: Heartbeat) {
+        request("POST", "/v1/device/heartbeat", GuardJson.encodeToString(heartbeat), authed = true, ok = setOf(204))
     }
 
     /** Sends today's usage and the running grants. The answer says what the User's other devices used on the same day. */

@@ -1,4 +1,6 @@
 import { cookies } from "next/headers";
+import { getGrantsCount } from "@/lib/grant-settings";
+import { getHeartbeatMs } from "@/lib/heartbeat";
 import { requirePanel } from "@/lib/panel";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
@@ -6,6 +8,8 @@ import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { LogoutButton } from "../logout-button";
 import { PageHero } from "../page-hero";
 import { AppearanceSettings } from "./appearance-settings";
+import { GrantSettings } from "./grant-settings";
+import { HeartbeatSettings } from "./heartbeat-settings";
 import { ServerUrlSettings } from "./server-url-settings";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +24,9 @@ export default async function SettingsPage() {
       <AppearanceSettings initial={theme} />
       <h2>Server</h2>
       <ServerUrlSettings saved={getSetting(db, SERVER_URL_KEY)} />
+      <h2>Devices</h2>
+      <HeartbeatSettings savedMs={getHeartbeatMs(db)} />
+      <GrantSettings count={getGrantsCount(db)} />
       <h2>Session</h2>
       <div className="card">
         <div className="setting">

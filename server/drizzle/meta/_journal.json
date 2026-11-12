@@ -57,6 +57,13 @@
       "when": 1794507646066,
       "tag": "0007_timers",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1794514025873,
+      "tag": "0008_heartbeat",
+      "breakpoints": true
     }
   ]
 }

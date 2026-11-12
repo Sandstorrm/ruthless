@@ -22,7 +22,8 @@ import me.sandstorm.ruthless.core.policy.mergePolicy
 
 private const val TAG = "GuardCollectors"
 
-const val HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000L
+/** How often the maintenance checks run (clock, Android users, usage poll). The heartbeat to the server has its own, configurable interval. */
+const val MAINTENANCE_INTERVAL_MS = 5 * 60 * 1000L
 
 /** A wall-clock jump bigger than this between two checks counts as someone setting the clock. */
 private const val CLOCK_JUMP_MS = 2 * 60 * 1000L
@@ -82,23 +83,20 @@ class EventCollectors(private val context: Context) {
         adbObserver?.let { context.contentResolver.unregisterContentObserver(it) }
     }
 
-    /** Runs on every pass of the service loop: the heartbeat, plus the checks that have no broadcast to hang off. */
+    /** Runs on every pass of the service loop: the checks that have no broadcast to hang off. The heartbeat is not here and is not logged. */
     fun tick() {
         val now = SystemClock.elapsedRealtime()
-        val last = store.lastHeartbeatElapsed
-        if (last < 0 || now < last || now - last >= HEARTBEAT_INTERVAL_MS - 30_000) {
+        val last = store.lastMaintenanceElapsed
+        if (last < 0 || now < last || now - last >= MAINTENANCE_INTERVAL_MS - 30_000) {
             checkClock()
             checkUsers()
             pollUsage()
-            val battery = batteryState()
-            record(
-                "heartbeat",
-                "bundleVersion" to (store.loadBundle()?.bundleVersion ?: 0L), "batteryPercent" to battery.percent,
-                "charging" to battery.charging, "online" to online,
-            )
-            store.lastHeartbeatElapsed = now
+            store.lastMaintenanceElapsed = now
         }
     }
+
+    /** Battery percent (-1 when unknown) and whether it is charging, for the heartbeat. */
+    fun battery(): Pair<Int, Boolean> = batteryState().let { it.percent to it.charging }
 
     /** Boot entry, and the tamper checks that compare this start with the last one. */
     private fun recordStartup() {
@@ -109,9 +107,9 @@ class EventCollectors(private val context: Context) {
             record("boot", "bootCount" to boot)
             store.lastBootCount = boot
         } else {
-            val last = store.lastHeartbeatElapsed
+            val last = store.lastMaintenanceElapsed
             val gap = SystemClock.elapsedRealtime() - last
-            if (last >= 0 && gap > 3 * HEARTBEAT_INTERVAL_MS) record("tamper", "kind" to "guard_gap", "gapMs" to gap)
+            if (last >= 0 && gap > 3 * MAINTENANCE_INTERVAL_MS) record("tamper", "kind" to "guard_gap", "gapMs" to gap)
         }
         if (store.usageCursor < 0) store.usageCursor = System.currentTimeMillis()
     }

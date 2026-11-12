@@ -10,7 +10,7 @@ import { useToast } from "@/app/toast";
 import type { InstalledApp } from "@/lib/apps";
 import { PREFS_COOKIE } from "@/lib/prefs";
 import { appAccess, mergePolicy, type SharedPolicy, type UserPolicy } from "@/lib/merge";
-import { quickGrantsOf, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, withQuickGrants, type AppTimers, type UserAppTimers } from "@/lib/timer-rules";
+import { POLICY_SAVED, quickGrantsOf, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, withQuickGrants, type AppTimers, type UserAppTimers } from "@/lib/timer-rules";
 import { AppTimersDialog, summaryOf } from "./app-timers-dialog";
 import { sharedLevelOf, userDocFrom, userLevelsFrom, withSharedLevel, type SharedLevel, type UserLevel } from "@/lib/policy-levels";
 
@@ -179,6 +179,7 @@ export function PolicyEditor(props: Props) {
     const res = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (res.ok) {
       setState("saved");
+      window.dispatchEvent(new Event(POLICY_SAVED));
       toast("Saved. Online devices update within a few seconds; offline ones at their next sync.");
       router.refresh();
     } else {

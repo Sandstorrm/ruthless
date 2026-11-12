@@ -7,6 +7,7 @@ import { getDb, type Db } from "@/db";
 import { devices, users } from "@/db/schema";
 import type { DeviceIcon } from "./device-icons";
 import { isSetUp, SESSION_COOKIE, validSession } from "./admin-auth";
+import { getHeartbeatMs, onlineWithinMs } from "./heartbeat";
 import { isLive } from "./live";
 import { forgetExpiredRemovals } from "./remove-device";
 import { listFlags, listLogs } from "./logs";
@@ -25,8 +26,6 @@ export async function readPrefs(): Promise<Prefs> {
   return parsePrefs((await cookies()).get(PREFS_COOKIE)?.value);
 }
 
-/** The Guard syncs every 5 minutes, so a device not heard from for two intervals is offline. */
-export const ONLINE_WITHIN_MS = 11 * 60 * 1000;
 
 export interface DeviceCard {
   id: string;
@@ -53,14 +52,16 @@ export interface UserCard {
 export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCard[] {
   forgetExpiredRemovals(db, now); // Also swept hourly; doing it here means the panel never shows one that is overdue.
   const active = isNull(devices.removedAt);
+  const onlineWithin = onlineWithinMs(getHeartbeatMs(db));
   const rows = userId ? db.select().from(devices).where(and(eq(devices.userId, userId), active)).all() : db.select().from(devices).where(active).all();
   return rows.map((d) => {
-    const beat = listLogs(db, { deviceId: d.id, type: "heartbeat", limit: 1 })[0]?.data;
+    // Older Guards logged heartbeats; until a device sends the new kind, fall back to its last logged one.
+    const beat = d.batteryPercent === null ? listLogs(db, { deviceId: d.id, type: "heartbeat", limit: 1 })[0]?.data : undefined;
     return {
       id: d.id, name: d.name, icon: d.icon, version: d.version, osVersion: d.osVersion, features: JSON.parse(d.features) as string[],
-      lastSeenAt: d.lastSeenAt, removalRequestedAt: d.removalRequestedAt, online: isLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < ONLINE_WITHIN_MS),
-      batteryPercent: typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined,
-      charging: typeof beat?.charging === "boolean" ? beat.charging : undefined,
+      lastSeenAt: d.lastSeenAt, removalRequestedAt: d.removalRequestedAt, online: isLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < onlineWithin),
+      batteryPercent: d.batteryPercent ?? (typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined),
+      charging: d.charging ?? (typeof beat?.charging === "boolean" ? beat.charging : undefined),
     };
   });
 }

@@ -9,12 +9,14 @@ import me.sandstorm.ruthless.core.api.GuardApi
 import me.sandstorm.ruthless.core.api.PolicyPull
 import me.sandstorm.ruthless.core.model.AppInventory
 import me.sandstorm.ruthless.core.model.Capabilities
+import me.sandstorm.ruthless.core.model.Heartbeat
 import me.sandstorm.ruthless.core.model.InstalledApp
 import me.sandstorm.ruthless.core.model.Platform
 import me.sandstorm.ruthless.core.model.TimersReport
 import me.sandstorm.ruthless.core.policy.mergePolicy
 
 private const val TAG = "GuardSync"
+private const val DEFAULT_HEARTBEAT_MS = 5 * 60 * 1000
 
 sealed interface SyncOutcome {
     data object NotPaired : SyncOutcome
@@ -129,6 +131,19 @@ class GuardSync(private val context: Context) {
             if (before != reply) enforceCached()
         } catch (e: IOException) {
             Log.i(TAG, "Timer report failed, will retry: ${e.message}")
+        }
+    }
+
+    /** The heartbeat interval from the last policy bundle, 5 minutes until one has arrived. */
+    fun heartbeatIntervalMs(): Long = (store.loadBundle()?.heartbeatIntervalMs ?: DEFAULT_HEARTBEAT_MS).toLong().coerceIn(1_000, 3_600_000)
+
+    /** Sends one heartbeat. Quiet when the server cannot be reached: the next one is on its way. */
+    fun sendHeartbeat(battery: Pair<Int, Boolean>) {
+        val p = store.pairing ?: return
+        try {
+            GuardApi(p.serverUrl, p.deviceToken).sendHeartbeat(Heartbeat(battery.first, battery.second))
+        } catch (e: IOException) {
+            Log.d(TAG, "Heartbeat not sent: ${e.message}")
         }
     }
 

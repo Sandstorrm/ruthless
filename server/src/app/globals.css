@@ -168,6 +168,8 @@ form { display: grid; gap: 0.75rem; }
 .cards:has(> .card:only-child) { grid-template-columns: minmax(0, 36rem); } /* One User: a roomy card, not a narrow one in an empty row. */
 .cards .card:hover { border-radius: var(--shape-xxxl) var(--shape-xxl) var(--shape-xxxl) var(--shape-xxl); }
 .card h2 { margin: 0; }
+/* Cards that follow each other in one section (not the Home grid, which has its own gap) keep a gap. */
+:not(.cards) > .card + .card { margin-top: 1rem; }
 .card[data-tone] { background: var(--md-primary-container); color: var(--md-on-primary-container); --avatar-bg: var(--md-primary); --avatar-fg: var(--md-on-primary); }
 .card[data-tone="1"] { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); --avatar-bg: var(--md-tertiary); --avatar-fg: var(--md-on-tertiary); }
 .card[data-tone="2"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); --avatar-bg: var(--md-secondary); --avatar-fg: var(--md-on-secondary); }
@@ -463,3 +465,4 @@ input, textarea { caret-color: var(--md-primary); }
 .grant-form select { min-width: 12rem; flex: 0 1 18rem; }
 .token .waiting { display: flex; align-items: center; gap: 0.5rem; }
 .token .waiting .loader { width: 0.875rem; height: 0.875rem; }
+.field.narrow { width: 9rem; }

@@ -4,6 +4,8 @@ import type { Db } from "@/db";
 import { policies, settings, users } from "@/db/schema";
 import type { components } from "@/generated/schema";
 import type { SharedPolicy, UserPolicy } from "./merge";
+import { getGrantsCount } from "./grant-settings";
+import { getHeartbeatMs } from "./heartbeat";
 import { notifyPolicyChanged } from "./live";
 import { hashPin, newPinSalt } from "./pin";
 import type { SharedPolicyInput, UserPolicyInput } from "./validate";
@@ -19,6 +21,13 @@ function nextCounter(db: Db): number {
   db.insert(settings).values({ key: "policy_counter", value: String(next) })
     .onConflictDoUpdate({ target: settings.key, set: { value: String(next) } }).run();
   return next;
+}
+
+/** Gives every User a new bundle version, so Guards pull again. For settings that every Guard receives, such as the heartbeat interval. */
+export function bumpAllBundles(db: Db): void {
+  db.transaction((tx) => {
+    tx.update(users).set({ bundleVersion: nextCounter(tx) }).run();
+  });
 }
 
 export function ensureSharedPolicy(db: Db): void {
@@ -130,6 +139,8 @@ export function buildBundle(db: Db, userId: string): PolicyBundle | undefined {
     userId,
     shared: s.doc as SharedPolicy,
     user: u.doc as UserPolicy,
+    heartbeatIntervalMs: getHeartbeatMs(db),
+    grantsCountTowardsLimits: getGrantsCount(db),
     pinHash: pinSource.pin !== undefined && pinSource.salt ? hashPin(pinSource.pin, pinSource.salt) : null,
   };
 }

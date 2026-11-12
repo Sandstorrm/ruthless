@@ -201,3 +201,6 @@ export function withQuickGrants(settings: Record<string, AppSettings> | undefine
   }
   return Object.keys(result).length ? result : undefined;
 }
+
+/** Fired on `window` after a policy is saved, so other parts of the page (the Timers card) look at the devices again soon. */
+export const POLICY_SAVED = "ruthless:policy-saved";

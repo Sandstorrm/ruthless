@@ -121,6 +121,8 @@ export const commandAcksInput: z.ZodType<S["CommandAcks"]> = z.strictObject({ ac
 
 export const liveClientMessageInput: z.ZodType<S["LiveClientMessage"]> = z.strictObject({ type: z.literal("ack"), ack: commandAckInput });
 
+export const heartbeatInput: z.ZodType<S["Heartbeat"]> = z.strictObject({ batteryPercent: z.int().min(-1).max(100), charging: z.boolean() });
+
 export const timersReportInput: z.ZodType<S["TimersReport"]> = z.strictObject({
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   usageMs: z.record(z.string().min(1).max(255), z.int().min(0)),

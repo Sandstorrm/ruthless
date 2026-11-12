@@ -65,6 +65,22 @@ paths:
       responses:
         "204": { description: Stored. }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/device/heartbeat:
+    post:
+      operationId: sendHeartbeat
+      summary: Say the device is alive, with its battery.
+      description: |
+        Sent every `heartbeatIntervalMs` (from the policy bundle). The server keeps only the latest values on the device,
+        for its online status and the battery shown in the panel. Heartbeats are not log entries.
+      security: [{ deviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Heartbeat" }
+      responses:
+        "204": { description: Stored. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /v1/device/timers:
     put:
       operationId: reportTimers
@@ -286,6 +302,16 @@ components:
             True when the admin asked for this device to be removed. The Guard then uploads its log, calls
             `/v1/device/unregister`, restores everything it changed, gives up Device Owner and asks Android to uninstall
             it. While it is true the server answers every pull in full, ignoring `ifVersion`.
+        heartbeatIntervalMs:
+          type: integer
+          minimum: 1000
+          maximum: 3600000
+          description: How often the Guard sends a heartbeat (`POST /v1/device/heartbeat`). Absent means 300000 (5 minutes). Set in the panel's Settings.
+        grantsCountTowardsLimits:
+          type: boolean
+          description: |
+            Whether time used under a timed grant counts towards daily limits. Absent means true. When false, a grant is
+            extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md).
         pinHash:
           description: Hash of the effective PIN (User override, else shared). The tablet never gets the PIN itself.
           oneOf:
@@ -482,6 +508,14 @@ components:
       properties:
         minutes: { type: integer, minimum: 1 }
 
+    # ---- heartbeat ----
+    Heartbeat:
+      type: object
+      required: [batteryPercent, charging]
+      properties:
+        batteryPercent: { type: integer, minimum: -1, maximum: 100, description: "-1 when unknown." }
+        charging: { type: boolean }
+
     # ---- timers ----
     GrantState:
       type: object
@@ -590,9 +624,9 @@ components:
         type:
           type: string
           description: |
-            Known types: heartbeat, boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
+            Known types: boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
             charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
-            command_ack, setup, installs_override, grant, rule_blocked, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is.
+            command_ack, setup, installs_override, grant, rule_blocked, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry.
         data:
           $ref: "#/components/schemas/Params"
         prevHash:

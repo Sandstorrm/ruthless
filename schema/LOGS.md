@@ -38,7 +38,7 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 
 | Type | `data` |
 |---|---|
-| `heartbeat` | `bundleVersion`, `batteryPercent`, `charging` (bool), `online` (bool) |
+| `heartbeat` | Written only by Guards before version 18 (`bundleVersion`, `batteryPercent`, `charging`, `online`). Newer Guards send a heartbeat as a request (`POST /v1/device/heartbeat`), not a log entry. |
 | `boot` | `bootCount` |
 | `policy_applied` | `bundleVersion` |
 | `app_usage` | `package`, `startTs`, `endTs`, `durationMs`: one foreground session of a second or more. Written when the session ends, at the next poll (every 5 minutes). Needs the usage-access app-op (`android/README.md`). |
@@ -65,5 +65,5 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `usb_debugging_changed` | USB debugging changed while the policy forbids it. | `enabled` |
 | `user_count_changed` | A user was added or removed. | `count`, `previous` |
 | `boots_without_guard` | The tablet booted more than once since the last entry. Safe mode or a dead Guard. | `missed` |
-| `guard_gap` | The Guard stopped logging for longer than three heartbeats within one boot. | `gapMs` |
+| `guard_gap` | The Guard stopped logging for longer than three maintenance checks (15 minutes) within one boot. | `gapMs` |
 | `admin_disabled` | The Guard's device admin was disabled. | none |

@@ -24,6 +24,9 @@ export const devices = sqliteTable("devices", {
   features: text("features").notNull().default("[]"),
   pairedAt: integer("paired_at").notNull(),
   lastSeenAt: integer("last_seen_at"),
+  /** From the latest heartbeat. Null until the device sends one. */
+  batteryPercent: integer("battery_percent"),
+  charging: integer("charging", { mode: "boolean" }),
   /** Set when the Guard was removed on the tablet and unregistered itself. The device keeps its logs but no longer shows. */
   removedAt: integer("removed_at"),
   /** Set when the admin asked for the device to be removed. The Guard acts on it when it next connects; after 24 hours the server forgets the device. */

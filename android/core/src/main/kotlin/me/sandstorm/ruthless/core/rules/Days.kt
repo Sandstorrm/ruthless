@@ -22,14 +22,23 @@ fun dayKey(nowMs: Long, zone: ZoneId, reset: String): String = dayStart(nowMs, z
 fun nextReset(nowMs: Long, zone: ZoneId, reset: String): Long =
     dayStart(nowMs, zone, reset).toLocalDate().plusDays(1).atTime(parseTime(reset)).atZone(zone).toInstant().toEpochMilli()
 
-/** Cuts the span [startMs, endMs) at every reset. Returns each part's day and length, in order. */
-fun splitByDay(startMs: Long, endMs: Long, zone: ZoneId, reset: String): List<Pair<String, Long>> {
-    val parts = ArrayList<Pair<String, Long>>()
+/** A stretch of time that lies inside one counting [day]. */
+data class DaySpan(val day: String, val start: Long, val end: Long) {
+    val length: Long get() = end - start
+}
+
+/** Cuts the span [startMs, endMs) at every reset, in order. */
+fun splitSpans(startMs: Long, endMs: Long, zone: ZoneId, reset: String): List<DaySpan> {
+    val parts = ArrayList<DaySpan>()
     var from = startMs
     while (from < endMs) {
         val to = minOf(endMs, nextReset(from, zone, reset))
-        parts += dayKey(from, zone, reset) to (to - from)
+        parts += DaySpan(dayKey(from, zone, reset), from, to)
         from = to
     }
     return parts
 }
+
+/** Like [splitSpans], with just each part's day and length. */
+fun splitByDay(startMs: Long, endMs: Long, zone: ZoneId, reset: String): List<Pair<String, Long>> =
+    splitSpans(startMs, endMs, zone, reset).map { it.day to it.length }
