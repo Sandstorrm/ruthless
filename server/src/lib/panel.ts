@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb, type Db } from "@/db";
-import { devices, docks, users } from "@/db/schema";
+import { devices, dockTablets, docks, users } from "@/db/schema";
 import type { DeviceIcon } from "./device-icons";
 import { isSetUp, SESSION_COOKIE, validSession } from "./admin-auth";
 import { getHeartbeatMs, onlineWithinMs } from "./heartbeat";
@@ -42,6 +42,8 @@ export interface DeviceCard {
   removalRequestedAt: number | null;
   batteryPercent?: number;
   charging?: boolean;
+  /** Plugged into a Dock that is online and charging (spec: Docking). Needs the device to have been set up or paired by a Dock. */
+  docked: boolean;
 }
 
 export interface UserCard {
@@ -51,8 +53,16 @@ export interface UserCard {
   tamperFlags: number;
 }
 
+/** The serials of tablets that an online Dock sees, answering over ADB, and that are charging. */
+export function dockedSerials(db: Db, now = Date.now()): Set<string> {
+  const online = new Set(db.select({ id: docks.id, seen: docks.lastSeenAt }).from(docks).where(isNull(docks.revokedAt)).all()
+    .filter((d) => isDockLive(d.id) || (d.seen !== null && now - d.seen < DOCK_ONLINE_WITHIN_MS)).map((d) => d.id));
+  return new Set(db.select().from(dockTablets).all().filter((t) => online.has(t.dockId) && t.state === "device" && t.charging === true).map((t) => t.serial));
+}
+
 export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCard[] {
   forgetExpiredRemovals(db, now); // Also swept hourly; doing it here means the panel never shows one that is overdue.
+  const docked = dockedSerials(db, now);
   const active = isNull(devices.removedAt);
   const onlineWithin = onlineWithinMs(getHeartbeatMs(db));
   const rows = userId ? db.select().from(devices).where(and(eq(devices.userId, userId), active)).all() : db.select().from(devices).where(active).all();
@@ -64,6 +74,7 @@ export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCa
       lastSeenAt: d.lastSeenAt, removalRequestedAt: d.removalRequestedAt, online: isLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < onlineWithin),
       batteryPercent: d.batteryPercent ?? (typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined),
       charging: d.charging ?? (typeof beat?.charging === "boolean" ? beat.charging : undefined),
+      docked: d.serial !== null && docked.has(d.serial),
     };
   });
 }

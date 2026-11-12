@@ -191,3 +191,10 @@ export const setupTabletInput = z.strictObject({
   deviceIcon: z.enum(["phone", "tablet", "laptop", "desktop"]).optional(),
   replaceDeviceIds: z.array(z.string().min(1)).max(20).optional(),
 }).refine((b) => !!b.userId !== !!b.newUserName, "give either userId or newUserName");
+
+/** What the panel sends to pair a tablet that has the Guard. */
+export const pairTabletInput = z.strictObject({
+  userId: z.string().min(1),
+  deviceName: z.string().trim().min(1).max(100),
+  deviceIcon: z.enum(["phone", "tablet", "laptop", "desktop"]).optional(),
+});

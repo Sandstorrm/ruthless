@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, sqliteOf, type Db } from "@/db";
 import { devices } from "@/db/schema";
 import { type Command, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
-import { onDockAck, startSetup, type SetupRequest } from "./dock-setup";
+import { onDockAck, startInstall, startPair, startSetup, type SetupRequest } from "./dock-setup";
+import { deviceCards, dockedSerials } from "./panel";
 import { tabletNeed } from "./dock-need";
 import { tabletCards } from "./dock-tablets";
 import { createDockCode, pairDock, reportDockStatus } from "./docks";
@@ -142,5 +143,72 @@ describe("a setup's ack", () => {
     const other = pairDock(db, createDockCode(db).code, { version: 22, platform: "linux" })!.dockId;
     expect(recordDockAck(db, other, { commandId: id, status: "done", ackedAt: 1 })).toBeNull();
     expect(pendingDockCommands(db, dockId)).toHaveLength(1);
+  });
+});
+
+describe("install and pair as two steps", () => {
+  const install = { dockId: "", serial: "T1", apkUrl: "http://s/apk", apkSha256: "ab".repeat(32) };
+  const pairReq = (userId: string) => ({ dockId, serial: "T1", userId, deviceName: "Ada tablet", serverUrl: "http://s:3010" });
+
+  it("queues install_guard for a tablet that needs the Guard, and not for one that has it", () => {
+    report({ serial: "T1" });
+    const r = startInstall(db, { ...install, dockId }, dispatch, true);
+    expect("error" in r).toBe(false);
+    expect(pendingDockCommands(db, dockId)[0]).toMatchObject({ type: "install_guard", params: { serial: "T1", apkSha256: "ab".repeat(32) } });
+    report({ serial: "T1", deviceOwner: GUARD });
+    expect(startInstall(db, { ...install, dockId }, dispatch, true)).toEqual({ error: "not_ready", need: "set_up" });
+    expect(startInstall(db, { ...install, dockId }, dispatch, false)).toEqual({ error: "dock_offline" });
+  });
+
+  it("queues pair_tablet for a tablet that has the Guard, with a token that links its serial", () => {
+    report({ serial: "T1", deviceOwner: GUARD });
+    const user = createUser(db, "Ada");
+    const r = startPair(db, pairReq(user.id), dispatch, true);
+    if ("error" in r) throw new Error(r.error);
+    const [cmd] = pendingDockCommands(db, dockId);
+    expect(cmd).toMatchObject({ type: "pair_tablet", params: { serial: "T1", force: true, serverUrl: "http://s:3010" } });
+    const paired = pairDevice(db, (cmd.params as { pairingToken: string }).pairingToken)!;
+    expect(paired.userId).toBe(user.id);
+    expect(db.select().from(devices).get()).toMatchObject({ serial: "T1", name: "Ada tablet" });
+  });
+
+  it("refuses to pair a tablet without the Guard, one already linked to a device, or for an unknown User", () => {
+    const user = createUser(db, "Ada");
+    report({ serial: "T1" });
+    expect(startPair(db, pairReq(user.id), dispatch, true)).toEqual({ error: "not_ready", need: "new" });
+    report({ serial: "T1", deviceOwner: GUARD });
+    expect(startPair(db, pairReq("nobody"), dispatch, true)).toEqual({ error: "unknown_user" });
+    const first = startPair(db, pairReq(user.id), dispatch, true);
+    if ("error" in first) throw new Error(first.error);
+    pairDevice(db, (pendingDockCommands(db, dockId)[0].params as { pairingToken: string }).pairingToken);
+    expect(startPair(db, pairReq(user.id), dispatch, true)).toEqual({ error: "already_paired" });
+  });
+
+  it("removes the pairing token when a pair_tablet is answered", () => {
+    report({ serial: "T1", deviceOwner: GUARD });
+    const r = startPair(db, pairReq(createUser(db, "Ada").id), dispatch, true);
+    if ("error" in r) throw new Error(r.error);
+    onDockAck(db, dockId, recordDockAck(db, dockId, { commandId: r.command.id, status: "failed", ackedAt: 1 }));
+    expect(sqliteOf(db).prepare("select params from commands where id = ?").get(r.command.id)).not.toMatchObject({ params: expect.stringContaining("pairingToken") });
+  });
+});
+
+describe("docked", () => {
+  it("is a device whose tablet an online Dock sees, answering and charging", () => {
+    const user = createUser(db, "Ada");
+    const token = createPairingToken(db, user.id, { serial: "T1" }).pairingToken;
+    pairDevice(db, token);
+    const docked = () => deviceCards(db)[0].docked;
+    report({ serial: "T1", charging: false });
+    expect(docked()).toBe(false);
+    report({ serial: "T1", charging: true });
+    expect(docked()).toBe(true);
+    expect([...dockedSerials(db)]).toEqual(["T1"]);
+    report({ serial: "T1", charging: true, state: "offline" });
+    expect(docked()).toBe(false);
+    report({ serial: "OTHER", charging: true });
+    expect(docked()).toBe(false);
+    report({ serial: "T1", charging: true });
+    expect(dockedSerials(db, Date.now() + 5 * 60_000).size).toBe(0); // The Dock went quiet.
   });
 });

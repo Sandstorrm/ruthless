@@ -8,7 +8,7 @@ import { Icon } from "@/app/icons";
 import { PinRow } from "./pin-row";
 import { useToast } from "@/app/toast";
 import type { InstalledApp } from "@/lib/apps";
-import { PREFS_COOKIE } from "@/lib/prefs";
+import { savePrefs } from "@/lib/prefs";
 import { appAccess, mergePolicy, type SharedPolicy, type UserPolicy } from "@/lib/merge";
 import { POLICY_SAVED, quickGrantsOf, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, withQuickGrants, type AppTimers, type UserAppTimers } from "@/lib/timer-rules";
 import { rulesWithVolume, userRulesWithVolume, userVolumeFromRules, volumeFromRules, type UserVolume, type VolumeCap } from "@/lib/volume-rules";
@@ -79,7 +79,7 @@ export function PolicyEditor(props: Props) {
   const [showPackages, setShowPackages] = useState(props.showPackages);
   function changeShowPackages(on: boolean) {
     setShowPackages(on);
-    document.cookie = `${PREFS_COOKIE}=${encodeURIComponent(JSON.stringify({ showPackages: on }))}; path=/; max-age=31536000; samesite=lax`;
+    savePrefs({ showPackages: on });
   }
 
   const [query, setQuery] = useState("");

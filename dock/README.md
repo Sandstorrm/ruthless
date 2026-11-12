@@ -25,7 +25,7 @@ A tablet is seen once USB debugging is on and "Allow" has been tapped once on it
 
 ## Setting up a tablet
 
-`setup_tablet` (`src/provision.ts`): look at the tablet again, refuse if it has accounts or a Device Owner, download the APK (checksum from the command), `adb install -r`, `dpm set-device-owner me.sandstorm.ruthless.guard/.GuardAdminReceiver`, grant usage access (`appops set ... GET_USAGE_STATS allow`), then send the Guard its server address and pairing token through the same `ProvisionReceiver` broadcast the manual steps use. The result is the Guard's own answer. The Dock only fetches from the Server it was paired with.
+Three commands share `src/provision.ts`: `install_guard` (the first half below, ending after usage access), `pair_tablet` (the last step, for a tablet that already has the Guard as Device Owner, with `force` to replace an existing pairing) and `setup_tablet` (both). `setup_tablet`: look at the tablet again, refuse if it has accounts or a Device Owner, download the APK (checksum from the command), `adb install -r`, `dpm set-device-owner me.sandstorm.ruthless.guard/.GuardAdminReceiver`, grant usage access (`appops set ... GET_USAGE_STATS allow`), then send the Guard its server address and pairing token through the same `ProvisionReceiver` broadcast the manual steps use. The result is the Guard's own answer. The Dock only fetches from the Server it was paired with.
 
 ## Develop
 

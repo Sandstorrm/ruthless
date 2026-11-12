@@ -2,7 +2,7 @@
 // command until it has an ack, so a repeat gets the ack it got before; the ledger is on disk so that holds across restarts.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Command, CommandAck, SetupTabletParams } from "./api";
+import type { Command, CommandAck, InstallGuardParams, PairTabletParams, SetupTabletParams } from "./api";
 
 const KEEP = 200;
 
@@ -68,10 +68,26 @@ function writeLedger(file: string, ledger: CommandAck[]): void {
 
 const str = (v: unknown) => (typeof v === "string" && v.length > 0 ? v : null);
 
+const SHA256 = /^[0-9a-f]{64}$/;
+
+/** Checks the parameters of `install_guard`. */
+export function readInstallParams(p: Record<string, unknown>): InstallGuardParams {
+  const serial = str(p.serial), apkUrl = str(p.apkUrl), apkSha256 = str(p.apkSha256);
+  if (!serial || !apkUrl || !apkSha256) throw new BadParams("install_guard needs serial, apkUrl and apkSha256.");
+  if (!SHA256.test(apkSha256)) throw new BadParams("apkSha256 is not a SHA-256.");
+  return { serial, apkUrl, apkSha256 };
+}
+
+/** Checks the parameters of `pair_tablet`. */
+export function readPairParams(p: Record<string, unknown>): PairTabletParams {
+  const serial = str(p.serial), serverUrl = str(p.serverUrl), pairingToken = str(p.pairingToken);
+  if (!serial || !serverUrl || !pairingToken) throw new BadParams("pair_tablet needs serial, serverUrl and pairingToken.");
+  return { serial, serverUrl, pairingToken, force: p.force === true };
+}
+
 /** Checks the parameters of `setup_tablet`. */
 export function readSetupParams(p: Record<string, unknown>): SetupTabletParams {
-  const serial = str(p.serial), serverUrl = str(p.serverUrl), apkUrl = str(p.apkUrl), apkSha256 = str(p.apkSha256), pairingToken = str(p.pairingToken);
-  if (!serial || !serverUrl || !apkUrl || !apkSha256 || !pairingToken) throw new BadParams("setup_tablet needs serial, serverUrl, apkUrl, apkSha256 and pairingToken.");
-  if (!/^[0-9a-f]{64}$/.test(apkSha256)) throw new BadParams("apkSha256 is not a SHA-256.");
-  return { serial, serverUrl, apkUrl, apkSha256, pairingToken, ...(str(p.deviceName) && { deviceName: str(p.deviceName)! }) };
+  const pair = readPairParams(p);
+  const install = readInstallParams(p);
+  return { ...install, serverUrl: pair.serverUrl, pairingToken: pair.pairingToken, ...(str(p.deviceName) && { deviceName: str(p.deviceName)! }) };
 }

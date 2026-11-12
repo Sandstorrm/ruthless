@@ -7,6 +7,8 @@ export type DockTablet = S["DockTablet"];
 export type Command = S["Command"];
 export type CommandAck = S["CommandAck"];
 export type SetupTabletParams = S["SetupTabletParams"];
+export type InstallGuardParams = S["InstallGuardParams"];
+export type PairTabletParams = S["PairTabletParams"];
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {

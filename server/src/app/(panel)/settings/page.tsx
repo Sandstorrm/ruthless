@@ -1,13 +1,14 @@
 import { cookies } from "next/headers";
 import { getGrantsCount } from "@/lib/grant-settings";
 import { getHeartbeatMs } from "@/lib/heartbeat";
-import { dockCards, requirePanel, userCards } from "@/lib/panel";
+import { dockCards, readPrefs, requirePanel, userCards } from "@/lib/panel";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { LogoutButton } from "../logout-button";
 import { PageHero } from "../page-hero";
 import { AppearanceSettings } from "./appearance-settings";
+import { DisplaySettings } from "./display-settings";
 import { DocksSettings } from "./docks-settings";
 import { GrantSettings } from "./grant-settings";
 import { HeartbeatSettings } from "./heartbeat-settings";
@@ -24,6 +25,7 @@ export default async function SettingsPage() {
       <PageHero title="Settings" tone="blend" kind="settings">Make the panel yours, and sign out.</PageHero>
       <h2>Appearance</h2>
       <AppearanceSettings initial={theme} />
+      <DisplaySettings showDockNames={(await readPrefs()).showDockNames} />
       <h2 id="server-url">Server</h2>
       <ServerUrlSettings saved={getSetting(db, SERVER_URL_KEY)} />
       <h2>Devices</h2>

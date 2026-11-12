@@ -1,15 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { ConfirmDialog, Modal } from "@/app/confirm-dialog";
-import { Segmented } from "@/app/controls";
+import { useState } from "react";
+import { ConfirmDialog } from "@/app/confirm-dialog";
 import { Icon } from "@/app/icons";
-import { LocalTime } from "@/app/local-time";
 import { useToast } from "@/app/toast";
-import { copyText } from "@/lib/clipboard";
 import type { TabletCard } from "@/lib/dock-tablets";
 import type { DockCard } from "@/lib/panel";
+import { AddDock } from "../add-dock";
 import { SetupDialog, TabletRow, useDocks, type DocksPayload, type UserChoice } from "../docks-ui";
 
 const ago = (ts: number | null) => {
@@ -17,103 +15,6 @@ const ago = (ts: number | null) => {
   const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
   return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`;
 };
-
-interface Code {
-  code: string;
-  expiresAt: number;
-  run: string;
-  install: string;
-}
-
-/** Makes a one-time code and the two commands that carry it. The Dock that uses one shows up in the list and closes the dialog. */
-function AddDock({ known, serverUrlSet }: { known: string[]; serverUrlSet: boolean }) {
-  const toast = useToast();
-  const router = useRouter();
-  const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [code, setCode] = useState<Code | null>(null);
-  const [mode, setMode] = useState<"run" | "install">("run");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const before = useRef(new Set<string>());
-
-  async function start() {
-    setOpen(true);
-    setError("");
-    setCode(null);
-    setBusy(true);
-    before.current = new Set(known);
-    const res = await fetch("/api/admin/docks/codes", { method: "POST" }).catch(() => null);
-    setBusy(false);
-    if (res?.status === 201) return setCode((await res.json()) as Code);
-    const body = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
-    setError(body.error === "server_url_required" ? "Set the Server URL first (above), so the command knows where to download the Dock from."
-      : body.error === "dock_missing" ? "This Server was built without the Dock program, so it has nothing to hand out."
-      : "Could not make a code.");
-  }
-
-  function close() {
-    setOpen(false);
-    setCode(null);
-  }
-
-  // While the code is on screen, watch for the Dock that uses it.
-  useEffect(() => {
-    if (!code) return;
-    let stopped = false;
-    const timer = setInterval(async () => {
-      if (Date.now() > code.expiresAt) return clearInterval(timer);
-      const res = await fetch("/api/admin/docks", { cache: "no-store" }).catch(() => null);
-      if (stopped || !res?.ok) return;
-      const { docks } = (await res.json()) as DocksPayload;
-      const added = docks.find((d) => !before.current.has(d.id));
-      if (!added) return;
-      clearInterval(timer);
-      close();
-      toast(`${added.name} paired.`);
-      router.refresh();
-    }, 2000);
-    return () => { stopped = true; clearInterval(timer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code]);
-
-  const command = code ? code[mode] : "";
-  async function copy() {
-    toast(await copyText(command, box.current?.closest("dialog")) ? "Command copied." : "Could not copy. Select the command and copy it by hand.");
-  }
-
-  return (
-    <>
-      <button className="secondary" disabled={!serverUrlSet} title={serverUrlSet ? undefined : "Set the Server URL first"} onClick={start}><Icon name="plus" />Add a Dock</button>
-      <Modal open={open} title="Add a Dock" onClose={close} wide>
-        {busy && <p className="waiting"><span className="loader" />Making a code...</p>}
-        {error && <p className="error" role="alert">{error}</p>}
-        {code && (
-          <>
-            <p className="muted">Paste one command into a terminal on the computer that will hold the tablets' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.</p>
-            <Segmented name="dock-mode" label="How to start the Dock" value={mode} onChange={setMode} options={[
-              { value: "run", label: "Try it" },
-              { value: "install", label: "Install" },
-            ]} />
-            <p className="muted">{mode === "run"
-              ? "Runs the Dock from a folder called ruthless-dock in the current directory. Nothing is installed; stop it with Ctrl+C and delete the folder to remove it."
-              : "Keeps the Dock in ~/.local/share/ruthless-dock and starts it on boot as a systemd service (asks for sudo). Linux with systemd only."}</p>
-            <div className="token" ref={box}>
-              <code className="command">{command}</code>
-              <small>One use. The code expires <LocalTime ts={code.expiresAt} />. It will not be shown again.</small>
-              <small className="waiting"><span className="loader" />Waiting for the Dock to pair. This closes when it does.</small>
-            </div>
-            <div className="card-actions">
-              <button type="button" className="link" onClick={close}>Done</button>
-              <button type="button" onClick={copy}><Icon name="copy" />Copy</button>
-            </div>
-          </>
-        )}
-        {!code && !busy && <div className="card-actions"><button type="button" className="link" onClick={close}>Close</button></div>}
-      </Modal>
-    </>
-  );
-}
 
 function DockRow({ dock: d, serverVersion, onSetup }: { dock: DockCard; serverVersion: number; onSetup: (t: TabletCard) => void }) {
   const router = useRouter();

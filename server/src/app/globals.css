@@ -491,3 +491,8 @@ input, textarea { caret-color: var(--md-primary); }
   .notice > .icon { display: none; }
   .devices.nested { padding-left: 0.25rem; }
 }
+.stat small { font-weight: 500; }
+.stat small a { color: inherit; }
+.stat .stat-button { justify-self: start; margin-top: 0.25rem; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
+/* Two stats to a row on a narrow screen: an odd one out takes the whole row instead of leaving a gap. */
+@media (max-width: 41rem) { .stats > :last-child:nth-child(odd) { grid-column: 1 / -1; } }

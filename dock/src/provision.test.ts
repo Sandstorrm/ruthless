@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeAdb } from "./adb/fake";
 import type { SetupTabletParams } from "./api";
-import { fetchApk, q, setupTablet, SetupFailed, type ProvisionDeps } from "./provision";
+import { fetchApk, installGuard, pairTablet, q, setupTablet, SetupFailed, type ProvisionDeps } from "./provision";
 import { TabletScanner } from "./tablets";
 
 const fixture = (name: string) => readFileSync(new URL(`./adb/fixtures/${name}`, import.meta.url), "utf8");
@@ -123,5 +123,29 @@ describe("fetchApk", () => {
 describe("quoting for the tablet's shell", () => {
   it("keeps odd characters inside one word", () => {
     expect(q("a b'c")).toBe(`'a b'\\''c'`);
+  });
+});
+
+describe("installGuard and pairTablet", () => {
+  it("installs without pairing", async () => {
+    cleanTablet();
+    expect(await installGuard(deps, { serial: "RZ2Y700FRESH", apkUrl: "http://s/apk", apkSha256: sha(APK) })).toMatch(/installed/);
+    const c = commands().filter((x) => !x.includes("##serial"));
+    expect(c.map((x) => x.split(" ")[0])).toEqual(["install", "dpm", "appops"]);
+  });
+
+  it("pairs a tablet that has the Guard, replacing an old pairing when asked", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device d9"' } });
+    const p = { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", pairingToken: "tok" };
+    expect(await pairTablet(deps, { ...p, force: true })).toBe("OK: paired as device d9");
+    expect(commands().find((c) => c.startsWith("am broadcast"))).toContain("--ez force true");
+    await pairTablet(deps, p);
+    expect(commands().filter((c) => c.startsWith("am broadcast")).pop()).not.toContain("force");
+  });
+
+  it("will not pair a tablet that does not have the Guard as Device Owner", async () => {
+    cleanTablet();
+    await expect(pairTablet(deps, { serial: "RZ2Y700FRESH", serverUrl: "http://s", pairingToken: "t" })).rejects.toThrow(/not Device Owner/);
+    expect(commands().some((c) => c.startsWith("am broadcast"))).toBe(false);
   });
 });

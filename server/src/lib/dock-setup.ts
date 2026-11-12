@@ -1,6 +1,6 @@
 // Setting up a tablet from the panel (spec: Provisioning > Setup flow). The panel asks the Server, the Server queues
 // `setup_tablet` for the Dock that sees the tablet, and the Dock does the ADB work and acks.
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { commands, devices, users } from "@/db/schema";
 import type { components } from "@/generated/schema";
@@ -83,10 +83,52 @@ export function startSetup(
   return { command, userId };
 }
 
+type Dispatch = (dockId: string, input: { type: string; params: Record<string, unknown>; expiresAt: number }) => Command | null;
+
+/** Queues `install_guard`: the Guard goes on the tablet and becomes Device Owner, without being paired. */
+export function startInstall(
+  db: Db,
+  req: { dockId: string; serial: string; apkUrl: string; apkSha256: string },
+  dispatch: Dispatch,
+  dockOnline: boolean,
+  now = Date.now(),
+): { command: Command } | SetupError {
+  if (!dockOnline) return { error: "dock_offline" };
+  const tablet = tabletCards(db, req.dockId).find((t) => t.serial === req.serial);
+  if (!tablet) return { error: "tablet_not_found" };
+  if (!canSetUp(tablet.need)) return { error: "not_ready", need: tablet.need };
+  const command = dispatch(req.dockId, { type: "install_guard", params: { serial: tablet.serial, apkUrl: req.apkUrl, apkSha256: req.apkSha256 }, expiresAt: now + SETUP_EXPIRY_MS });
+  return command ? { command } : { error: "dock_offline" };
+}
+
+/**
+ * Queues `pair_tablet`: a tablet that has the Guard as Device Owner is paired with a User, as a new device that carries
+ * the tablet's serial. The Guard's old pairing, if it has one, is replaced. A tablet already linked to a device is refused.
+ */
+export function startPair(
+  db: Db,
+  req: { dockId: string; serial: string; userId: string; deviceName: string; deviceIcon?: DeviceIcon; serverUrl: string },
+  dispatch: Dispatch,
+  dockOnline: boolean,
+  now = Date.now(),
+): { command: Command } | SetupError | { error: "already_paired" } {
+  if (!dockOnline) return { error: "dock_offline" };
+  const tablet = tabletCards(db, req.dockId).find((t) => t.serial === req.serial);
+  if (!tablet) return { error: "tablet_not_found" };
+  if (tablet.need !== "set_up") return { error: "not_ready", need: tablet.need };
+  if (tablet.known) return { error: "already_paired" };
+  if (!db.select().from(users).where(eq(users.id, req.userId)).get()) return { error: "unknown_user" };
+  const { pairingToken } = createPairingToken(db, req.userId, { deviceName: req.deviceName, deviceIcon: req.deviceIcon, serial: tablet.serial, ttlMs: PAIRING_TTL_MS, now });
+  const command = dispatch(req.dockId, {
+    type: "pair_tablet", params: { serial: tablet.serial, serverUrl: req.serverUrl, pairingToken, force: true, userId: req.userId }, expiresAt: now + SETUP_EXPIRY_MS,
+  });
+  return command ? { command } : { error: "dock_offline" };
+}
+
 /** Takes the plain pairing token out of finished setup commands, so it is not kept. Returns how many were cleaned. */
 export function scrubSetupTokens(db: Db): number {
   return db.update(commands).set({ params: sql`json_remove(${commands.params}, '$.pairingToken')` })
-    .where(and(eq(commands.type, "setup_tablet"), ne(commands.status, "pending"), sql`json_extract(${commands.params}, '$.pairingToken') is not null`)).run().changes;
+    .where(and(inArray(commands.type, ["setup_tablet", "pair_tablet"]), ne(commands.status, "pending"), sql`json_extract(${commands.params}, '$.pairingToken') is not null`)).run().changes;
 }
 
 /**
@@ -94,9 +136,9 @@ export function scrubSetupTokens(db: Db): number {
  * old devices, asks them to remove themselves now that the new one is paired.
  */
 export function onDockAck(db: Db, _dockId: string, acked: (Command & { status: CommandAck["status"] }) | null): void {
-  if (!acked || acked.type !== "setup_tablet") return;
+  if (!acked || (acked.type !== "setup_tablet" && acked.type !== "pair_tablet")) return;
   scrubSetupTokens(db);
-  if (acked.status !== "done") return;
+  if (acked.type !== "setup_tablet" || acked.status !== "done") return;
   const ids = (acked.params as { replaceDeviceIds?: unknown } | undefined)?.replaceDeviceIds;
   if (!Array.isArray(ids)) return;
   for (const id of ids) {

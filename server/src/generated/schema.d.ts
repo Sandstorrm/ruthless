@@ -644,7 +644,7 @@ export interface components {
         /** @description A live action sent to a device. The device acknowledges each one by id.
          *     Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
          *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
-         *     Commands for a Dock: setup_tablet (SetupTabletParams).
+         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams).
          *     `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
          *     `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
          *     (done even if there is none).
@@ -757,6 +757,27 @@ export interface components {
             apkSha256: string;
             pairingToken: string;
             deviceName?: string;
+        };
+        /** @description Params of the `install_guard` Dock command: the first half of `setup_tablet`. The Dock checks the tablet has no
+         *     accounts and no Device Owner, installs the APK at `apkUrl` (after checking `apkSha256`), makes the Guard Device
+         *     Owner and grants usage access. It does not pair; `pair_tablet` does.
+         *      */
+        InstallGuardParams: {
+            /** @description The tablet's `DockTablet.serial`. */
+            serial: string;
+            apkUrl: string;
+            apkSha256: string;
+        };
+        /** @description Params of the `pair_tablet` Dock command: the second half of `setup_tablet`. The tablet must already have the
+         *     Guard as Device Owner. The Dock sends the Guard its Server address and `pairingToken`, replacing any pairing it
+         *     already has when `force` is true. Acked `done` with the Guard's answer in `detail`.
+         *      */
+        PairTabletParams: {
+            /** @description The tablet's `DockTablet.serial`. */
+            serial: string;
+            serverUrl: string;
+            pairingToken: string;
+            force?: boolean;
         };
         LogEntry: {
             /**

@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { SERVER_URL_KEY } from "@/lib/server-url";
+import { getSetting } from "@/lib/settings";
 import { Avatar } from "@/app/avatar";
 import { Icon } from "@/app/icons";
-import { dockCards, requirePanel, userCards } from "@/lib/panel";
+import { dockCards, readPrefs, requirePanel, userCards } from "@/lib/panel";
 import { AddUserForm } from "./add-user-form";
 import { DeviceRow } from "./device-row";
+import { HomeDock } from "./home-dock";
 import { HomeTablets } from "./home-tablets";
 import { PageHero } from "./page-hero";
 
@@ -12,6 +15,8 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const db = await requirePanel();
   const cards = userCards(db);
+  const { showDockNames } = await readPrefs();
+  const dockPayload = { docks: dockCards(db), serverVersion: Number(process.env.RUTHLESS_VERSION) };
   const flagged = cards.filter((c) => c.tamperFlags > 0);
   const allDevices = cards.flatMap((c) => c.devices);
   const devices = allDevices.length;
@@ -22,6 +27,7 @@ export default async function Home() {
       <div className="stats">
         <div className="stat"><b>{cards.length}</b><span>{cards.length === 1 ? "User" : "Users"}</span></div>
         <div className="stat"><b>{online}<small>/{devices}</small></b><span>devices online</span></div>
+        <HomeDock showDockNames={showDockNames} initial={dockPayload} serverUrlSet={!!getSetting(db, SERVER_URL_KEY)} />
       </div>
       {flagged.length > 0 && (
         <section className="alert" role="alert">
@@ -37,7 +43,8 @@ export default async function Home() {
         </section>
       )}
       <HomeTablets
-        initial={{ docks: dockCards(db), serverVersion: Number(process.env.RUTHLESS_VERSION) }}
+        showDockNames={showDockNames}
+        initial={dockPayload}
         users={cards.map((c) => ({ id: c.id, name: c.name, devices: c.devices.map((d) => ({ id: d.id, name: d.name })) }))}
       />
       <div className="cards">

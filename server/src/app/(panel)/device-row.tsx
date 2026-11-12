@@ -21,7 +21,7 @@ export function DeviceRow({ device: d, detail }: { device: DeviceCard; detail?: 
       </div>
       <div className="device-side">
         {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}
-        <span className={d.online ? "chip ok" : "chip"}>{d.online && <span className="dot" />}{d.online ? "Online" : "Offline"}</span>
+        <span className={d.docked || d.online ? "chip ok" : "chip"}>{(d.docked || d.online) && <span className="dot" />}{d.docked ? "Docked" : d.online ? "Online" : "Offline"}</span>
         {d.removalRequestedAt === null ? <RemoveDeviceButton deviceId={d.id} name={d.name} online={d.online} /> : <ForgetDeviceButton deviceId={d.id} name={d.name} />}
       </div>
     </div>

@@ -7,8 +7,8 @@ import { LiveChannel } from "./live";
 import { RealAdb } from "./adb/real";
 import type { Adb } from "./adb/types";
 import { log, warn } from "./log";
-import { setupTablet } from "./provision";
-import { BadParams, CommandRunner, readSetupParams } from "./runner";
+import { installGuard, pairTablet, setupTablet } from "./provision";
+import { BadParams, CommandRunner, readInstallParams, readPairParams, readSetupParams } from "./runner";
 import { TabletScanner } from "./tablets";
 import { VERSION } from "./version";
 
@@ -40,13 +40,28 @@ export async function runDock(opts: ServiceOptions): Promise<never> {
     void adb.stop().finally(() => process.exit(EXIT_REVOKED));
   };
 
+  /** Only ever fetch from, and pair with, the Server this Dock was paired with. */
+  const ours = (...urls: (string | undefined)[]) => {
+    for (const u of urls) if (u !== undefined && u !== config.serverUrl && !u.startsWith(`${config.serverUrl}/`)) throw new BadParams("The command points somewhere other than this Dock's Server.");
+    if (!adbReady) throw new Error("adb is not ready on this Dock yet.");
+  };
+  const deps = { adb, scanner, dataDir };
+
   const runner = new CommandRunner({
     setup_tablet: async (params) => {
       const p = readSetupParams(params);
-      // Only ever fetch from, and pair with, the Server this Dock was paired with.
-      if (!p.apkUrl.startsWith(`${config.serverUrl}/`) || p.serverUrl !== config.serverUrl) throw new BadParams("The command points somewhere other than this Dock's Server.");
-      if (!adbReady) throw new Error("adb is not ready on this Dock yet.");
-      return setupTablet({ adb, scanner, dataDir }, p);
+      ours(p.apkUrl, p.serverUrl);
+      return setupTablet(deps, p);
+    },
+    install_guard: async (params) => {
+      const p = readInstallParams(params);
+      ours(p.apkUrl);
+      return installGuard(deps, p);
+    },
+    pair_tablet: async (params) => {
+      const p = readPairParams(params);
+      ours(p.serverUrl);
+      return pairTablet(deps, p);
     },
   }, join(dataDir, "acks.json"));
 
