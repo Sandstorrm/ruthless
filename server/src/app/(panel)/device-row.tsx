@@ -11,14 +11,18 @@ export function DeviceRow({ device: d, detail }: { device: DeviceCard; detail?: 
   ].filter(Boolean).join(" · ");
   return (
     <div className="device">
-      <span className="device-icon"><Icon name={d.icon} /></span>
-      <div>
-        <strong>{d.name}</strong>
-        {meta && <span className="meta">{meta}</span>}
+      <div className="device-main">
+        <span className="device-icon"><Icon name={d.icon} /></span>
+        <div className="device-text">
+          <strong>{d.name}</strong>
+          {meta && <span className="meta">{meta}</span>}
+        </div>
       </div>
-      {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}
-      <span className={d.online ? "chip ok" : "chip"}>{d.online && <span className="dot" />}{d.online ? "Online" : "Offline"}</span>
-      {d.removalRequestedAt === null && <RemoveDeviceButton deviceId={d.id} name={d.name} online={d.online} />}
+      <div className="device-side">
+        {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}
+        <span className={d.online ? "chip ok" : "chip"}>{d.online && <span className="dot" />}{d.online ? "Online" : "Offline"}</span>
+        {d.removalRequestedAt === null && <RemoveDeviceButton deviceId={d.id} name={d.name} online={d.online} />}
+      </div>
     </div>
   );
 }
