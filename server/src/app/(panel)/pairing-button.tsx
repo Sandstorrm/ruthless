@@ -1,25 +1,33 @@
 "use client";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Modal } from "@/app/confirm-dialog";
+import { Segmented } from "@/app/controls";
 import { Icon } from "@/app/icons";
+import { QrCode } from "@/app/qr-code";
 import { LocalTime } from "@/app/local-time";
 import { useToast } from "@/app/toast";
 import { DEVICE_ICONS, type DeviceIcon } from "@/lib/device-icons";
+import { guardApkUrl, isLoopback, pairingPayload } from "@/lib/server-url";
 
 const ICON_LABELS: Record<DeviceIcon, string> = { phone: "Phone", tablet: "Tablet", laptop: "Laptop", desktop: "Desktop" };
 
 /** Asks for the device's name and kind, then issues a one-time pairing token. The token is shown once and never stored in plain text. */
-export function PairingButton({ userId }: { userId: string }) {
+export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl?: string }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [icon, setIcon] = useState<DeviceIcon>("tablet");
   const [token, setToken] = useState<{ pairingToken: string; expiresAt: number } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<"pair" | "app">("pair");
+  // A laptop or desktop is set up at its keyboard, so only phones and tablets get QR codes.
+  const wantsQr = icon === "phone" || icon === "tablet";
 
   function close() {
     setOpen(false);
     setToken(null);
+    setView("pair");
     setError("");
   }
 
@@ -50,9 +58,20 @@ export function PairingButton({ userId }: { userId: string }) {
       <Modal open={open} title={token ? "Pairing token" : "Pair a device"} onClose={close}>
         {token ? (
           <>
+            {!wantsQr ? null : serverUrl ? (
+              <div className="qr-panel">
+                <Segmented name="qr-view" label="QR code" value={view} onChange={setView} options={[{ value: "pair", label: "Pair" }, { value: "app", label: "Guard app" }]} />
+                {view === "pair"
+                  ? <QrCode text={pairingPayload(serverUrl, token.pairingToken)} label="QR code that pairs the device" />
+                  : <QrCode text={guardApkUrl(serverUrl)} label="QR code that downloads the Guard app" />}
+                {isLoopback(serverUrl) && <p className="qr-hint error">The Server URL only works on this machine. Tablets can't reach it.</p>}
+              </div>
+            ) : (
+              <p className="muted">QR codes need a Server URL. <Link href="/settings">Set it in Settings</Link> first; the token below works on its own meanwhile.</p>
+            )}
             <div className="token">
               <code>{token.pairingToken}</code>
-              <small>One use. Expires <LocalTime ts={token.expiresAt} />. Enter it on the device; it will not be shown again.</small>
+              <small>One use. Expires <LocalTime ts={token.expiresAt} />. It will not be shown again.</small>
             </div>
             <div className="card-actions">
               <button className="link" onClick={close}>Done</button>

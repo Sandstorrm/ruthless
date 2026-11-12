@@ -113,13 +113,16 @@ private fun BoxScope.Blob(
     )
 }
 
-/** Shown when the tablet has no PIN to check: the name at the top of the page, the version at the bottom. */
+/** Shown when the tablet has no PIN to check: the name at the top of the page, the version at the bottom. [onScan] is set while the Guard is not paired. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun NoPinScreen() {
+fun NoPinScreen(onScan: (() -> Unit)? = null) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp)) {
             Title(Modifier.align(Alignment.Center))
+            if (onScan != null) {
+                Button(onClick = onScan, Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp)) { Text("Scan pairing code") }
+            }
             Text(
                 "Guard v${BuildConfig.REPO_VERSION}",
                 Modifier.align(Alignment.BottomCenter),

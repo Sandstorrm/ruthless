@@ -36,13 +36,16 @@ class ProvisionReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun provision(context: Context, server: String?, token: String?, force: Boolean): String {
-        if (server.isNullOrBlank() || token.isNullOrBlank()) return "FAILED: pass --es server URL and --es token PAIRING_TOKEN"
-        if (!DeviceOwner(context).isOwner) return "FAILED: the Guard is not Device Owner yet"
-        val sync = GuardSync(context)
-        if (sync.pairing != null && !force) return "FAILED: already paired (add --ez force true to pair again)"
-        sync.pair(server, token)
-        GuardService.start(context)
-        return "OK: paired as device ${sync.pairing?.deviceId}"
+    companion object {
+        /** Blocking. Pairs with the Server and starts the service. Also used by the QR scanner. Starts with "OK" or "FAILED". */
+        fun provision(context: Context, server: String?, token: String?, force: Boolean): String {
+            if (server.isNullOrBlank() || token.isNullOrBlank()) return "FAILED: pass --es server URL and --es token PAIRING_TOKEN"
+            if (!DeviceOwner(context).isOwner) return "FAILED: the Guard is not Device Owner yet"
+            val sync = GuardSync(context)
+            if (sync.pairing != null && !force) return "FAILED: already paired (add --ez force true to pair again)"
+            sync.pair(server, token)
+            GuardService.start(context)
+            return "OK: paired as device ${sync.pairing?.deviceId}"
+        }
     }
 }

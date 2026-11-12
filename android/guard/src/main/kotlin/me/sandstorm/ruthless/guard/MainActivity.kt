@@ -1,5 +1,6 @@
 package me.sandstorm.ruthless.guard
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -133,6 +134,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(Unit) { while (true) { delay(500); tick = now() } }
         val bundle = remember(unlocked, tick / 2_000) { store.loadBundle() }
         val hash = bundle?.pinHash
+        val paired = remember(tick / 2_000) { store.pairing != null }
         // The keypad and the home page stay out of screenshots and the recents preview. The no-PIN screen shows nothing private.
         SideEffect {
             if (hash != null) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -143,7 +145,7 @@ class MainActivity : ComponentActivity() {
         val keypadShown by remember { derivedStateOf { pos.value < 2f } }
         ExpressiveBackground(page = { pos.value / 2f - rest.value }) {
             Crossfade(hash == null, label = "pin") { noPin ->
-                if (noPin) NoPinScreen() else Box(Modifier.fillMaxSize()) {
+                if (noPin) NoPinScreen(onScan = if (paired) null else ({ startActivity(Intent(this@MainActivity, ScanActivity::class.java)) })) else Box(Modifier.fillMaxSize()) {
                     if (keypadShown && hash != null) {
                         Box(Modifier.fillMaxSize().graphicsLayer { translationX = -pos.value.coerceIn(0f, 1f) * size.width }) { Keypad(hash, tick) }
                     }

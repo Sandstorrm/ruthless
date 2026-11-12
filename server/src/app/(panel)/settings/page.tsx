@@ -1,20 +1,25 @@
 import { cookies } from "next/headers";
 import { requirePanel } from "@/lib/panel";
+import { SERVER_URL_KEY } from "@/lib/server-url";
+import { getSetting } from "@/lib/settings";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { LogoutButton } from "../logout-button";
 import { PageHero } from "../page-hero";
 import { AppearanceSettings } from "./appearance-settings";
+import { ServerUrlSettings } from "./server-url-settings";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  await requirePanel();
+  const db = await requirePanel();
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <>
       <PageHero title="Settings" tone="blend" kind="settings">Make the panel yours, and sign out.</PageHero>
       <h2>Appearance</h2>
       <AppearanceSettings initial={theme} />
+      <h2>Server</h2>
+      <ServerUrlSettings saved={getSetting(db, SERVER_URL_KEY)} />
       <h2>Session</h2>
       <div className="card">
         <div className="setting">

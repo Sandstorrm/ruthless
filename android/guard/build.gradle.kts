@@ -38,5 +38,9 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.activity.compose)
     implementation(libs.okhttp) // The live channel (WebSocket).
+    implementation(libs.camerax.camera2) // The pairing QR scanner.
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.mlkit.barcode)
     testImplementation(libs.junit)
 }

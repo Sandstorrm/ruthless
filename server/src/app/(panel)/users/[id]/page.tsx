@@ -5,6 +5,8 @@ import { users } from "@/db/schema";
 import { listApps } from "@/lib/apps";
 import { deviceCards, readPrefs, requirePanel } from "@/lib/panel";
 import { getSharedPolicy, getUserPolicy } from "@/lib/policies";
+import { SERVER_URL_KEY } from "@/lib/server-url";
+import { getSetting } from "@/lib/settings";
 import { Avatar } from "@/app/avatar";
 import { Icon } from "@/app/icons";
 import { DeleteUserButton } from "../../delete-user-button";
@@ -37,7 +39,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
           {devices.map((d) => <DeviceRow key={d.id} device={d} detail="os" />)}
         </div>
         <div className="card-actions">
-          <PairingButton userId={id} />
+          <PairingButton userId={id} serverUrl={getSetting(db, SERVER_URL_KEY)} />
           <Link href={`/logs?userId=${id}`} className="secondary"><Icon name="logs" />Logs for {user.name}</Link>
         </div>
       </section>

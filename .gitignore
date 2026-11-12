@@ -11,6 +11,10 @@ data/
 build/
 local.properties
 *.apk
+# The Guard APK the Server hosts is committed on purpose (plan step 11b).
+!server/apk/ruthless-guard.apk
+# The download route lives in a folder named guard.apk.
+!server/src/app/v1/guard.apk/
 *.keystore
 *.jks
 .idea/

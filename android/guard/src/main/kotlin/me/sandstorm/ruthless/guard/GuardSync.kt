@@ -134,6 +134,7 @@ class GuardSync(private val context: Context) {
         if (!owner.isOwner) return
         grant("android.permission.PACKAGE_USAGE_STATS") // Read app usage for the log.
         grant("android.permission.ACCESS_LOCAL_NETWORK")
+        grant("android.permission.CAMERA") // The pairing scanner. Android may refuse this and ask on screen instead.
     }
 
     private fun grant(perm: String) {

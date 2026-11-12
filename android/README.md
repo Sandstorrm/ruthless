@@ -50,6 +50,19 @@ adb shell am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver \
 
 Get the pairing token from `POST /api/admin/users/{id}/pairing-tokens`. The broadcast prints `OK: paired as device ...` or the reason it failed. Add `--ez force true` to pair again.
 
+### Pairing by QR code (plan step 11b)
+
+The Admin panel's pairing dialog shows a QR code with the Server URL (Settings > Server) and the token. An unpaired Guard shows a **Scan pairing code** button; `ScanActivity` reads the code (CameraX with the bundled ML Kit model, so no Google Play services) and pairs through the same `ProvisionReceiver.provision` the adb broadcast uses. The Guard asks for the camera when it first scans, and tries to grant it to itself as Device Owner.
+
+### Updating the APK the Server hosts
+
+The Server serves `server/apk/ruthless-guard.apk`, committed with each push. Build it on this machine (an update only installs over an existing Guard if the signing key is the same, and the debug key belongs to this machine), after bumping `schema/VERSION`:
+
+```bash
+./gradlew :guard:assembleDebug
+cp guard/build/outputs/apk/debug/guard-debug.apk ../server/apk/ruthless-guard.apk
+```
+
 ## Things learned on a real tablet (SM-X610, Android 16)
 
 - Samsung preloads such as Chrome and YouTube are "disabled until used": `ApplicationInfo.enabled` is false but they have a launcher icon. The Enforcer counts them.
