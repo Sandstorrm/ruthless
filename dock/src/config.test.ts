@@ -41,8 +41,8 @@ describe("config", () => {
 
 describe("arguments", () => {
   it("reads the options", () => {
-    expect(parseArgs(["--server", "http://s", "--code", "ABCD", "--data", "/d", "--pair-only", "--name", "Hall"])).toEqual({
-      server: "http://s", code: "ABCD", data: "/d", name: "Hall", pairOnly: true, help: false, version: false,
+    expect(parseArgs(["--server", "http://s", "--code", "ABCD", "--data", "/d", "--pair-only", "--install", "--no-tui", "--name", "Hall"])).toEqual({
+      server: "http://s", code: "ABCD", data: "/d", name: "Hall", pairOnly: true, install: true, noTui: true, help: false, version: false,
     });
   });
 

@@ -35,6 +35,8 @@ export const FACTS_SCRIPT = [
   "echo '##accounts'; dumpsys account",
   "echo '##owner'; dumpsys device_policy",
   "echo '##guard'; dumpsys package me.sandstorm.ruthless.guard | grep versionCode",
+  // The last command (grep) fails on a tablet with no Guard, and that must not read as the whole script failing.
+  "exit 0",
 ].join("; ");
 
 function sections(text: string): Record<string, string> {

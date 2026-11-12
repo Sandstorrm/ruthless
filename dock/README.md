@@ -11,7 +11,13 @@ The Admin panel does the work: Settings > Docks > Add a Dock shows a command to 
 
 If Node.js 22 or newer is missing, the script tries `apt-get`, `dnf`, `pacman` or `brew`, and stops with a message when that does not give a new enough Node (an old distro package, say). The command carries the checksum of the script itself, so a script swapped on the way is not run. This all assumes the Server is on a trusted network; plain HTTP can be read there.
 
-By hand: `node dist/dock.mjs --server http://HOST:PORT --code XXXX-XXXX-XXXX`, or run it in a terminal with no options and it asks. `--data DIR` moves its folder, `--name` renames it in the panel, `--pair-only` pairs and exits. Once paired it needs no options. A Dock the panel has revoked exits with status 3, which the systemd unit does not restart.
+By hand: `node dist/dock.mjs --server http://HOST:PORT --code XXXX-XXXX-XXXX`, or run it in a terminal with no options and it asks. `--data DIR` moves its folder, `--name` renames it in the panel, `--pair-only` pairs and exits, `--install` installs it to start on boot (below) and exits, `--no-tui` prints log lines instead of the full-screen view. Once paired it needs no options. A Dock the panel has revoked exits with status 3, which the systemd unit does not restart.
+
+## The terminal interface
+
+Run in a terminal, the Dock takes the screen (`src/tui.ts`, plain ANSI, no libraries): its Server and connection, adb and when the Server last heard from it, the tablets it sees with what each needs (waiting for Allow, accounts, Guard installed, ready to set up) and its log. Keys: **i** installs it, **l** shows the whole log (arrows, PgUp and PgDn scroll, End goes back to the newest, Esc returns), **q** or Ctrl+C quits. With no terminal (a service, a pipe) or `--no-tui` it prints log lines instead. Either way the log is also written to `dock.log` in the data folder (cut down when it passes 2 MB).
+
+**i** asks first, then (`src/install.ts`, Linux with systemd) copies the Dock to `~/.local/share/ruthless-dock/` with its pairing and adb key, so the panel sees the same Dock and the tablets stay allowed, writes `/etc/systemd/system/ruthless-dock.service` (running as you, with `--no-tui`), enables it, stops this preview and starts the service. sudo asks for your password in the terminal; the interface steps aside while it does, and comes back with the error in the log if something fails before the preview stops. The panel's install command ends in the same `--install`.
 
 ## What it keeps
 

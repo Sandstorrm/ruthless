@@ -5,7 +5,10 @@ import { join, resolve } from "node:path";
 import { ApiError, pairWithServer } from "./api";
 import { cleanServerUrl, loadConfig, saveConfig, type DockConfig } from "./config";
 import { parseArgs, type Args } from "./args";
+import { installService } from "./install";
+import { logToConsole, logToFile } from "./log";
 import { runDock } from "./service";
+import { startTui } from "./tui";
 import { VERSION } from "./version";
 
 const HELP = `Ruthless Dock ${VERSION}
@@ -17,9 +20,13 @@ Usage: dock.mjs [options]
   --name NAME    What the panel calls this Dock (default: this computer's name)
   --data DIR     Where the Dock keeps its files (default: ~/.local/share/ruthless-dock)
   --pair-only    Pair, then exit instead of running
+  --install      Install to start on boot as a systemd service (Linux; asks for sudo), then exit
+  --no-tui       Print log lines instead of the full-screen interface
   --version      Print the version
 
-With no options in a terminal it asks for the address and code. Once paired it needs none of them.`;
+With no options in a terminal it asks for the address and code, then shows a full-screen view of the Dock: its
+connection, the tablets it sees and its log, with keys to install it (i), see the whole log (l) and quit (q).
+Once paired it needs none of them. The log is also kept in dock.log in the data folder.`;
 
 const defaultDataDir = () => join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "ruthless-dock");
 
@@ -66,7 +73,12 @@ async function main(): Promise<void> {
   // A code on the command line means "pair (again)", which is what the Admin panel's commands pass.
   if (!config || a.code) config = await pair(a, dataDir);
   if (a.pairOnly) return;
-  await runDock({ config, dataDir });
+  if (a.install) return installService({ dataDir, bundle: process.argv[1] });
+  logToFile(join(dataDir, "dock.log"));
+  const tui = !a.noTui && !!process.stdin.isTTY && !!process.stdout.isTTY;
+  if (tui) logToConsole(false); // The interface draws the log itself.
+  const handle = runDock({ config, dataDir });
+  if (tui) startTui({ handle, install: (say, beforeStart) => installService({ dataDir, bundle: process.argv[1], say, beforeStart }) });
 }
 
 main().catch((e: unknown) => {

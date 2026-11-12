@@ -135,31 +135,7 @@ ${install ? `
 NODE_BIN="$(command -v node)"
 "$NODE_BIN" "$DIR/dock.mjs" "$@" --pair-only
 
-say "Installing the service (this asks for sudo)..."
-UNIT=/etc/systemd/system/ruthless-dock.service
-SUDO=""
-if [ "$(id -u)" -ne 0 ]; then SUDO="sudo"; fi
-$SUDO tee "$UNIT" >/dev/null <<UNIT_EOF
-[Unit]
-Description=Ruthless Dock
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=$(id -un)
-ExecStart="$NODE_BIN" "$DIR/dock.mjs" --data "$DIR"
-Restart=always
-RestartSec=5
-# Exit status 3 means the Server revoked this Dock; starting it again would not help.
-RestartPreventExitStatus=3
-
-[Install]
-WantedBy=multi-user.target
-UNIT_EOF
-$SUDO systemctl daemon-reload
-$SUDO systemctl enable ruthless-dock
-$SUDO systemctl restart ruthless-dock
-say "The Dock is installed and running. It starts on boot."
+"$NODE_BIN" "$DIR/dock.mjs" --data "$DIR" --install
 ` : `
 exec node "$DIR/dock.mjs" "$@"
 `}`;

@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseAccounts, parseBattery, parseDevices, parseDeviceOwner, parseFacts } from "./parse";
+import { FACTS_SCRIPT, parseAccounts, parseBattery, parseDevices, parseDeviceOwner, parseFacts } from "./parse";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
@@ -59,5 +62,22 @@ describe("tablet facts (real output from an SM-X610 on Android 16)", () => {
   it("is charging on any power source", () => {
     expect(parseBattery("  AC powered: false\n  Wireless powered: true\n  level: 5\n")).toEqual({ batteryPercent: 5, charging: true });
     expect(parseBattery("nothing")).toEqual({});
+  });
+});
+
+describe("FACTS_SCRIPT", () => {
+  it("ends well even when the Guard is not installed, so a plain tablet is not mistaken for one that does not answer", () => {
+    const dir = mkdtempSync(join(tmpdir(), "facts-script-"));
+    try {
+      // Stand-ins for the tablet's commands: getprop answers, dumpsys prints nothing, so grep finds no Guard.
+      writeFileSync(join(dir, "getprop"), "#!/bin/sh\necho SN123\n", { mode: 0o755 });
+      writeFileSync(join(dir, "dumpsys"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      const r = spawnSync("sh", ["-c", FACTS_SCRIPT], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, encoding: "utf8" });
+      expect(r.status).toBe(0);
+      expect(parseFacts(r.stdout)).toMatchObject({ serial: "SN123" });
+      expect(parseFacts(r.stdout).guardVersion).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

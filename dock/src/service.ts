@@ -1,7 +1,7 @@
 // The running Dock: keeps the Server told about the tablets, and runs the commands it sends.
 import { join } from "node:path";
 import { hostname } from "node:os";
-import { ServerApi, isRevoked, type Command, type CommandAck, type DockStatus } from "./api";
+import { ServerApi, isRevoked, type Command, type CommandAck, type DockStatus, type DockTablet } from "./api";
 import type { DockConfig } from "./config";
 import { LiveChannel } from "./live";
 import { RealAdb } from "./adb/real";
@@ -24,7 +24,29 @@ export interface ServiceOptions {
   adb?: Adb;
 }
 
-export async function runDock(opts: ServiceOptions): Promise<never> {
+/** What the terminal interface shows. Read it again whenever it may have changed. */
+export interface DockState {
+  name: string;
+  serverUrl: string;
+  version: number;
+  /** The live channel is open. */
+  connected: boolean;
+  adbReady: boolean;
+  adb?: DockStatus["adb"];
+  tablets: DockTablet[];
+  /** When the Server last accepted a report, and what went wrong if the latest did not. */
+  lastReportAt: number | null;
+  reportError: string | null;
+}
+
+export interface DockHandle {
+  state(): DockState;
+  /** Stops the live channel and this Dock's adb server. */
+  stop(): Promise<void>;
+}
+
+/** Starts the Dock's loops and returns at once; the loops keep the process alive. */
+export function runDock(opts: ServiceOptions): DockHandle {
   const { config, dataDir } = opts;
   const api = new ServerApi(config.serverUrl, config.dockToken);
   const adb = opts.adb ?? new RealAdb(dataDir);
@@ -34,6 +56,8 @@ export async function runDock(opts: ServiceOptions): Promise<never> {
   let lastSentAt = 0;
   let reporting = false;
   let adbReady = false;
+  let lastReportAt: number | null = null;
+  let reportError: string | null = null;
 
   const revoked = () => {
     warn("The Server no longer accepts this Dock. It was revoked in the Admin panel. Stopping.");
@@ -96,9 +120,16 @@ export async function runDock(opts: ServiceOptions): Promise<never> {
       await api.putStatus(status);
       lastSent = body;
       lastSentAt = now;
+      lastReportAt = now;
+      reportError = null;
     } catch (e) {
       if (isRevoked(e)) revoked();
-      else warn(`Could not reach the Server: ${e instanceof Error ? e.message : e}`);
+      else {
+        const message = e instanceof Error ? e.message : String(e);
+        // One line when it starts failing, not one every few seconds.
+        if (reportError === null) warn(`Could not reach the Server: ${message}`);
+        reportError = message;
+      }
     } finally {
       reporting = false;
     }
@@ -134,17 +165,24 @@ export async function runDock(opts: ServiceOptions): Promise<never> {
     }
   };
 
-  const stop = () => {
+  const stop = async () => {
     live.stop();
-    void adb.stop().finally(() => process.exit(0));
+    await adb.stop();
   };
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
+  const quit = () => void stop().finally(() => process.exit(0));
+  process.on("SIGINT", quit);
+  process.on("SIGTERM", quit);
 
   log(`Dock "${config.name}" (version ${VERSION}) is running. Server: ${config.serverUrl}`);
   live.start();
   void prepareAdb();
-  return loop() as Promise<never>;
+  void loop();
+  return {
+    stop,
+    state: () => ({
+      name: config.name, serverUrl: config.serverUrl, version: VERSION, connected: live.connected, adbReady, adb: adbInfo, tablets: scanner.tablets, lastReportAt, reportError,
+    }),
+  };
 }
 
 /** One line for the terminal. */

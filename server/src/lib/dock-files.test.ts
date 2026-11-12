@@ -38,7 +38,8 @@ describe("dock scripts", () => {
   it("run uses a folder beside you; install needs systemd", () => {
     expect(dockScript("run", "http://s", sha)).toContain('DIR="$PWD/ruthless-dock"');
     expect(dockScript("run", "http://s", sha)).not.toContain("systemctl");
-    expect(dockScript("install", "http://s", sha)).toContain("systemctl enable ruthless-dock");
+    expect(dockScript("install", "http://s", sha)).toContain('--data "$DIR" --install');
+    expect(dockScript("install", "http://s", sha)).not.toContain("systemctl enable"); // The Dock writes its own unit.
   });
 
   it("refuses a download that does not match the checksum, without running it", () => {
