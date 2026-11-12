@@ -64,6 +64,13 @@
       "when": 1794514025873,
       "tag": "0008_heartbeat",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1794515579768,
+      "tag": "0009_granted",
+      "breakpoints": true
     }
   ]
 }

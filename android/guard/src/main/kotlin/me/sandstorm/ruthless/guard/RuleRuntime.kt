@@ -14,6 +14,9 @@ import me.sandstorm.ruthless.core.rules.Segment
 /** Foreground usage the collectors just read: sessions that closed, the one still open, and the wall clock at the time. */
 data class UsageSnapshot(val sessions: List<UsageSession>, val open: OpenSession?, val wallNow: Long)
 
+/** What the Guard tells the server about today: the day, usage that counts towards limits, usage under a grant, and running grants. */
+data class TimersSnapshot(val day: String, val usageMs: Map<String, Long>, val grantedMs: Map<String, Long>, val grants: List<GrantState>)
+
 /**
  * The rule engine on the tablet: keeps the day's usage and the timed grants, and turns them into what the Enforcer
  * needs. The decisions are in core ([RuleEngine], [Grants]); this holds the state and the Android clock.
@@ -54,12 +57,12 @@ class RuleRuntime(private val context: Context, private val store: GuardStore = 
         return RuleView(verdict, grants.mapTo(HashSet()) { it.app }, next, now)
     }
 
-    /** Today's day name, per-app usage and the grants still running, for the report to the server. */
-    @Synchronized fun report(): Triple<String, Map<String, Long>, List<GrantState>> {
+    /** Today's usage and the grants still running, for the report to the server. */
+    @Synchronized fun report(): TimersSnapshot {
         val now = now()
         val usage = store.usage.rolled(now, zone(), policy()?.dailyResetTime ?: DEFAULT_RESET)
-        // What the server gets is what counts towards limits, so devices share the same view of it.
-        return Triple(usage.day, usage.countable(grantsCount()), Grants.running(store.grants, now))
+        // What the server gets for usage is what counts towards limits, so devices share the same view of it.
+        return TimersSnapshot(usage.day, usage.countable(grantsCount()), usage.underGrant, Grants.running(store.grants, now))
     }
 
     @Synchronized fun startGrant(app: String, minutes: Int): GrantState {

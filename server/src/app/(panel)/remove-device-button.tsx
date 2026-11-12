@@ -27,7 +27,7 @@ export function RemoveDeviceButton({ deviceId, name, online }: { deviceId: strin
 
   return (
     <>
-      <button className="icon-btn" aria-label={`Remove ${name}`} title="Remove this device" onClick={() => setOpen(true)}><Icon name="trash" /></button>
+      <button className="icon-btn" aria-label={`Remove ${name}`} title="Remove this device" onClick={() => setOpen(true)}><Icon name="unlink" /></button>
       <ConfirmDialog open={open} title={`Remove ${name}?`} confirmLabel="Remove" busy={busy} onConfirm={remove} onCancel={() => setOpen(false)}>
         {online ? (
           <p>The Guard uninstalls itself now: it unblocks every app, gives up control of the tablet and asks the person holding it to confirm the uninstall. The device then leaves this User. Its logs stay.</p>

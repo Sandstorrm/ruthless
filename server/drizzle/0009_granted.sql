@@ -1,0 +1,1 @@
+ALTER TABLE `device_timers` ADD `granted` text DEFAULT '{}' NOT NULL;

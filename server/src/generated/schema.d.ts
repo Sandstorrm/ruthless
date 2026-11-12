@@ -464,8 +464,16 @@ export interface components {
         TimersReport: {
             /** @description The daily counting period `usageMs` belongs to, named by the date it started on (see RULES.md). */
             day: string;
-            /** @description Foreground time per app id on this device during `day`. */
+            /** @description Foreground time per app id on this device during `day` that counts towards daily limits. It includes the time
+             *     used under a timed grant unless `grantsCountTowardsLimits` is off.
+             *      */
             usageMs: {
+                [key: string]: number;
+            };
+            /** @description The part of the app's foreground time during `day` that was used while a timed grant for it was running,
+             *     whether or not it counts towards limits. The panel shows it next to the rest.
+             *      */
+            grantedMs?: {
                 [key: string]: number;
             };
             grants: components["schemas"]["GrantState"][];

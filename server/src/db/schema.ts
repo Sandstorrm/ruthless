@@ -148,5 +148,7 @@ export const deviceTimers = sqliteTable("device_timers", {
   usage: text("usage").notNull(),
   /** `[{ app, endsAt }]` as JSON. */
   grants: text("grants").notNull(),
+  /** `{ [appId]: ms }` as JSON: the part of `usage` that was used under a timed grant. */
+  granted: text("granted").notNull().default("{}"),
   updatedAt: integer("updated_at").notNull(),
 });

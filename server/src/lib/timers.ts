@@ -12,7 +12,7 @@ export type GrantState = components["schemas"]["GrantState"];
 
 /** Replaces what a device reported. */
 export function storeTimers(db: Db, deviceId: string, report: TimersReport, now = Date.now()): void {
-  const row = { day: report.day, usage: JSON.stringify(report.usageMs), grants: JSON.stringify(report.grants), updatedAt: now };
+  const row = { day: report.day, usage: JSON.stringify(report.usageMs), granted: JSON.stringify(report.grantedMs ?? {}), grants: JSON.stringify(report.grants), updatedAt: now };
   db.insert(deviceTimers).values({ deviceId, ...row }).onConflictDoUpdate({ target: deviceTimers.deviceId, set: row }).run();
 }
 
@@ -35,6 +35,8 @@ export interface DeviceTimers {
   deviceId: string;
   day: string;
   usageMs: Record<string, number>;
+  /** The part of `usageMs` used under a timed grant. */
+  grantedMs: Record<string, number>;
   /** Grants still running by the server's clock. */
   grants: GrantState[];
   updatedAt: number;
@@ -45,6 +47,8 @@ export interface UserTimers {
   day: string | null;
   /** Per app, the User's total across the devices that reported that day. */
   usageMs: Record<string, number>;
+  /** Per app, the part of `usageMs` that was used under a timed grant. */
+  grantedMs: Record<string, number>;
   devices: DeviceTimers[];
 }
 
@@ -53,11 +57,12 @@ export function userTimers(db: Db, userId: string, now = Date.now()): UserTimers
   const rows = db.select().from(deviceTimers).innerJoin(devices, eq(devices.id, deviceTimers.deviceId))
     .where(and(eq(devices.userId, userId), isNull(devices.removedAt))).all();
   const list: DeviceTimers[] = rows.map(({ device_timers: t }) => ({
-    deviceId: t.deviceId, day: t.day, usageMs: JSON.parse(t.usage) as Record<string, number>,
+    deviceId: t.deviceId, day: t.day, usageMs: JSON.parse(t.usage) as Record<string, number>, grantedMs: JSON.parse(t.granted) as Record<string, number>,
     grants: (JSON.parse(t.grants) as GrantState[]).filter((g) => g.endsAt > now), updatedAt: t.updatedAt,
   }));
   const day = list.map((d) => d.day).sort().at(-1) ?? null;
-  return { day, usageMs: sum(list.filter((d) => d.day === day).map((d) => d.usageMs)), devices: list };
+  const current = list.filter((d) => d.day === day);
+  return { day, usageMs: sum(current.map((d) => d.usageMs)), grantedMs: sum(current.map((d) => d.grantedMs)), devices: list };
 }
 
 /** A grant command that is not delivered within this long is dropped: a grant that starts hours late would be a surprise. */

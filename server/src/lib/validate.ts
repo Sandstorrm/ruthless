@@ -126,6 +126,7 @@ export const heartbeatInput: z.ZodType<S["Heartbeat"]> = z.strictObject({ batter
 export const timersReportInput: z.ZodType<S["TimersReport"]> = z.strictObject({
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   usageMs: z.record(z.string().min(1).max(255), z.int().min(0)),
+  grantedMs: z.record(z.string().min(1).max(255), z.int().min(0)).optional(),
   grants: z.array(z.strictObject({ app: z.string().min(1).max(255), endsAt: z.int() })).max(200),
 });
 

@@ -71,7 +71,7 @@ describe("userTimers", () => {
   });
 
   it("is empty for a User with nothing reported", () => {
-    expect(userTimers(db, ada)).toEqual({ day: null, usageMs: {}, devices: [] });
+    expect(userTimers(db, ada)).toEqual({ day: null, usageMs: {}, grantedMs: {}, devices: [] });
   });
 });
 
@@ -101,5 +101,14 @@ describe("validation", () => {
     expect(commandInput.safeParse({ type: "revoke_grant", params: { app: "yt" } }).success).toBe(true);
     expect(commandInput.safeParse({ type: "revoke_grant" }).success).toBe(false);
     expect(commandInput.safeParse({ type: "sync_policy" }).success).toBe(true);
+  });
+
+  it("adds up the part used under a grant, and accepts an older report without it", () => {
+    storeTimers(db, tablet, { day: "d", usageMs: { yt: 120_000 }, grantedMs: { yt: 60_000 }, grants: [] });
+    storeTimers(db, phone, { day: "d", usageMs: { yt: 30_000 }, grants: [] });
+    const t = userTimers(db, ada);
+    expect(t.usageMs).toEqual({ yt: 150_000 });
+    expect(t.grantedMs).toEqual({ yt: 60_000 });
+    expect(timersReportInput.safeParse({ day: "2026-11-12", usageMs: {}, grantedMs: { yt: 5 }, grants: [] }).success).toBe(true);
   });
 });

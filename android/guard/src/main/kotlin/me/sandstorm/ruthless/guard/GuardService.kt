@@ -138,14 +138,15 @@ class GuardService : Service() {
         val power = getSystemService(PowerManager::class.java)
         var previous: Map<String, BlockReason> = emptyMap()
         var lastReportAt = 0L
-        var lastReported: Pair<String, Map<String, Long>>? = null
+        var lastReported: Pair<String, Pair<Map<String, Long>, Map<String, Long>>>? = null
         while (scope.isActive) {
             try {
                 collectors.pollUsage()
-                val (day, usage, _) = sync.rules.report()
+                val snapshot = sync.rules.report()
                 val nowElapsed = SystemClock.elapsedRealtime()
-                if ((day to usage) != lastReported && nowElapsed - lastReportAt >= TIMERS_REPORT_MS) {
-                    lastReported = day to usage
+                val reported = snapshot.day to (snapshot.usageMs to snapshot.grantedMs)
+                if (reported != lastReported && nowElapsed - lastReportAt >= TIMERS_REPORT_MS) {
+                    lastReported = reported
                     lastReportAt = nowElapsed
                     scope.launch { sync.reportTimersNow() }
                 }

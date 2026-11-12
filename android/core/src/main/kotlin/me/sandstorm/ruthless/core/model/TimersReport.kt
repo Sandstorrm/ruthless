@@ -25,8 +25,9 @@ import kotlinx.serialization.Contextual
  * 
  *
  * @param day The daily counting period `usageMs` belongs to, named by the date it started on (see RULES.md).
- * @param usageMs Foreground time per app id on this device during `day`.
+ * @param usageMs Foreground time per app id on this device during `day` that counts towards daily limits. It includes the time used under a timed grant unless `grantsCountTowardsLimits` is off. 
  * @param grants 
+ * @param grantedMs The part of the app's foreground time during `day` that was used while a timed grant for it was running, whether or not it counts towards limits. The panel shows it next to the rest. 
  */
 @Serializable
 
@@ -36,12 +37,16 @@ data class TimersReport (
     @SerialName(value = "day")
     val day: kotlin.String,
 
-    /* Foreground time per app id on this device during `day`. */
+    /* Foreground time per app id on this device during `day` that counts towards daily limits. It includes the time used under a timed grant unless `grantsCountTowardsLimits` is off.  */
     @SerialName(value = "usageMs")
     val usageMs: kotlin.collections.Map<kotlin.String, kotlin.Long>,
 
     @SerialName(value = "grants")
-    val grants: kotlin.collections.List<GrantState>
+    val grants: kotlin.collections.List<GrantState>,
+
+    /* The part of the app's foreground time during `day` that was used while a timed grant for it was running, whether or not it counts towards limits. The panel shows it next to the rest.  */
+    @SerialName(value = "grantedMs")
+    val grantedMs: kotlin.collections.Map<kotlin.String, kotlin.Long>? = null
 
 ) {
 

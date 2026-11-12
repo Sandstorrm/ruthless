@@ -21,11 +21,24 @@ function span(ms: number): string {
   return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
 }
 
+/** Used time against a limit. The track grows to hold time past the limit (used under a grant), and a mark shows where the limit is. */
+function Meter({ normal, granted, limit, label }: { normal: number; granted: number; limit: number; label: string }) {
+  const total = Math.max(limit, normal + granted, 1);
+  const pct = (ms: number) => `${(ms / total) * 100}%`;
+  return (
+    <div className="meter" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={normal + granted}>
+      <span className="fill" style={{ left: 0, width: pct(normal) }} />
+      {granted > 0 && <span className="fill granted" style={{ left: pct(normal), width: pct(granted) }} />}
+      {total > limit && <span className="mark" style={{ left: pct(limit) }} />}
+    </div>
+  );
+}
+
 /**
  * What is running for a User now: timed grants (with extend and end), time used today against each daily limit,
  * and buttons to grant an app for a while. A grant goes to all of the User's devices, as their limits are shared.
  */
-export function TimersCard({ userId, apps, limits, quick, initial, canGrant }: {
+export function TimersCard({ userId, apps, limits, quick, initial, canGrant, grantsCount }: {
   userId: string;
   apps: AppRow[];
   /** Daily limit in minutes per app id, from the User's effective policy. */
@@ -34,6 +47,8 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant }: {
   quick: Record<string, number[]>;
   initial: UserTimers;
   canGrant: boolean;
+  /** Whether time used under a grant counts towards a daily limit (Settings). */
+  grantsCount: boolean;
 }) {
   const toast = useToast();
   const [data, setData] = useState(initial);
@@ -76,6 +91,7 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant }: {
   const grants = new Map<string, number>();
   for (const d of data.devices) for (const g of d.grants) grants.set(g.app, Math.max(grants.get(g.app) ?? 0, g.endsAt));
   const running = [...grants].filter(([, endsAt]) => endsAt > now).sort((a, b) => a[1] - b[1]);
+  const grantedNow = new Set(running.map(([id]) => id));
 
   // Apps the panel does not know (the home launcher, system services) are left out unless they have a limit.
   const known = new Set(apps.map((a) => a.id));
@@ -125,15 +141,18 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant }: {
           <div className="usage-list">
             {used.map(([id, ms]) => {
               const limit = limits[id];
-              const out = limit !== undefined && ms >= limit * MIN;
+              // Time used under a grant is shown apart from the rest when it counts towards the limit; the bar grows past the limit to hold it.
+              const granted = grantsCount ? Math.min(ms, data.grantedMs?.[id] ?? 0) : 0;
+              const normal = ms - granted;
+              const out = limit !== undefined && ms >= limit * MIN && !grantedNow.has(id);
               return (
                 <div className="timer-row" key={id}>
                   <div><strong>{label(id)}</strong></div>
                   <div className="usage-value">
-                    <span>{span(ms)}{limit !== undefined && <> of {limit} min</>}</span>
-                    {out && <span className="chip bad">Out of time</span>}
+                    <span>{span(normal)}{granted >= 1000 && <> + {span(granted)} granted</>}{limit !== undefined && <> out of {limit} min</>}</span>
+                    {out && <span className="chip theme">Out of time</span>}
                   </div>
-                  {limit !== undefined && <progress max={Math.max(limit * MIN, 1)} value={Math.min(ms, limit * MIN)} aria-label={`${label(id)} used`} />}
+                  {limit !== undefined && <Meter normal={normal} granted={granted} limit={limit * MIN} label={`${label(id)} used`} />}
                 </div>
               );
             })}

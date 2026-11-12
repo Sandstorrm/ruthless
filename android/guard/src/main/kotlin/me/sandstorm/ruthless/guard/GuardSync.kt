@@ -124,8 +124,8 @@ class GuardSync(private val context: Context) {
      */
     private fun sendTimers(api: GuardApi) {
         try {
-            val (day, usage, grants) = rules.report()
-            val reply = api.reportTimers(TimersReport(day, usage, grants))
+            val r = rules.report()
+            val reply = api.reportTimers(TimersReport(r.day, r.usageMs, r.grants, r.grantedMs))
             val before = store.othersUsage
             store.othersUsage = reply
             if (before != reply) enforceCached()
