@@ -3,7 +3,10 @@ import type { components } from "@/generated/schema";
 
 export type PinHash = components["schemas"]["PinHash"];
 
-const ITERATIONS = 120_000;
+// Low on purpose. The tablet checks the PIN on the main path of a screen transition and has to answer in well under
+// half a second (120,000 rounds took 846 ms on the SM-X610; this takes about 70). A short PIN has too few possibilities for
+// more rounds to stop anyone who holds the hash, and the tablet keeps it in the Guard's private storage, so the lockout does the real work.
+const ITERATIONS = 10_000;
 
 export function newPinSalt(): string {
   return randomBytes(16).toString("base64");

@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -41,6 +42,7 @@ class GuardService : Service() {
     private val syncNow = Channel<Unit>(Channel.CONFLATED)
     private val enforceNow = Channel<Unit>(Channel.CONFLATED)
     private val liveNow = Channel<Unit>(Channel.CONFLATED)
+    private val overrideChanged = Channel<Unit>(Channel.CONFLATED)
     private lateinit var sync: GuardSync
     private lateinit var collectors: EventCollectors
     private lateinit var live: LiveChannel
@@ -53,6 +55,7 @@ class GuardService : Service() {
         startForeground(
             NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
+        if (intent?.action == ACTION_INSTALLS_OVERRIDE) overrideChanged.trySend(Unit)
         if (started) {
             syncNow.trySend(Unit) // e.g. just provisioned
             return START_STICKY
@@ -67,6 +70,7 @@ class GuardService : Service() {
             it.start()
         }
         scope.launch { runEnforceLoop() }
+        scope.launch { runOverrideLoop() }
         scope.launch { runSyncLoop() }
         scope.launch { runLiveLoop() }
         WatchdogJobService.schedule(this)
@@ -77,6 +81,21 @@ class GuardService : Service() {
     private suspend fun runEnforceLoop() {
         sync.enforceCached() // Offline-first: enforce what we hold before talking to anyone.
         enforceNow.consumeAsFlow().debounce(1_000).collect { sync.enforceCached() }
+    }
+
+    /** Re-enforces when the PIN screen starts the "Block installs" override and again when it runs out, so the block comes back on time. */
+    private suspend fun runOverrideLoop() {
+        val store = GuardStore(applicationContext)
+        while (scope.isActive) {
+            overrideChanged.receive()
+            while (scope.isActive) {
+                sync.enforceCached()
+                val left = store.installsOverrideUntil - SystemClock.elapsedRealtime()
+                if (left <= 0) break
+                // A new override while waiting restarts the wait; otherwise enforce again once this one ends.
+                withTimeoutOrNull(left + 250) { overrideChanged.receive() }
+            }
+        }
     }
 
     private suspend fun runSyncLoop() {
@@ -135,6 +154,13 @@ class GuardService : Service() {
     }
 
     companion object {
+        /** Sent by the PIN screen after it sets or ends the install override. */
+        const val ACTION_INSTALLS_OVERRIDE = "me.sandstorm.ruthless.guard.INSTALLS_OVERRIDE"
+
+        fun notifyInstallsOverride(context: Context) {
+            context.startForegroundService(Intent(context, GuardService::class.java).setAction(ACTION_INSTALLS_OVERRIDE))
+        }
+
         /** Starts the service. A Device Owner may do this from the background. */
         fun start(context: Context) {
             context.startForegroundService(Intent(context, GuardService::class.java))

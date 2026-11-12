@@ -46,6 +46,30 @@ class GuardStore(context: Context) {
         get() = prefs.getStringSet("touched", emptySet()) ?: emptySet()
         set(value) { prefs.edit().putStringSet("touched", value).apply() }
 
+    /** Wrong-PIN count and lockout for the offline PIN panel. Stored here so a restart does not reset the tries. */
+    var pinLock: PinLockState
+        get() = PinLockState(
+            prefs.getInt("pin_failures", 0), prefs.getLong("pin_lock_ms", 0), prefs.getLong("pin_lock_start", 0), prefs.getInt("pin_lock_boot", -1),
+        )
+        set(v) {
+            prefs.edit().putInt("pin_failures", v.failures).putLong("pin_lock_ms", v.lockMs)
+                .putLong("pin_lock_start", v.lockStart).putInt("pin_lock_boot", v.lockBoot).apply()
+        }
+
+    /** Which side of a wide screen the PIN pad sits on: 0 left, 1 center, 2 right. Remembered between visits. */
+    var padPosition: Int
+        get() = prefs.getInt("pad_position", 1)
+        set(v) { prefs.edit().putInt("pad_position", v).apply() }
+
+    /** `elapsedRealtime` when the PIN screen's "Block installs" override ends, and the boot it was granted in. 0 means none. */
+    var installsOverrideUntil: Long
+        get() = prefs.getLong("installs_override_until", 0)
+        set(v) { prefs.edit().putLong("installs_override_until", v).apply() }
+
+    var installsOverrideBoot: Int
+        get() = prefs.getInt("installs_override_boot", -1)
+        set(v) { prefs.edit().putInt("installs_override_boot", v).apply() }
+
     /** Hash of the app list last sent to the server, so it is only sent again when it changes. */
     var reportedAppsHash: Int
         get() = prefs.getInt("reported_apps_hash", 0)

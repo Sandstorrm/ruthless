@@ -9,6 +9,12 @@ describe("describeEvent", () => {
     expect(d).toEqual({ label: "App used", summary: "Duolingo for 15 min", tone: "info" });
   });
 
+  it("describes PIN attempts and the install override", () => {
+    expect(describeEvent("pin_attempt", { success: true }, app).summary).toBe("Correct PIN");
+    expect(describeEvent("pin_attempt", { success: false, lockedMs: 60_000 }, app).summary).toBe("Wrong PIN, locked for 1 min");
+    expect(describeEvent("installs_override", { durationMs: 300_000 }, app).summary).toBe("Block installs lifted from the PIN screen for 5 min");
+  });
+
   it("explains tamper kinds in words and marks them bad", () => {
     expect(describeEvent("tamper", { kind: "time_changed", deltaMs: -3_600_000 }, app)).toMatchObject({ tone: "bad", summary: "The clock was moved back by 1 h." });
     expect(describeEvent("tamper", { kind: "usb_debugging_changed", enabled: true }, app).summary).toBe("USB debugging was turned on.");

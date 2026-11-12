@@ -47,6 +47,8 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `app_installed` | `package`, `replaced` (bool: an update) |
 | `app_removed` | `package` |
 | `network_changed` | `connected` (bool), `transport` (`wifi`, `cellular`, `ethernet`, `other`, `none`) |
+| `pin_attempt` | `success` (bool), `lockedMs` (set on a wrong PIN that started a lockout). Not a tamper sign: Users will try often. |
+| `installs_override` | `durationMs`: the PIN screen lifted Block installs for that long |
 | `tamper` | `kind` plus details, below |
 
 `tamper` kinds:

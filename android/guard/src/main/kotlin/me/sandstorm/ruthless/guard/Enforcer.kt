@@ -3,7 +3,9 @@ package me.sandstorm.ruthless.guard
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.os.UserManager
+import android.provider.Settings
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
 import me.sandstorm.ruthless.core.policy.EffectivePolicy
@@ -26,7 +28,7 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
             Log.w(TAG, "Not Device Owner, nothing enforced")
             return
         }
-        applyInstallRestriction(policy.restrictions.blockInstalls)
+        applyInstallRestriction(policy.restrictions.blockInstalls && !installsOverridden())
         val apps = installed.list()
         val desired = desiredStates(policy, apps, protectedPackages())
         val touched = HashSet(store.touchedPackages)
@@ -42,6 +44,12 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
         store.touchedPackages = touched
         Log.i(TAG, "Enforced ${desired.size} apps, ${desired.count { it.value != Desired.ALLOWED }} blocked")
     }
+
+    /** The PIN screen lifted "Block installs" for a few minutes and they have not passed yet. A restart ends it. */
+    private fun installsOverridden(): Boolean = overrideActive(
+        store.installsOverrideUntil, store.installsOverrideBoot, SystemClock.elapsedRealtime(),
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1),
+    )
 
     /** Sets the install restriction to [blocked], touching it only when it differs. A failure is logged and retried on the next pass. */
     private fun applyInstallRestriction(blocked: Boolean) {

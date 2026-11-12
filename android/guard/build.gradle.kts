@@ -3,6 +3,7 @@ import java.io.File
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kotlin.compose)
 }
 
 // One whole number for the entire repo, in schema/VERSION.
@@ -21,6 +22,7 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        compose = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -31,6 +33,10 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(libs.kotlinx.coroutines.android)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3) // Material 3 Expressive for the PIN panel.
+    implementation(libs.compose.foundation)
+    implementation(libs.activity.compose)
     implementation(libs.okhttp) // The live channel (WebSocket).
     testImplementation(libs.junit)
 }
