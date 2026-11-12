@@ -15,16 +15,17 @@
 
 package me.sandstorm.ruthless.core.model
 
+import me.sandstorm.ruthless.core.model.Command
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Sent by the server over the live channel.
+ * Sent by the server over the live channel. A change to the policy or PIN arrives as a `sync_policy` command, which the Guard answers by pulling `/v1/policy`; the message carries no policy itself. 
  *
  * @param type 
- * @param bundleVersion The device's new `bundleVersion`.
+ * @param command 
  */
 @Serializable
 
@@ -33,20 +34,19 @@ data class LiveMessage (
     @SerialName(value = "type")
     val type: LiveMessage.Type,
 
-    /* The device's new `bundleVersion`. */
-    @SerialName(value = "bundleVersion")
-    val bundleVersion: kotlin.Long
+    @SerialName(value = "command")
+    val command: Command
 
 ) {
 
     /**
      * 
      *
-     * Values: POLICY_CHANGED
+     * Values: COMMAND
      */
     @Serializable
     enum class Type(val value: kotlin.String) {
-        @SerialName(value = "policy_changed") POLICY_CHANGED("policy_changed");
+        @SerialName(value = "command") COMMAND("command");
     }
 
 }

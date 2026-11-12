@@ -3,6 +3,7 @@ package me.sandstorm.ruthless.guard
 import android.content.Context
 import android.content.SharedPreferences
 import me.sandstorm.ruthless.core.api.GuardJson
+import me.sandstorm.ruthless.core.command.AckLedger
 import me.sandstorm.ruthless.core.model.PolicyBundle
 
 data class Pairing(val serverUrl: String, val deviceId: String, val userId: String, val deviceToken: String)
@@ -15,6 +16,9 @@ class GuardStore(context: Context) {
     private val prefs: SharedPreferences =
         (if (context.isDeviceProtectedStorage) context else context.createDeviceProtectedStorageContext())
             .getSharedPreferences("guard", Context.MODE_PRIVATE)
+
+    /** The command acks this Guard gave and whether each went out (see [AckLedger]). */
+    val ackLedger = AckLedger({ prefs.getString("command_acks", null) }, { prefs.edit().putString("command_acks", it).apply() })
 
     var pairing: Pairing?
         get() {

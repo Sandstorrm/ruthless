@@ -100,6 +100,12 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return { label, summary: data.online ? "Removal requested from the panel. The device was online and is removing its Guard." : "Removal requested from the panel. The device was offline: it has 24 hours to reconnect and remove its Guard.", tone: "bad" };
     case "device_forgotten":
       return { label, summary: "The device did not reconnect within 24 hours of the removal request, so the server forgot it.", tone: "bad" };
+    case "command_ack": {
+      const status = str(data.status);
+      const what = (str(data.type) ?? "command").replace(/_/g, " ");
+      const detail = str(data.detail) ? `: ${data.detail}` : "";
+      return { label, summary: status === "done" ? `Ran ${what}${detail}` : `${what} ${status ?? "had no result"}${detail}`, tone: status === "done" ? "info" : "bad" };
+    }
     case "installs_override":
       return info(`Block installs lifted from the PIN screen for ${duration(num(data.durationMs) ?? 0)}`);
     case "tamper": {

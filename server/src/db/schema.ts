@@ -117,3 +117,21 @@ export const deviceApps = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.deviceId, t.appId] })],
 );
+
+/** Live actions queued for a device (`Command` in the protocol schema). A command stays `pending` until its ack arrives. */
+export const commands = sqliteTable(
+  "commands",
+  {
+    id: text("id").primaryKey(),
+    deviceId: text("device_id").notNull().references(() => devices.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    /** The command's `params` as JSON. */
+    params: text("params"),
+    issuedAt: integer("issued_at").notNull(),
+    expiresAt: integer("expires_at"),
+    status: text("status", { enum: ["pending", "done", "failed", "rejected", "expired"] }).notNull().default("pending"),
+    ackedAt: integer("acked_at"),
+    detail: text("detail"),
+  },
+  (t) => [index("commands_device_status_idx").on(t.deviceId, t.status)],
+);

@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import me.sandstorm.ruthless.core.command.CommandResult
+import me.sandstorm.ruthless.core.command.CommandRunner
+import me.sandstorm.ruthless.core.model.Command
 
 private const val TAG = "GuardService"
 private const val CHANNEL = "guard"
@@ -43,9 +46,11 @@ class GuardService : Service() {
     private val enforceNow = Channel<Unit>(Channel.CONFLATED)
     private val liveNow = Channel<Unit>(Channel.CONFLATED)
     private val overrideChanged = Channel<Unit>(Channel.CONFLATED)
+    private val commands = Channel<Command>(Channel.UNLIMITED)
     private lateinit var sync: GuardSync
     private lateinit var collectors: EventCollectors
     private lateinit var live: LiveChannel
+    private lateinit var runner: CommandRunner
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var started = false
 
@@ -62,7 +67,9 @@ class GuardService : Service() {
         }
         started = true
         sync = GuardSync(applicationContext)
-        live = LiveChannel(GuardStore(applicationContext)) { syncNow.trySend(Unit) }
+        val store = GuardStore(applicationContext)
+        runner = CommandRunner(store.ackLedger, mapOf("sync_policy" to ::syncPolicy))
+        live = LiveChannel(store, onSignal = { syncNow.trySend(Unit) }, onCommand = { commands.trySend(it) })
         sync.grantOwnPermissions()
         watchNetwork()
         collectors = EventCollectors(this).also {
@@ -73,6 +80,7 @@ class GuardService : Service() {
         scope.launch { runOverrideLoop() }
         scope.launch { runSyncLoop() }
         scope.launch { runLiveLoop() }
+        scope.launch { runCommandLoop() }
         WatchdogJobService.schedule(this)
         return START_STICKY
     }
@@ -118,6 +126,26 @@ class GuardService : Service() {
             pauseMs = if (live.connectAndWait()) LIVE_RETRY_MIN_MS else minOf(pauseMs * 2, LIVE_RETRY_MAX_MS)
             withTimeoutOrNull(pauseMs) { liveNow.receive() }
         }
+    }
+
+    /** Runs queued commands one at a time, in the order the server sent them, and answers each. */
+    private suspend fun runCommandLoop() {
+        val ledger = GuardStore(applicationContext).ackLedger
+        for (command in commands) {
+            val repeat = ledger.find(command.id) != null // The server sent it again; answer without logging it twice.
+            val ack = runner.handle(command)
+            if (!repeat) EventLog.record(this, "command_ack", "commandId" to command.id, "type" to command.type, "status" to ack.status.value, "detail" to ack.detail)
+            if (live.sendAck(ack)) ledger.markSent(ack.commandId)
+        }
+    }
+
+    /** `sync_policy`: pulls the policy now and says how it went. */
+    private fun syncPolicy(@Suppress("UNUSED_PARAMETER") command: Command): CommandResult = when (val outcome = sync.sync(reportCapabilities = false)) {
+        is SyncOutcome.Updated -> CommandResult.done("Policy updated to version ${outcome.bundleVersion}")
+        SyncOutcome.Unchanged -> CommandResult.done("Policy already up to date")
+        is SyncOutcome.Offline -> CommandResult.failed("Could not reach the server: ${outcome.reason}")
+        SyncOutcome.Unauthorized -> CommandResult.failed("The server refused this device's token")
+        SyncOutcome.NotPaired -> CommandResult.failed("Not paired")
     }
 
     private fun watchNetwork() {

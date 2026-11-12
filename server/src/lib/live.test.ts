@@ -1,9 +1,10 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { openDb, type Db } from "@/db";
-import { disconnectUser, handleUpgrade, isLive } from "./live";
+import { listCommands, pendingCommands } from "./commands";
+import { disconnectUser, dispatchCommand, handleUpgrade, isLive } from "./live";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy, setSharedPolicy, setUserPolicy } from "./policies";
 
@@ -61,7 +62,7 @@ describe("live channel", () => {
     const wsB = await connect(b.deviceToken);
     const gotA = nextMessage(wsA);
     setUserPolicy(db, ada, { whitelist: ["x"] });
-    expect(await gotA).toMatchObject({ type: "policy_changed", bundleVersion: expect.any(Number) });
+    expect(await gotA).toMatchObject({ type: "command", command: { type: "sync_policy", expiresAt: expect.any(Number) } });
     expect(await quiet(wsB)).toBe(true);
   });
 
@@ -72,7 +73,14 @@ describe("live channel", () => {
     const wsB = await connect(device(bo).deviceToken);
     const both = Promise.all([nextMessage(wsA), nextMessage(wsB)]);
     setSharedPolicy(db, { mode: "blacklist" });
-    for (const m of await both) expect(m).toMatchObject({ type: "policy_changed", bundleVersion: expect.any(Number) });
+    for (const m of await both) expect(m).toMatchObject({ type: "command", command: { type: "sync_policy" } });
+  });
+
+  it("does not queue a sync for a device that is offline", () => {
+    const ada = createUser(db, "Ada").id;
+    const d = device(ada);
+    setUserPolicy(db, ada, { whitelist: ["x"] });
+    expect(listCommands(db, d.deviceId)).toEqual([]);
   });
 
   it("replaces an older connection from the same device and tracks who is live", async () => {
@@ -90,5 +98,54 @@ describe("live channel", () => {
     const closed = new Promise<number>((res) => ws.once("close", (code) => res(code)));
     disconnectUser(ada);
     expect(await closed).toBe(1008);
+  });
+
+  it("sends a command at once to an online device and records its ack", async () => {
+    const d = device(createUser(db, "Ada").id);
+    const ws = await connect(d.deviceToken);
+    const got = nextMessage(ws);
+    const command = dispatchCommand(db, d.deviceId, { type: "sync_policy" })!;
+    expect(await got).toEqual({ type: "command", command });
+    ws.send(JSON.stringify({ type: "ack", ack: { commandId: command.id, status: "done", ackedAt: 42 } }));
+    await vi.waitFor(() => expect(pendingCommands(db, d.deviceId)).toEqual([]));
+    expect(listCommands(db, d.deviceId)[0]).toMatchObject({ id: command.id, status: "done", ackedAt: 42 });
+  });
+
+  it("sends what was queued while the device was away, in order, when it connects", async () => {
+    const d = device(createUser(db, "Ada").id);
+    const one = dispatchCommand(db, d.deviceId, { type: "sync_policy" })!;
+    const two = dispatchCommand(db, d.deviceId, { type: "find_it" })!;
+    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${d.deviceToken}` } });
+    open.push(ws);
+    const seen: unknown[] = [];
+    ws.on("message", (m) => seen.push(JSON.parse(String(m))));
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
+    expect(seen).toEqual([{ type: "command", command: one }, { type: "command", command: two }]);
+  });
+
+  it("sends an unacknowledged command again on reconnect, and not an acknowledged one", async () => {
+    const d = device(createUser(db, "Ada").id);
+    const first = await connect(d.deviceToken);
+    const kept = dispatchCommand(db, d.deviceId, { type: "sync_policy" })!;
+    const acked = dispatchCommand(db, d.deviceId, { type: "find_it" })!;
+    first.send(JSON.stringify({ type: "ack", ack: { commandId: acked.id, status: "done", ackedAt: 1 } }));
+    await vi.waitFor(() => expect(pendingCommands(db, d.deviceId)).toEqual([kept]));
+    first.terminate();
+    const again = new WebSocket(url, { headers: { Authorization: `Bearer ${d.deviceToken}` } });
+    open.push(again);
+    expect(await new Promise((res) => again.once("message", (m) => res(JSON.parse(String(m)))))).toEqual({ type: "command", command: kept });
+  });
+
+  it("ignores garbage and acks that do not validate", async () => {
+    const d = device(createUser(db, "Ada").id);
+    const ws = await connect(d.deviceToken);
+    const seen: unknown[] = [];
+    ws.on("message", (m) => seen.push(JSON.parse(String(m))));
+    const c = dispatchCommand(db, d.deviceId, { type: "sync_policy" })!;
+    ws.send("not json");
+    ws.send(JSON.stringify({ type: "ack", ack: { commandId: c.id, status: "maybe", ackedAt: 1 } }));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(seen).toEqual([{ type: "command", command: c }]);
+    expect(pendingCommands(db, d.deviceId)).toEqual([c]);
   });
 });

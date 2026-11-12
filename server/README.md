@@ -46,7 +46,7 @@ Device endpoints (the Guard protocol, from `schema/openapi.yaml`), authenticated
 - `PUT /v1/device/capabilities`
 - `PUT /v1/device/apps`: replaces the apps this device reported (id, label, launchable, system). The panel uses them for names and pickers.
 - `GET /v1/policy`
-- `GET /v1/live`: WebSocket. The server sends `{"type":"policy_changed","bundleVersion":N}` to a User's online devices whenever a policy or PIN is saved; the Guard then pulls `/v1/policy`. Pings every 30 seconds (`src/lib/live.ts`). The Guard's 5 minute pull stays as the fallback.
+- `GET /v1/live`: WebSocket. The server sends queued commands as `{"type":"command","command":{...}}`, and the Guard answers with `{"type":"ack","ack":{...}}`. Saving a policy or PIN queues `sync_policy` for the User's online devices; the Guard then pulls `/v1/policy`. Offline devices get none and pull when they connect. `POST /v1/commands/ack` is the fallback for acks (`src/lib/commands.ts`). Pings every 30 seconds (`src/lib/live.ts`). The Guard's 5 minute pull stays as the fallback.
 - `POST /v1/logs`: stores uploaded log entries and checks the hash chain (`src/lib/logs.ts`, rules in `schema/LOGS.md`). Gaps and breaks are stored and flagged, never rejected.
 
 Admin endpoints under `/api/admin`, authenticated by session cookie (panel) or `Authorization: Bearer` (Admin app). They are not part of the Guard protocol:

@@ -1,6 +1,7 @@
 // Request validation. Each schema is typed against the generated protocol types, so schema drift fails the build.
 import { z } from "zod";
 import type { components } from "@/generated/schema";
+import { COMMAND_TYPES } from "./commands";
 
 type S = components["schemas"];
 
@@ -93,4 +94,22 @@ export const logUploadInput: z.ZodType<S["LogUpload"]> = z.strictObject({
     prevHash: hex64,
     hash: hex64,
   })).max(500),
+});
+
+export const commandAckInput: z.ZodType<S["CommandAck"]> = z.strictObject({
+  commandId: z.string().min(1).max(64),
+  status: z.enum(["done", "failed", "rejected", "expired"]),
+  ackedAt: z.int(),
+  detail: z.string().max(500).optional(),
+});
+
+export const commandAcksInput: z.ZodType<S["CommandAcks"]> = z.strictObject({ acks: z.array(commandAckInput).max(100) });
+
+export const liveClientMessageInput: z.ZodType<S["LiveClientMessage"]> = z.strictObject({ type: z.literal("ack"), ack: commandAckInput });
+
+export const commandInput = z.strictObject({
+  type: z.enum(COMMAND_TYPES),
+  params: params.optional(),
+  /** How long the device has to run it once it is queued. Omit for no limit. */
+  expiresInMs: z.int().min(1000).max(30 * 24 * 60 * 60 * 1000).optional(),
 });

@@ -15,6 +15,11 @@ describe("describeEvent", () => {
     expect(describeEvent("installs_override", { durationMs: 300_000 }, app).summary).toBe("Block installs lifted from the PIN screen for 5 min");
   });
 
+  it("describes command results and marks failures bad", () => {
+    expect(describeEvent("command_ack", { type: "sync_policy", status: "done", detail: "Policy already up to date" }, app)).toMatchObject({ tone: "info", summary: "Ran sync policy: Policy already up to date" });
+    expect(describeEvent("command_ack", { type: "find_it", status: "rejected", detail: "This Guard does not support find_it." }, app)).toMatchObject({ tone: "bad", summary: "find it rejected: This Guard does not support find_it." });
+  });
+
   it("explains tamper kinds in words and marks them bad", () => {
     expect(describeEvent("tamper", { kind: "time_changed", deltaMs: -3_600_000 }, app)).toMatchObject({ tone: "bad", summary: "The clock was moved back by 1 h." });
     expect(describeEvent("tamper", { kind: "usb_debugging_changed", enabled: true }, app).summary).toBe("USB debugging was turned on.");

@@ -1,4 +1,5 @@
 import { getDb } from "@/db";
+import { deleteOldCommands, expireCommands } from "./commands";
 import { applyEnvReset, ensureSetupCode } from "./admin-auth";
 import { installLive } from "./live";
 import { forgetExpiredRemovals } from "./remove-device";
@@ -13,6 +14,7 @@ export function bootstrap(): void {
   ensureSetupCode(db);
   scheduleLogCleanup(db);
   scheduleRemovalSweep(db);
+  scheduleCommandSweep(db);
   installLive();
   console.log(`[ruthless] Server version ${process.env.RUTHLESS_VERSION ?? "unknown"} ready.`);
 }
@@ -22,6 +24,8 @@ function scheduleLogCleanup(db: ReturnType<typeof getDb>): void {
     try {
       const n = deleteOldLogs(db);
       if (n > 0) console.log(`[ruthless] Log retention removed ${n} entries.`);
+      const c = deleteOldCommands(db);
+      if (c > 0) console.log(`[ruthless] Removed ${c} old commands.`);
     } catch (e) {
       console.error("[ruthless] Log retention failed", e);
     }
@@ -42,4 +46,17 @@ function scheduleRemovalSweep(db: ReturnType<typeof getDb>): void {
   };
   run();
   setInterval(run, 60 * 60 * 1000).unref();
+}
+
+/** Queued commands whose time ran out are marked expired. Checked every minute. */
+function scheduleCommandSweep(db: ReturnType<typeof getDb>): void {
+  const run = () => {
+    try {
+      expireCommands(db);
+    } catch (e) {
+      console.error("[ruthless] Command sweep failed", e);
+    }
+  };
+  run();
+  setInterval(run, 60 * 1000).unref();
 }

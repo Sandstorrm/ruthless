@@ -82,6 +82,7 @@ class GuardSync(private val context: Context) {
                 }
             }
             uploadLogs(api)
+            sendUnsentAcks(api)
             outcome
         } catch (e: ApiException) {
             Log.w(TAG, "Server said ${e.status}")
@@ -119,6 +120,18 @@ class GuardSync(private val context: Context) {
             }
         } catch (e: IOException) {
             Log.i(TAG, "Log upload failed, will retry: ${e.message}")
+        }
+    }
+
+    /** Posts command acks that could not go over the live channel. A failure leaves them for the next sync. */
+    private fun sendUnsentAcks(api: GuardApi) {
+        val unsent = store.ackLedger.unsent()
+        if (unsent.isEmpty()) return
+        try {
+            api.ackCommands(unsent)
+            unsent.forEach { store.ackLedger.markSent(it.commandId) }
+        } catch (e: IOException) {
+            Log.i(TAG, "Ack upload failed, will retry: ${e.message}")
         }
     }
 

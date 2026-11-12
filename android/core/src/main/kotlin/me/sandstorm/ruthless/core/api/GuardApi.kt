@@ -7,6 +7,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import me.sandstorm.ruthless.core.model.AppInventory
 import me.sandstorm.ruthless.core.model.Capabilities
+import me.sandstorm.ruthless.core.model.CommandAck
+import me.sandstorm.ruthless.core.model.CommandAcks
 import me.sandstorm.ruthless.core.model.LogEntry
 import me.sandstorm.ruthless.core.model.LogUpload
 import me.sandstorm.ruthless.core.model.LogUploadResult
@@ -58,6 +60,11 @@ class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
     /** Tells the server this Guard is being removed. The device then stops showing under its User and the token stops working. */
     fun unregister() {
         request("POST", "/v1/device/unregister", null, authed = true, ok = setOf(204))
+    }
+
+    /** Sends acks that could not go over the live channel. The server ignores ones it already has, so a retry is safe. */
+    fun ackCommands(acks: List<CommandAck>) {
+        request("POST", "/v1/commands/ack", GuardJson.encodeToString(CommandAcks(acks)), authed = true, ok = setOf(204))
     }
 
     /** Uploads up to 500 entries, oldest first. The result says how far the server now holds the chain. */

@@ -8,7 +8,9 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { getDb, type Db } from "@/db";
 import { devices, users } from "@/db/schema";
 import type { components } from "@/generated/schema";
+import { type Command, pendingCommands, queueCommand, recordAck } from "./commands";
 import { authenticateDevice } from "./device-auth";
+import { liveClientMessageInput } from "./validate";
 
 export type LiveMessage = components["schemas"]["LiveMessage"];
 
@@ -53,9 +55,19 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
       p.alive = true;
       db.update(devices).set({ lastSeenAt: Date.now() }).where(eq(devices.id, p.deviceId)).run();
     });
-    ws.on("message", () => {}); // Nothing is expected from the Guard yet.
+    ws.on("message", (data) => {
+      let raw: unknown;
+      try {
+        raw = JSON.parse(String(data));
+      } catch {
+        return;
+      }
+      const m = liveClientMessageInput.safeParse(raw);
+      if (m.success) recordAck(db, who.deviceId, m.data.ack);
+    });
     ws.on("error", () => ws.terminate());
     ws.on("close", () => peers.delete(ws));
+    sendPending(db, who.deviceId); // Anything queued while it was away.
   });
 }
 
@@ -81,30 +93,34 @@ export function isLive(deviceId: string): boolean {
   return false;
 }
 
-/** Tells one User's online devices (or everyone's, without `userId`) that their policy bundle changed. */
+/** How long a queued sync stays worth running. The Guard pulls after every reconnect, so a stale one is only noise. */
+const SYNC_EXPIRY_MS = 10 * 60 * 1000;
+
+/** Asks a device to pull its policy now, as a `sync_policy` command. Offline devices are skipped: they pull when they connect. */
+export function requestSync(db: Db, deviceId: string): boolean {
+  if (!isLive(deviceId)) return false;
+  return dispatchCommand(db, deviceId, { type: "sync_policy", expiresAt: Date.now() + SYNC_EXPIRY_MS }) !== null;
+}
+
+/** Asks one User's online devices (or everyone's, without `userId`) to pull their policy. */
 export function notifyPolicyChanged(db: Db, userId?: string): void {
   const { peers } = hub();
-  if (peers.size === 0) return;
-  const rows = userId ? db.select().from(users).where(eq(users.id, userId)).all() : db.select().from(users).all();
-  const versions = new Map(rows.map((u) => [u.id, u.bundleVersion]));
-  for (const [ws, p] of peers) {
-    const bundleVersion = versions.get(p.userId);
-    if (bundleVersion === undefined || ws.readyState !== ws.OPEN) continue;
-    ws.send(JSON.stringify({ type: "policy_changed", bundleVersion } satisfies LiveMessage));
+  for (const p of peers.values()) if (!userId || p.userId === userId) requestSync(db, p.deviceId);
+}
+
+/** Sends the device's unacknowledged commands, oldest first, if it is online. Sending one again is safe: the Guard answers repeats with its earlier ack. */
+export function sendPending(db: Db, deviceId: string): void {
+  for (const [ws, p] of hub().peers) {
+    if (p.deviceId !== deviceId || ws.readyState !== ws.OPEN) continue;
+    for (const command of pendingCommands(db, deviceId)) ws.send(JSON.stringify({ type: "command", command } satisfies LiveMessage));
   }
 }
 
-/** Tells one device, if it is online, to pull its policy now. Used to hand it a removal request. */
-export function nudgeDevice(db: Db, deviceId: string): boolean {
-  let sent = false;
-  for (const [ws, p] of hub().peers) {
-    if (p.deviceId !== deviceId || ws.readyState !== ws.OPEN) continue;
-    const user = db.select().from(users).where(eq(users.id, p.userId)).get();
-    if (!user) continue;
-    ws.send(JSON.stringify({ type: "policy_changed", bundleVersion: user.bundleVersion } satisfies LiveMessage));
-    sent = true;
-  }
-  return sent;
+/** Queues a command and sends it at once if the device is online. Returns null when the device is unknown or removed. */
+export function dispatchCommand(db: Db, deviceId: string, input: { type: string; params?: Record<string, unknown>; expiresAt?: number }): Command | null {
+  const command = queueCommand(db, deviceId, input);
+  if (command) sendPending(db, deviceId);
+  return command;
 }
 
 /** Drops a User's live connections, for when the User is deleted. */

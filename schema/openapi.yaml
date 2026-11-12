@@ -104,14 +104,34 @@ paths:
       summary: Open the live channel (WebSocket).
       description: |
         Upgrade to a WebSocket, authenticated with the device token in the `Authorization` header.
-        The server sends a `LiveMessage` whenever the device's policy bundle changes. The Guard answers by
-        pulling `/v1/policy`, so the message carries no policy itself. The Guard also pulls after every
-        (re)connect, to catch anything missed while disconnected, and keeps its periodic pull as a fallback.
-        The server pings every 30 seconds; a client that does not answer is dropped. Messages from the
-        client are ignored for now (commands and acknowledgements will use this channel later).
+        The server sends each queued command as a `command` message (`LiveMessage`), in order, when the device
+        connects and again whenever a command is queued while it is online. When the policy or PIN changes it
+        queues `sync_policy` for the online devices affected, and the Guard pulls `/v1/policy`. The Guard also pulls
+        after every (re)connect, to catch anything missed while disconnected, and keeps its periodic pull as a
+        fallback, so offline devices get no queued sync. The Guard answers on the same socket with a
+        `LiveClientMessage` carrying the `CommandAck`; if the socket is gone it posts the ack to `/v1/commands/ack`
+        instead. A command stays queued until its ack arrives (any status), so one sent again after a reconnect
+        must not run twice: the Guard answers with the ack it already gave. The server pings every 30 seconds; a
+        client that does not answer is dropped. Other client messages are ignored.
       security: [{ deviceToken: [] }]
       responses:
         "101": { description: Switching protocols. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/commands/ack:
+    post:
+      operationId: ackCommands
+      summary: Acknowledge commands when the live channel is not available.
+      description: |
+        The same acknowledgements the Guard sends over the live channel. The first ack for a command wins; acks
+        for unknown commands, or ones already acknowledged, are ignored, so retries are safe.
+      security: [{ deviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommandAcks" }
+      responses:
+        "204": { description: Stored. }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /v1/logs:
     post:
@@ -181,16 +201,26 @@ components:
             current_app, app_inventory, block_installs.
     LiveMessage:
       type: object
-      description: Sent by the server over the live channel.
-      required: [type, bundleVersion]
+      description: |
+        Sent by the server over the live channel. A change to the policy or PIN arrives as a `sync_policy` command,
+        which the Guard answers by pulling `/v1/policy`; the message carries no policy itself.
+      required: [type, command]
       properties:
         type:
           type: string
-          enum: [policy_changed]
-        bundleVersion:
-          type: integer
-          format: int64
-          description: The device's new `bundleVersion`.
+          enum: [command]
+        command:
+          $ref: "#/components/schemas/Command"
+    LiveClientMessage:
+      type: object
+      description: Sent by the Guard over the live channel.
+      required: [type, ack]
+      properties:
+        type:
+          type: string
+          enum: [ack]
+        ack:
+          $ref: "#/components/schemas/CommandAck"
     AppInventory:
       type: object
       required: [apps]
@@ -456,8 +486,19 @@ components:
       type: object
       properties:
         seconds: { type: integer, minimum: 1, description: How long to play the sound. }
+    CommandAcks:
+      type: object
+      required: [acks]
+      properties:
+        acks:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/CommandAck" }
     CommandAck:
       type: object
+      description: |
+        `done` ran it; `failed` tried and could not; `rejected` is a type or parameters the Guard does not support;
+        `expired` is past `expiresAt` (the server also writes this one itself when a queued command times out).
       required: [commandId, status, ackedAt]
       properties:
         commandId: { type: string }

@@ -4,6 +4,10 @@ import android.util.Log
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import me.sandstorm.ruthless.core.api.GuardJson
+import kotlinx.serialization.encodeToString
+import me.sandstorm.ruthless.core.model.Command
+import me.sandstorm.ruthless.core.model.CommandAck
+import me.sandstorm.ruthless.core.model.LiveClientMessage
 import me.sandstorm.ruthless.core.model.LiveMessage
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -25,11 +29,12 @@ fun liveUrl(serverUrl: String): String {
 }
 
 /**
- * The live channel to the server (`GET /v1/live`, a WebSocket). The server says when the policy changed; [onSignal] runs
- * then, and whenever the connection opens, so the caller can pull the policy straight away. The channel carries no
- * policy itself, and the periodic sync stays as the fallback for when it is down.
+ * The live channel to the server (`GET /v1/live`, a WebSocket). The server sends queued commands, and a policy change
+ * is one of them (`sync_policy`). Each goes to [onCommand], which must not block (it runs on the socket's reader
+ * thread), and its ack goes back through [sendAck]. [onSignal] runs whenever the connection opens, so the caller can
+ * pull the policy and catch anything missed while it was down. The periodic sync stays as the fallback.
  */
-class LiveChannel(private val store: GuardStore, private val onSignal: () -> Unit) {
+class LiveChannel(private val store: GuardStore, private val onSignal: () -> Unit, private val onCommand: (Command) -> Unit) {
     // The 30 second ping notices a dead connection, such as the Wi-Fi dropping without a close.
     private val client = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -57,7 +62,7 @@ class LiveChannel(private val store: GuardStore, private val onSignal: () -> Uni
                 } catch (e: IllegalArgumentException) {
                     return // A message type this Guard does not know.
                 }
-                if (message.type == LiveMessage.Type.POLICY_CHANGED) onSignal()
+                onCommand(message.command)
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -83,6 +88,10 @@ class LiveChannel(private val store: GuardStore, private val onSignal: () -> Uni
         }
         return opened
     }
+
+    /** Sends an ack over the open connection. False means it was not queued to go out, so the caller keeps it for the HTTP fallback. */
+    fun sendAck(ack: CommandAck): Boolean =
+        socket?.send(GuardJson.encodeToString(LiveClientMessage(LiveClientMessage.Type.ACK, ack))) ?: false
 
     /** Drops the current connection, if any. The caller's loop then reconnects. */
     fun drop() {

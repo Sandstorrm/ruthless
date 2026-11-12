@@ -21,7 +21,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
+ * `done` ran it; `failed` tried and could not; `rejected` is a type or parameters the Guard does not support; `expired` is past `expiresAt` (the server also writes this one itself when a queued command times out). 
  *
  * @param commandId 
  * @param status 

@@ -1,6 +1,6 @@
 import { getDb } from "@/db";
 import { json, notFound, requireAdmin } from "@/lib/http";
-import { isLive, nudgeDevice } from "@/lib/live";
+import { isLive, requestSync } from "@/lib/live";
 import { requestRemoval } from "@/lib/remove-device";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +16,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const db = getDb();
   const online = isLive(id);
   if (!requestRemoval(db, id, online)) return notFound();
-  if (online) nudgeDevice(db, id);
+  if (online) requestSync(db, id);
   return json({ online }, 202);
 }
