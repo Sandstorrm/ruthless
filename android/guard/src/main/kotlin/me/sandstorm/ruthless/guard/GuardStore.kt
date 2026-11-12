@@ -34,8 +34,14 @@ class GuardStore(context: Context) {
         }
 
     /** The last policy bundle the server sent. This is what the Guard enforces while offline. */
-    fun loadBundle(): PolicyBundle? =
-        prefs.getString("bundle", null)?.let { runCatching { GuardJson.decodeFromString<PolicyBundle>(it) }.getOrNull() }
+    fun loadBundle(): PolicyBundle? {
+        val raw = prefs.getString("bundle", null) ?: return null
+        // The PIN screen asks every couple of seconds. Parsing the JSON each time cost a frame, so keep the last result.
+        cached?.let { if (it.first == raw) return it.second }
+        return runCatching { GuardJson.decodeFromString<PolicyBundle>(raw) }.getOrNull().also { cached = raw to it }
+    }
+
+    @Volatile private var cached: Pair<String, PolicyBundle?>? = null
 
     fun saveBundle(rawJson: String) {
         prefs.edit().putString("bundle", rawJson).apply()

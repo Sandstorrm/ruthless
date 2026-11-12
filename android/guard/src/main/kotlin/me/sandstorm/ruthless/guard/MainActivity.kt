@@ -28,11 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.sandstorm.ruthless.core.model.PinHash
@@ -41,18 +39,13 @@ import me.sandstorm.ruthless.core.policy.mergePolicy
 
 private const val MAX_PIN_LENGTH = 12
 
-/** Swipe out: the keypad leaves while the PIN is checked. Swipe in: the home page arrives once it passed. Back is one long swipe. */
-private const val SWIPE_OUT_MS = 240
-private const val SWIPE_IN_MS = 300
+/** One swipe from the keypad to the home page, one back. The PIN is checked while it starts, and takes far less than it does. */
+private const val SWIPE_MS = 480
 private const val SWIPE_BACK_MS = 460
-private const val DRIFT_MS = 1_500
-private const val DRIFT_DISTANCE = 0.3f
-
 /** After a swipe lands the shapes hold their shifted place this long, then ease back to normal. Same for lock and unlock. */
 private const val SETTLE_HOLD_MS = 1_200L
 private const val SETTLE_MS = 900
 private val Standard = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-private val Accelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 private val Decelerate = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
@@ -70,10 +63,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var gate: PinGate
     private val pos = Animatable(0f)
 
-    /** Extra background travel while the PIN is still being checked, so the shapes keep moving and the swipe feels long. */
-    private val drift = Animatable(0f)
-
-    /** Where the background rests, in pages: 0 on the lock page, 1 (plus the drift) on the home page. Moves only in [settleRest]. */
+    /** Where the background rests, in pages: 0 on the lock page, 1 on the home page. Moves only in [settleRest]. */
     private val rest = Animatable(0f)
     private var unlocked by mutableStateOf(false)
     private var attempt: Job? = null
@@ -93,20 +83,20 @@ class MainActivity : ComponentActivity() {
         // Leaving the panel locks it again, at once and with no swipe, and drops a check still in flight.
         attempt?.cancel()
         unlocked = false
-        lifecycleScope.launch { pos.snapTo(0f); drift.snapTo(0f); rest.snapTo(0f) } // Snapping needs no frame clock.
+        lifecycleScope.launch { pos.snapTo(0f); rest.snapTo(0f) } // Snapping needs no frame clock.
         super.onStop()
     }
 
     private fun now() = SystemClock.elapsedRealtime()
     private fun boot() = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
 
-    /** Back from the home page, or the Lock button: one swipe back to the keypad. */
+    /** Back from the home page: one swipe back to the keypad. */
     private fun lock() {
         attempt?.cancel()
         unlocked = false
         attempt = uiScope.launch {
-            launch { drift.animateTo(0f, tween(SWIPE_BACK_MS, easing = Decelerate)) }
-            pos.animateTo(0f, tween(SWIPE_BACK_MS, easing = Decelerate))
+            // The unlock swipe mirrored: same length and curve, then the same hold and settle.
+            pos.animateTo(0f, tween(SWIPE_MS, easing = Standard))
             settleRest(0f)
         }
     }
@@ -118,10 +108,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Brings the keypad back after a refused PIN, with the background travelling back too. */
-    private suspend fun swipeBack() = coroutineScope {
-        launch { drift.animateTo(0f, tween(SWIPE_BACK_MS, easing = Decelerate)) }
-        pos.animateTo(0f, tween(SWIPE_BACK_MS, easing = Decelerate))
-    }
+    private suspend fun swipeBack() = pos.animateTo(0f, tween(SWIPE_BACK_MS, easing = Decelerate))
 
     @Composable
     private fun Panel() {
@@ -137,16 +124,16 @@ class MainActivity : ComponentActivity() {
             if (hash != null) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         BackHandler(enabled = unlocked) { lock() }
-        // Each page is only built while it can be seen.
+        // The home page is built up front, off screen, so the swipe does not pay for its first layout. The keypad leaves
+        // the tree once the home page has landed, so a fresh one (with a new shuffle) is built for the next lock.
         val keypadShown by remember { derivedStateOf { pos.value < 2f } }
-        val homeShown by remember { derivedStateOf { pos.value > 1f } }
-        ExpressiveBackground(page = { pos.value / 2f + drift.value - rest.value }) {
+        ExpressiveBackground(page = { pos.value / 2f - rest.value }) {
             Crossfade(hash == null, label = "pin") { noPin ->
                 if (noPin) NoPinScreen() else Box(Modifier.fillMaxSize()) {
                     if (keypadShown && hash != null) {
                         Box(Modifier.fillMaxSize().graphicsLayer { translationX = -pos.value.coerceIn(0f, 1f) * size.width }) { Keypad(hash, tick) }
                     }
-                    if (homeShown) {
+                    run {
                         Box(Modifier.fillMaxSize().graphicsLayer { translationX = (2f - pos.value).coerceIn(0f, 1f) * size.width }) {
                             UnlockedPanel(bundle, tick) { tick = now() }
                         }
@@ -163,13 +150,14 @@ class MainActivity : ComponentActivity() {
         UnlockedScreen(
             UnlockedState(blocks, left),
             onAllowInstalls = {
+                // The page is built while locked (off screen). Nothing on it works until a PIN has passed.
+                if (!unlocked) return@UnlockedScreen
                 store.installsOverrideBoot = boot()
                 store.installsOverrideUntil = now() + INSTALLS_OVERRIDE_MS
                 EventLog.record(this, "installs_override", "durationMs" to INSTALLS_OVERRIDE_MS)
                 GuardService.notifyInstallsOverride(this)
                 onChanged()
             },
-            onLock = { lock() },
         )
     }
 
@@ -190,8 +178,9 @@ class MainActivity : ComponentActivity() {
                     val pin = entered
                     checking = true
                     attempt = uiScope.launch {
-                        // The check starts now, on its own thread, while the keypad is already leaving.
-                        val check = async(Dispatchers.Default, CoroutineStart.DEFAULT) {
+                        // The swipe starts now and the PIN is checked on its own thread while it begins.
+                        val swipe = launch { pos.animateTo(2f, tween(SWIPE_MS, easing = Standard)) }
+                        val check = async(Dispatchers.Default) {
                             gate.attempt(pin, hash, now(), boot()).also {
                                 when (it) {
                                     PinResult.Correct -> EventLog.record(this@MainActivity, "pin_attempt", "success" to true)
@@ -200,29 +189,27 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        var driftJob: Job? = null
                         val result = try {
-                            pos.animateTo(1f, tween(SWIPE_OUT_MS, easing = Accelerate))
-                            // The keypad is gone. Keep the background travelling for as long as the check takes.
-                            driftJob = launch { drift.animateTo(DRIFT_DISTANCE, tween(DRIFT_MS, easing = Decelerate)) }
                             check.await()
                         } finally {
                             checking = false // Also when the Guard is left mid-check.
                         }
-                        entered = ""
-                        digits = ('0'..'9').shuffled()
                         when (result) {
                             PinResult.Correct -> {
                                 unlocked = true
-                                pos.animateTo(2f, tween(SWIPE_IN_MS, easing = Decelerate))
-                                driftJob?.join()
-                                settleRest(1f + DRIFT_DISTANCE)
+                                swipe.join()
+                                settleRest(1f)
                             }
-                            is PinResult.Wrong -> {
-                                message = if (result.lockedMs > 0) "" else "Wrong PIN. ${result.triesLeft} ${if (result.triesLeft == 1) "try" else "tries"} left."
+                            else -> {
+                                // Refused: the swipe has barely begun, so turn it round.
+                                swipe.cancel()
+                                entered = ""
+                                digits = ('0'..'9').shuffled()
+                                if (result is PinResult.Wrong && result.lockedMs == 0L) {
+                                    message = "Wrong PIN. ${result.triesLeft} ${if (result.triesLeft == 1) "try" else "tries"} left."
+                                }
                                 swipeBack()
                             }
-                            is PinResult.Locked -> swipeBack()
                         }
                     }
                 }

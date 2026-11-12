@@ -43,7 +43,6 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.expressiveLightColorScheme
@@ -289,14 +288,12 @@ data class UnlockedState(val blocksInstalls: Boolean, val overrideLeftMs: Long)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun UnlockedScreen(state: UnlockedState, onAllowInstalls: () -> Unit, onLock: () -> Unit) {
+fun UnlockedScreen(state: UnlockedState, onAllowInstalls: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
             Title(Modifier.align(Alignment.TopCenter).padding(top = 4.dp), size = 52.sp)
             Column(Modifier.align(Alignment.Center).widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Unlocked", style = MaterialTheme.typography.titleLarge, color = c.onSurfaceVariant)
-                Spacer(Modifier.height(24.dp))
                 Card(
                     Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp),
                     colors = CardDefaults.cardColors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer),
@@ -318,8 +315,6 @@ fun UnlockedScreen(state: UnlockedState, onAllowInstalls: () -> Unit, onLock: ()
                         }
                     }
                 }
-                Spacer(Modifier.height(20.dp))
-                OutlinedButton(onLock, shapes = ButtonDefaults.shapes()) { Text("Lock") }
             }
             Text(
                 "Guard v${BuildConfig.REPO_VERSION}", Modifier.align(Alignment.BottomCenter),
