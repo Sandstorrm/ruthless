@@ -30,6 +30,7 @@ import kotlinx.serialization.Contextual
  * @param userId 
  * @param shared 
  * @param user 
+ * @param removalRequested True when the admin asked for this device to be removed. The Guard then uploads its log, calls `/v1/device/unregister`, restores everything it changed, gives up Device Owner and asks Android to uninstall it. While it is true the server answers every pull in full, ignoring `ifVersion`. 
  * @param pinHash 
  */
 @Serializable
@@ -48,6 +49,10 @@ data class PolicyBundle (
 
     @SerialName(value = "user")
     val user: UserPolicy,
+
+    /* True when the admin asked for this device to be removed. The Guard then uploads its log, calls `/v1/device/unregister`, restores everything it changed, gives up Device Owner and asks Android to uninstall it. While it is true the server answers every pull in full, ignoring `ifVersion`.  */
+    @SerialName(value = "removalRequested")
+    val removalRequested: kotlin.Boolean? = null,
 
     @SerialName(value = "pinHash")
     val pinHash: PinHash? = null

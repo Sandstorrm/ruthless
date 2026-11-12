@@ -215,6 +215,11 @@ export interface components {
             userId: string;
             shared: components["schemas"]["SharedPolicy"];
             user: components["schemas"]["UserPolicy"];
+            /** @description True when the admin asked for this device to be removed. The Guard then uploads its log, calls
+             *     `/v1/device/unregister`, restores everything it changed, gives up Device Owner and asks Android to uninstall
+             *     it. While it is true the server answers every pull in full, ignoring `ifVersion`.
+             *      */
+            removalRequested?: boolean;
             /** @description Hash of the effective PIN (User override, else shared). The tablet never gets the PIN itself. */
             pinHash?: components["schemas"]["PinHash"] | null;
         };
@@ -404,7 +409,7 @@ export interface components {
             bootElapsedMs?: number;
             /** @description Known types: heartbeat, boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
              *     charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
-             *     command_ack, setup, installs_override, removal_started, tamper. A newer Guard may send others; the server stores them as is.
+             *     command_ack, setup, installs_override, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is.
              *      */
             type: string;
             data: components["schemas"]["Params"];

@@ -1,0 +1,1 @@
+ALTER TABLE `devices` ADD `removal_requested_at` integer;

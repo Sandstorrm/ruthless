@@ -1,12 +1,18 @@
 package me.sandstorm.ruthless.guard
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.job.JobScheduler
+import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
 import java.io.IOException
+import kotlin.concurrent.thread
 import me.sandstorm.ruthless.core.api.GuardApi
 
 private const val TAG = "GuardRemoval"
@@ -60,6 +66,8 @@ object GuardRemoval {
         val problems = mutableListOf<String>()
         val dpm = owner.dpm
         val admin = owner.admin
+        // So the uninstall notification can show once the Guard is no longer Device Owner.
+        runCatching { dpm.setPermissionGrantState(admin, context.packageName, "android.permission.POST_NOTIFICATIONS", DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED) }
         val flags = (PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE).toLong()
         val packages = (context.packageManager.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(flags)).map { it.packageName } + touched + PLAY_STORE).distinct()
 
@@ -94,10 +102,52 @@ object GuardRemoval {
         return problems
     }
 
-    /** Opens Android's uninstall prompt for the Guard. Someone has to confirm it on the tablet. */
+    @Volatile private var removing = false
+
+    /**
+     * The admin removed this device in the panel. Does the same as the hidden removal screen, with no PIN: tells the
+     * server, undoes the Guard's changes, gives up Device Owner and asks for the uninstall. Runs on its own thread
+     * because it stops the service that called it. Safe to call again while it runs.
+     */
+    fun removeRemotely(context: Context) {
+        if (removing) return
+        removing = true
+        val app = context.applicationContext
+        thread(name = "guard-removal") {
+            try {
+                val told = tellServer(app)
+                if (told is ServerNotice.Failed) Log.w(TAG, "Removing anyway, the server was not told: ${told.reason}")
+                releaseDevice(app)
+                requestUninstall(app)
+            } catch (e: Exception) {
+                Log.e(TAG, "Remote removal failed", e)
+                removing = false
+            }
+        }
+    }
+
+    /**
+     * Opens Android's uninstall prompt for the Guard. Someone has to confirm it on the tablet. From a background
+     * thread the prompt may not be allowed to open, so a notification carries the same prompt as a fallback.
+     */
     fun requestUninstall(context: Context) {
-        context.startActivity(
-            Intent(Intent.ACTION_DELETE, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        val delete = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(delete)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not open the uninstall prompt directly", e)
+        }
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("removal", "Guard removal", NotificationManager.IMPORTANCE_HIGH))
+        nm.notify(
+            2,
+            Notification.Builder(context, "removal")
+                .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle("Guard is ready to be removed")
+                .setContentText("Tap to confirm the uninstall.")
+                .setContentIntent(PendingIntent.getActivity(context, 0, delete, PendingIntent.FLAG_IMMUTABLE))
+                .setAutoCancel(true)
+                .build(),
         )
     }
 }

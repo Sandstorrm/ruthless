@@ -26,6 +26,8 @@ const LABELS: Record<string, string> = {
   installs_override: "Installs allowed",
   setup: "Set up",
   removal_started: "Guard removal",
+  removal_requested: "Removal requested",
+  device_forgotten: "Device forgotten",
   command_ack: "Command done",
   tamper: "Tamper",
 };
@@ -94,6 +96,10 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return info(num(data.version) !== undefined ? `Guard version ${data.version} set up on this device` : "Guard set up on this device");
     case "removal_started":
       return { label, summary: "The Guard is being removed from this device. It unregistered itself from the User.", tone: "bad" };
+    case "removal_requested":
+      return { label, summary: data.online ? "Removal requested from the panel. The device was online and is removing its Guard." : "Removal requested from the panel. The device was offline: it has 24 hours to reconnect and remove its Guard.", tone: "bad" };
+    case "device_forgotten":
+      return { label, summary: "The device did not reconnect within 24 hours of the removal request, so the server forgot it.", tone: "bad" };
     case "installs_override":
       return info(`Block installs lifted from the PIN screen for ${duration(num(data.durationMs) ?? 0)}`);
     case "tamper": {

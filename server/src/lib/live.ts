@@ -94,6 +94,19 @@ export function notifyPolicyChanged(db: Db, userId?: string): void {
   }
 }
 
+/** Tells one device, if it is online, to pull its policy now. Used to hand it a removal request. */
+export function nudgeDevice(db: Db, deviceId: string): boolean {
+  let sent = false;
+  for (const [ws, p] of hub().peers) {
+    if (p.deviceId !== deviceId || ws.readyState !== ws.OPEN) continue;
+    const user = db.select().from(users).where(eq(users.id, p.userId)).get();
+    if (!user) continue;
+    ws.send(JSON.stringify({ type: "policy_changed", bundleVersion: user.bundleVersion } satisfies LiveMessage));
+    sent = true;
+  }
+  return sent;
+}
+
 /** Drops a User's live connections, for when the User is deleted. */
 export function disconnectUser(userId: string): void {
   for (const [ws, p] of hub().peers) if (p.userId === userId) ws.close(1008, "removed");

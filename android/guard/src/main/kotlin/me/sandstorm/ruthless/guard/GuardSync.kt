@@ -70,6 +70,11 @@ class GuardSync(private val context: Context) {
             val outcome = when (val pull = api.pullPolicy(store.loadBundle()?.bundleVersion)) {
                 PolicyPull.NotModified -> SyncOutcome.Unchanged
                 is PolicyPull.Updated -> {
+                    if (pull.bundle.removalRequested == true) {
+                        // The admin asked for this device to be removed. Nothing else matters now.
+                        GuardRemoval.removeRemotely(context)
+                        return SyncOutcome.Unchanged
+                    }
                     store.saveBundle(pull.raw)
                     enforceCached()
                     EventLog.record(context, "policy_applied", "bundleVersion" to pull.bundle.bundleVersion)

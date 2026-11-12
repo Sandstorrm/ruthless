@@ -8,6 +8,7 @@ import { devices, users } from "@/db/schema";
 import type { DeviceIcon } from "./device-icons";
 import { isSetUp, SESSION_COOKIE, validSession } from "./admin-auth";
 import { isLive } from "./live";
+import { forgetExpiredRemovals } from "./remove-device";
 import { listFlags, listLogs } from "./logs";
 import { parsePrefs, PREFS_COOKIE, type Prefs } from "./prefs";
 
@@ -36,6 +37,8 @@ export interface DeviceCard {
   features: string[];
   lastSeenAt: number | null;
   online: boolean;
+  /** When the admin asked for the device to be removed, while it has not yet complied. */
+  removalRequestedAt: number | null;
   batteryPercent?: number;
   charging?: boolean;
 }
@@ -48,13 +51,14 @@ export interface UserCard {
 }
 
 export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCard[] {
+  forgetExpiredRemovals(db, now); // Also swept hourly; doing it here means the panel never shows one that is overdue.
   const active = isNull(devices.removedAt);
   const rows = userId ? db.select().from(devices).where(and(eq(devices.userId, userId), active)).all() : db.select().from(devices).where(active).all();
   return rows.map((d) => {
     const beat = listLogs(db, { deviceId: d.id, type: "heartbeat", limit: 1 })[0]?.data;
     return {
       id: d.id, name: d.name, icon: d.icon, version: d.version, osVersion: d.osVersion, features: JSON.parse(d.features) as string[],
-      lastSeenAt: d.lastSeenAt, online: isLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < ONLINE_WITHIN_MS),
+      lastSeenAt: d.lastSeenAt, removalRequestedAt: d.removalRequestedAt, online: isLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < ONLINE_WITHIN_MS),
       batteryPercent: typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined,
       charging: typeof beat?.charging === "boolean" ? beat.charging : undefined,
     };

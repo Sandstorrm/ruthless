@@ -26,6 +26,8 @@ export const devices = sqliteTable("devices", {
   lastSeenAt: integer("last_seen_at"),
   /** Set when the Guard was removed on the tablet and unregistered itself. The device keeps its logs but no longer shows. */
   removedAt: integer("removed_at"),
+  /** Set when the admin asked for the device to be removed. The Guard acts on it when it next connects; after 24 hours the server forgets the device. */
+  removalRequestedAt: integer("removal_requested_at"),
 });
 
 /** `scope` is "shared" or a user id. */

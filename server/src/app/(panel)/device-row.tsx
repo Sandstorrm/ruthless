@@ -1,5 +1,6 @@
 import { Icon } from "@/app/icons";
 import { ago, type DeviceCard } from "@/lib/panel";
+import { RemoveDeviceButton } from "./remove-device-button";
 
 export function DeviceRow({ device: d, detail }: { device: DeviceCard; detail?: "os" }) {
   const meta = [
@@ -15,7 +16,9 @@ export function DeviceRow({ device: d, detail }: { device: DeviceCard; detail?: 
         <strong>{d.name}</strong>
         {meta && <span className="meta">{meta}</span>}
       </div>
+      {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}
       <span className={d.online ? "chip ok" : "chip"}>{d.online && <span className="dot" />}{d.online ? "Online" : "Offline"}</span>
+      {d.removalRequestedAt === null && <RemoveDeviceButton deviceId={d.id} name={d.name} online={d.online} />}
     </div>
   );
 }
