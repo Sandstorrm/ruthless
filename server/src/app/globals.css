@@ -454,17 +454,17 @@ input, textarea { caret-color: var(--md-primary); }
 .days input:focus-visible + span { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 .app-table .c-timers button { max-width: 100%; height: auto; min-height: 2rem; padding: 0.25rem 0.75rem; font-size: 0.8125rem; text-align: left; white-space: normal; }
 .inline-fields { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.timers-card { gap: 1.5rem; }
+.timers-card { gap: 1.5rem; overflow-anchor: none; } /* Its rows come and go on their own; the browser must not pick them to hold the scroll position. */
 .timers-section { display: grid; gap: 0.5rem; }
 .timers-section h3 { margin: 0; }
 .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 0; }
 .timer-row > div:first-child { display: grid; }
 .chip.theme { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
 .meter { position: relative; flex: 1 0 100%; height: 0.5rem; border-radius: 0.25rem; background: var(--md-surface-container-highest); }
-.meter .fill { position: absolute; top: 0; bottom: 0; background: var(--md-primary); transition: width 400ms var(--spring-effects), left 400ms var(--spring-effects); }
+.meter .fill { position: absolute; top: 0; bottom: 0; background: var(--md-primary); transition: width 1s linear, left 1s linear; }
 .meter .fill:first-child { border-radius: 0.25rem 0 0 0.25rem; }
-.meter .fill.granted { background: var(--md-secondary); border-radius: 0 0.25rem 0.25rem 0; }
-.meter .mark { position: absolute; top: -0.25rem; bottom: -0.25rem; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--md-on-surface); }
+.meter .fill.granted { background: var(--md-secondary); }
+.meter .fill.avail { background: color-mix(in srgb, var(--md-secondary) 35%, transparent); border-radius: 0 0.25rem 0.25rem 0; }
 .usage-value { display: flex; align-items: center; gap: 0.5rem; }
 .grant-form { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .grant-form select { min-width: 12rem; flex: 0 1 18rem; }

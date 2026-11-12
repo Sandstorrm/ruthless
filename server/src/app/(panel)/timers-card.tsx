@@ -21,15 +21,20 @@ function span(ms: number): string {
   return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
 }
 
-/** Used time against a limit. The track grows to hold time past the limit (used under a grant), and a mark shows where the limit is. */
-function Meter({ normal, granted, limit, label }: { normal: number; granted: number; limit: number; label: string }) {
-  const total = Math.max(limit, normal + granted, 1);
+/**
+ * Used time against a limit. The darker part is time used, the paler part after it is time still available from a running
+ * grant. The track grows past the limit to hold both, so a grant lengthens it at once.
+ */
+function Meter({ normal, granted, limit, extra, label }: { normal: number; granted: number; limit: number; extra: number; label: string }) {
+  const used = normal + granted;
+  const base = Math.max(limit, used);
+  const total = Math.max(base + extra, 1);
   const pct = (ms: number) => `${(ms / total) * 100}%`;
   return (
-    <div className="meter" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={normal + granted}>
+    <div className="meter" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={used}>
       <span className="fill" style={{ left: 0, width: pct(normal) }} />
       {granted > 0 && <span className="fill granted" style={{ left: pct(normal), width: pct(granted) }} />}
-      {total > limit && <span className="mark" style={{ left: pct(limit) }} />}
+      {extra > 0 && <span className="fill avail" style={{ left: pct(base), width: pct(extra) }} />}
     </div>
   );
 }
@@ -38,7 +43,7 @@ function Meter({ normal, granted, limit, label }: { normal: number; granted: num
  * What is running for a User now: timed grants (with extend and end), time used today against each daily limit,
  * and buttons to grant an app for a while. A grant goes to all of the User's devices, as their limits are shared.
  */
-export function TimersCard({ userId, apps, limits, quick, initial, canGrant, grantsCount }: {
+export function TimersCard({ userId, apps, limits, quick, initial, canGrant, grantsCount, serverNow }: {
   userId: string;
   apps: AppRow[];
   /** Daily limit in minutes per app id, from the User's effective policy. */
@@ -49,20 +54,38 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant, gra
   canGrant: boolean;
   /** Whether time used under a grant counts towards a daily limit (Settings). */
   grantsCount: boolean;
+  /** The server's time when the page was made. The first render uses it, so the server's HTML and the browser's agree; the clock ticks from the real time right after. */
+  serverNow: number;
 }) {
   const toast = useToast();
   const [data, setData] = useState(initial);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(serverNow);
   const [app, setApp] = useState(apps[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
+  /** What we just asked for, shown at once and dropped when the devices report it (or after a while). `endsAt` 0 means revoked. */
+  const [pending, setPending] = useState<Record<string, { endsAt: number; at: number }>>({});
   const label = useCallback((id: string) => apps.find((a) => a.id === id)?.label ?? id, [apps]);
 
   const refresh = useCallback(async () => {
     const res = await fetch(`/api/admin/users/${userId}/timers`, { cache: "no-store" });
-    if (res.ok) setData(await res.json());
+    if (!res.ok) return;
+    const next = (await res.json()) as UserTimers;
+    setData(next);
+    // Drop what we showed ahead of the devices once they report the same thing, or if they never do.
+    setPending((all) => {
+      const reported = new Map<string, number>();
+      for (const d of next.devices) for (const g of d.grants) reported.set(g.app, Math.max(reported.get(g.app) ?? 0, g.endsAt));
+      const kept = Object.fromEntries(Object.entries(all).filter(([id, p]) => {
+        const got = reported.get(id) ?? 0;
+        const same = p.endsAt === 0 ? got === 0 : got >= p.endsAt - 5000;
+        return !same && Date.now() - p.at < 20_000;
+      }));
+      return Object.keys(kept).length === Object.keys(all).length ? all : kept;
+    });
   }, [userId]);
 
   useEffect(() => {
+    setNow(Date.now());
     const tick = setInterval(() => setNow(Date.now()), 1000);
     const poll = setInterval(refresh, POLL_MS);
     // A saved policy reaches the device in a second or two, and the device reports back; look again soon after.
@@ -79,7 +102,10 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant, gra
       const { sent } = (await res.json()) as { sent: { online: boolean }[] };
       const offline = sent.filter((s) => !s.online).length;
       toast(offline ? `Sent to ${sent.length - offline} online, ${offline} offline (they get it only if they reconnect within 2 minutes).` : `Sent to ${sent.length} ${sent.length === 1 ? "device" : "devices"}.`);
-      // The device reports back after it has acted.
+      // Show it now. The device reports back after it has acted, and then these are dropped.
+      const current = grants.get(body.app) ?? 0;
+      const endsAt = body.action === "revoke" ? 0 : body.action === "extend" ? Math.max(current, Date.now()) + (body.minutes ?? 0) * 60_000 : Date.now() + (body.minutes ?? 0) * 60_000;
+      setPending((all) => ({ ...all, [body.app]: { endsAt, at: Date.now() } }));
       setTimeout(refresh, 1500);
       setTimeout(refresh, 4000);
     } else {
@@ -90,6 +116,7 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant, gra
   // One row per app: the latest end among the devices.
   const grants = new Map<string, number>();
   for (const d of data.devices) for (const g of d.grants) grants.set(g.app, Math.max(grants.get(g.app) ?? 0, g.endsAt));
+  for (const [id, p] of Object.entries(pending)) { if (p.endsAt === 0) grants.delete(id); else grants.set(id, p.endsAt); }
   const running = [...grants].filter(([, endsAt]) => endsAt > now).sort((a, b) => a[1] - b[1]);
   const grantedNow = new Set(running.map(([id]) => id));
 
@@ -152,7 +179,7 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant, gra
                     <span>{span(normal)}{granted >= 1000 && <> + {span(granted)} granted</>}{limit !== undefined && <> out of {limit} min</>}</span>
                     {out && <span className="chip theme">Out of time</span>}
                   </div>
-                  {limit !== undefined && <Meter normal={normal} granted={granted} limit={limit * MIN} label={`${label(id)} used`} />}
+                  {limit !== undefined && <Meter normal={normal} granted={granted} limit={limit * MIN} extra={Math.max(0, (grants.get(id) ?? 0) - now)} label={`${label(id)} used`} />}
                 </div>
               );
             })}

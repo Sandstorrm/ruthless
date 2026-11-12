@@ -53,7 +53,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
         </div>
       </section>
       <h2>Timers</h2>
-      <TimersCard userId={id} apps={apps.filter((a) => a.launchable).map((a) => ({ id: a.id, label: a.label }))} limits={limits} quick={quick} initial={userTimers(db, id)} canGrant={features.includes("timed_grants")} grantsCount={getGrantsCount(db)} />
+      <TimersCard userId={id} apps={apps.filter((a) => a.launchable).map((a) => ({ id: a.id, label: a.label }))} limits={limits} quick={quick} initial={userTimers(db, id)} canGrant={features.includes("timed_grants")} grantsCount={getGrantsCount(db)} serverNow={Date.now()} />
       <h2>Policy</h2>
       <PolicyEditor scope="user" userId={id} initial={policy} shared={getSharedPolicy(db)} apps={apps} features={features} showPackages={showPackages} pin={{ scope: id, label: user.name, value: policy.pin, hint: `Replaces the shared PIN for ${user.name}. Cleared, they use the shared one.`, inherited: getSharedPolicy(db).pin !== undefined }} />
       <h2>Delete</h2>
