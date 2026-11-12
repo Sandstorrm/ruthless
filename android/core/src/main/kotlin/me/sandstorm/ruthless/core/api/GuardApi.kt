@@ -15,6 +15,8 @@ import me.sandstorm.ruthless.core.model.LogUploadResult
 import me.sandstorm.ruthless.core.model.PairRequest
 import me.sandstorm.ruthless.core.model.PairResponse
 import me.sandstorm.ruthless.core.model.PolicyBundle
+import me.sandstorm.ruthless.core.model.TimersReply
+import me.sandstorm.ruthless.core.model.TimersReport
 
 /** The server answered with a status the call did not expect. 401 means the token is missing or invalid. */
 class ApiException(val status: Int) : IOException("Server answered HTTP $status")
@@ -36,6 +38,10 @@ val GuardJson = Json {
 class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
     private val base = baseUrl.trim().trimEnd('/')
 
+    /** The server's clock (epoch ms, whole seconds) from the `Date` header of the latest answer. 0 until there is one. */
+    @Volatile var serverTimeMs: Long = 0
+        private set
+
     fun pair(pairingToken: String): PairResponse {
         val (_, body) = request("POST", "/v1/pair", GuardJson.encodeToString(PairRequest(pairingToken)), authed = false, ok = setOf(200))
         return GuardJson.decodeFromString(body)
@@ -47,6 +53,12 @@ class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
 
     fun reportApps(inventory: AppInventory) {
         request("PUT", "/v1/device/apps", GuardJson.encodeToString(inventory), authed = true, ok = setOf(204))
+    }
+
+    /** Sends today's usage and the running grants. The answer says what the User's other devices used on the same day. */
+    fun reportTimers(report: TimersReport): TimersReply {
+        val (_, body) = request("PUT", "/v1/device/timers", GuardJson.encodeToString(report), authed = true, ok = setOf(200))
+        return GuardJson.decodeFromString(body)
     }
 
     /** Pass the `bundleVersion` the device holds to get [PolicyPull.NotModified] when nothing changed. */
@@ -87,6 +99,7 @@ class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             }
             val status = conn.responseCode
+            conn.date.takeIf { it > 0 }?.let { serverTimeMs = it }
             if (status !in ok) throw ApiException(status)
             val text = if (status == 200) conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } else ""
             return status to text

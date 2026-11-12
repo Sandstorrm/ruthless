@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Modal } from "@/app/confirm-dialog";
 import { Segmented } from "@/app/controls";
 import { Icon } from "@/app/icons";
 import { QrCode } from "@/app/qr-code";
 import { LocalTime } from "@/app/local-time";
 import { useToast } from "@/app/toast";
+import { copyText } from "@/lib/clipboard";
 import { DEVICE_ICONS, type DeviceIcon } from "@/lib/device-icons";
 import { guardApkUrl, isLoopback, pairingPayload } from "@/lib/server-url";
 
@@ -15,6 +17,10 @@ const ICON_LABELS: Record<DeviceIcon, string> = { phone: "Phone", tablet: "Table
 /** Asks for the device's name and kind, then issues a one-time pairing token. The token is shown once and never stored in plain text. */
 export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl?: string }) {
   const toast = useToast();
+  const router = useRouter();
+  const tokenBox = useRef<HTMLDivElement>(null);
+  // The devices this User had when the token was made. A device that shows up after that is the one that paired.
+  const [before, setBefore] = useState<Set<string> | null>(null);
   const [open, setOpen] = useState(false);
   const [icon, setIcon] = useState<DeviceIcon>("tablet");
   const [token, setToken] = useState<{ pairingToken: string; expiresAt: number } | null>(null);
@@ -24,8 +30,37 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
   // A laptop or desktop is set up at its keyboard, so only phones and tablets get QR codes.
   const wantsQr = icon === "phone" || icon === "tablet";
 
+  async function deviceIds(): Promise<Set<string> | null> {
+    const res = await fetch("/api/admin/devices", { cache: "no-store" });
+    if (!res.ok) return null;
+    const { devices } = (await res.json()) as { devices: { id: string; userId: string }[] };
+    return new Set(devices.filter((d) => d.userId === userId).map((d) => d.id));
+  }
+
+  // While the token is on screen, watch for the device that uses it: close the dialog and show the new device.
+  useEffect(() => {
+    if (!token || !before) return;
+    let stopped = false;
+    const timer = setInterval(async () => {
+      if (Date.now() > token.expiresAt) return clearInterval(timer);
+      const res = await fetch("/api/admin/devices", { cache: "no-store" }).catch(() => null);
+      if (stopped || !res?.ok) return;
+      const { devices } = (await res.json()) as { devices: { id: string; userId: string; name: string }[] };
+      const added = devices.find((d) => d.userId === userId && !before.has(d.id));
+      if (!added) return;
+      clearInterval(timer);
+      close();
+      toast(`${added.name} paired.`);
+      router.refresh();
+    }, 2000);
+    return () => { stopped = true; clearInterval(timer); };
+    // `close` only resets state, so it is safe to leave out.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, before, userId]);
+
   function close() {
     setOpen(false);
+    setBefore(null);
     setToken(null);
     setView("pair");
     setError("");
@@ -36,20 +71,18 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
     setError("");
     setBusy(true);
     const deviceName = String(new FormData(e.currentTarget).get("name")).trim();
+    const known = await deviceIds().catch(() => null);
     const res = await fetch(`/api/admin/users/${userId}/pairing-tokens`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceName, deviceIcon: icon }) });
     setBusy(false);
-    if (res.ok) setToken(await res.json());
-    else setError("Could not make a pairing token.");
+    if (res.ok) {
+      setBefore(known ?? new Set());
+      setToken(await res.json());
+    } else setError("Could not make a pairing token.");
   }
 
   async function copy() {
     if (!token) return;
-    try {
-      await navigator.clipboard.writeText(token.pairingToken);
-      toast("Pairing token copied.");
-    } catch {
-      toast("Could not copy. Select the token and copy it by hand.");
-    }
+    toast(await copyText(token.pairingToken, tokenBox.current?.closest("dialog")) ? "Pairing token copied." : "Could not copy. Select the token and copy it by hand.");
   }
 
   return (
@@ -69,9 +102,10 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
             ) : (
               <p className="muted">QR codes need a Server URL. <Link href="/settings">Set it in Settings</Link> first; the token below works on its own meanwhile.</p>
             )}
-            <div className="token">
+            <div className="token" ref={tokenBox}>
               <code>{token.pairingToken}</code>
               <small>One use. Expires <LocalTime ts={token.expiresAt} />. It will not be shown again.</small>
+              <small className="waiting"><span className="loader" />Waiting for the device to pair. This closes when it does.</small>
             </div>
             <div className="card-actions">
               <button className="link" onClick={close}>Done</button>

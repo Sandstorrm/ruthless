@@ -11,6 +11,7 @@ import me.sandstorm.ruthless.core.model.AppInventory
 import me.sandstorm.ruthless.core.model.Capabilities
 import me.sandstorm.ruthless.core.model.InstalledApp
 import me.sandstorm.ruthless.core.model.Platform
+import me.sandstorm.ruthless.core.model.TimersReport
 import me.sandstorm.ruthless.core.policy.mergePolicy
 
 private const val TAG = "GuardSync"
@@ -26,7 +27,7 @@ sealed interface SyncOutcome {
 }
 
 /** What this Guard can enforce. Only list what is implemented: the panel greys out the rest. */
-val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin")
+val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants")
 
 /**
  * Pairing, policy sync and enforcement. The server wins: whatever bundle it sends replaces the cached one.
@@ -37,6 +38,7 @@ class GuardSync(private val context: Context) {
     private val enforcer = Enforcer(context, store)
     private val owner = DeviceOwner(context)
     private val installedApps = InstalledApps(context)
+    val rules = RuleRuntime(context, store)
 
     val pairing: Pairing? get() = store.pairing
 
@@ -67,22 +69,26 @@ class GuardSync(private val context: Context) {
         return try {
             if (reportCapabilities) api.reportCapabilities(capabilities())
             reportApps(api, force = reportCapabilities)
-            val outcome = when (val pull = api.pullPolicy(store.loadBundle()?.bundleVersion)) {
+            val pulled = api.pullPolicy(store.loadBundle()?.bundleVersion)
+            // The server answered, so this is the best time we have: timers count on from here.
+            api.serverTimeMs.takeIf { it > 0 }?.let { GuardClock.anchor(context, it) }
+            val outcome = when (pulled) {
                 PolicyPull.NotModified -> SyncOutcome.Unchanged
                 is PolicyPull.Updated -> {
-                    if (pull.bundle.removalRequested == true) {
+                    if (pulled.bundle.removalRequested == true) {
                         // The admin asked for this device to be removed. Nothing else matters now.
                         GuardRemoval.removeRemotely(context)
                         return SyncOutcome.Unchanged
                     }
-                    store.saveBundle(pull.raw)
+                    store.saveBundle(pulled.raw)
                     enforceCached()
-                    EventLog.record(context, "policy_applied", "bundleVersion" to pull.bundle.bundleVersion)
-                    SyncOutcome.Updated(pull.bundle.bundleVersion)
+                    EventLog.record(context, "policy_applied", "bundleVersion" to pulled.bundle.bundleVersion)
+                    SyncOutcome.Updated(pulled.bundle.bundleVersion)
                 }
             }
             uploadLogs(api)
             sendUnsentAcks(api)
+            sendTimers(api)
             outcome
         } catch (e: ApiException) {
             Log.w(TAG, "Server said ${e.status}")
@@ -110,6 +116,29 @@ class GuardSync(private val context: Context) {
         }
     }
 
+    /**
+     * Sends today's usage and the running grants, and keeps what the User's other devices used on the same day,
+     * which counts towards shared daily limits. A change in those totals is enforced at once. A failure is retried on the next sync.
+     */
+    private fun sendTimers(api: GuardApi) {
+        try {
+            val (day, usage, grants) = rules.report()
+            val reply = api.reportTimers(TimersReport(day, usage, grants))
+            val before = store.othersUsage
+            store.othersUsage = reply
+            if (before != reply) enforceCached()
+        } catch (e: IOException) {
+            Log.i(TAG, "Timer report failed, will retry: ${e.message}")
+        }
+    }
+
+    /** Reports the timers now, for a grant that just started or ended. Quiet when the server cannot be reached. */
+    @Synchronized
+    fun reportTimersNow() {
+        val p = store.pairing ?: return
+        sendTimers(GuardApi(p.serverUrl, p.deviceToken))
+    }
+
     /** Sends queued log entries. A failure leaves them queued for the next sync and does not change the sync outcome. */
     private fun uploadLogs(api: GuardApi) {
         try {
@@ -135,12 +164,20 @@ class GuardSync(private val context: Context) {
         }
     }
 
-    /** Enforces the last bundle the server sent. Does nothing until the first policy has arrived. */
-    @Synchronized
-    fun enforceCached() {
-        val bundle = store.loadBundle() ?: return
-        enforcer.enforce(mergePolicy(bundle.shared, bundle.user))
+    /** Enforces the last bundle the server sent, with the limits, schedules and grants on top. Does nothing until the first policy has arrived. */
+    fun enforceCached() = synchronized(enforceLock) {
+        val bundle = store.loadBundle() ?: return@synchronized
+        val view = rules.view()
+        enforcer.enforce(mergePolicy(bundle.shared, bundle.user), view)
+        lastEnforced = view?.signature
     }
+
+    /** Not the lock `sync` holds while it waits on the network: a limit that runs out must be enforced at once, even during a slow sync. */
+    private val enforceLock = Any()
+
+    /** What the rules said at the last enforcement. The timer loop only enforces again when this changes. */
+    @Volatile var lastEnforced: Any? = null
+        private set
 
     /** Grants the Guard the permissions it needs without asking anyone. Safe to call repeatedly. */
     fun grantOwnPermissions() {

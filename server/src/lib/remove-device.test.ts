@@ -5,7 +5,7 @@ import { listLogs } from "./logs";
 import { deviceCards } from "./panel";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
-import { forgetExpiredRemovals, REMOVAL_GRACE_MS, removalPending, requestRemoval } from "./remove-device";
+import { forgetExpiredRemovals, forgetPendingNow, REMOVAL_GRACE_MS, removalPending, requestRemoval } from "./remove-device";
 import { unregisterDevice } from "./unregister";
 
 let db: Db;
@@ -61,5 +61,24 @@ describe("forgetExpiredRemovals", () => {
     unregisterDevice(db, device.deviceId, 2000);
     expect(forgetExpiredRemovals(db, 1000 + REMOVAL_GRACE_MS)).toEqual([]);
     expect(logTypes()).toEqual(["removal_requested"]);
+  });
+});
+
+describe("forgetPendingNow", () => {
+  it("forgets a device with a pending removal at once and keeps its logs", () => {
+    requestRemoval(db, device.deviceId, false, 1000);
+    expect(forgetPendingNow(db, device.deviceId, 2000)).toBe(true);
+    expect(deviceCards(db, userId, 2000)).toEqual([]);
+    expect(authenticateDevice(db, req())).toBeNull();
+    expect(logTypes()).toEqual(expect.arrayContaining(["removal_requested", "device_forgotten"]));
+    expect(listLogs(db, { userId, type: "device_forgotten", limit: 1 })[0].data).toEqual({ reason: "admin" });
+  });
+
+  it("does nothing when no removal is pending, or the device is already gone", () => {
+    expect(forgetPendingNow(db, device.deviceId)).toBe(false);
+    expect(deviceCards(db, userId)).toHaveLength(1);
+    requestRemoval(db, device.deviceId, false, 1000);
+    forgetPendingNow(db, device.deviceId, 2000);
+    expect(forgetPendingNow(db, device.deviceId, 3000)).toBe(false);
   });
 });

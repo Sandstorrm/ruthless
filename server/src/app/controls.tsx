@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { SLIDE_OUT_MS, Snackbar, useStickySlot } from "./toast";
 
 interface Option<T extends string> {
   value: T;
@@ -61,8 +63,9 @@ interface SaveBarProps {
   onSave: () => void;
 }
 
-/** The unsaved-changes pill. It slides in, and slides off again when `visible` goes false (saved, discarded or put back). */
+/** The unsaved-changes snackbar, drawn at the bottom of the dock under any toasts. It slides in, and slides off again when `visible` goes false (saved, discarded or put back). */
 export function SaveBar(props: SaveBarProps) {
+  const slot = useStickySlot();
   const [present, setPresent] = useState(props.visible);
   // While it slides off it keeps showing what it showed last.
   const last = useRef(props);
@@ -72,16 +75,17 @@ export function SaveBar(props: SaveBarProps) {
       setPresent(true);
       return;
     }
-    const timer = setTimeout(() => setPresent(false), 450);
+    const timer = setTimeout(() => setPresent(false), SLIDE_OUT_MS);
     return () => clearTimeout(timer);
   }, [props.visible]);
-  if (!props.visible && !present) return null;
+  if (!slot || (!props.visible && !present)) return null;
   const { status, onDiscard, onSave } = last.current;
-  return (
-    <div className={props.visible ? "savebar" : "savebar leaving"} role="region" aria-label="Unsaved changes" inert={!props.visible}>
+  return createPortal(
+    <Snackbar sticky leaving={!props.visible} role="region" aria-label="Unsaved changes">
       <span className="grow">{status === "error" ? <span className="error">Could not save.</span> : status === "saving" ? "Saving…" : "Unsaved changes"}</span>
       <button className="link" onClick={onDiscard} disabled={status === "saving"}>Discard</button>
       <button onClick={onSave} disabled={status === "saving"}>Save</button>
-    </div>
+    </Snackbar>,
+    slot,
   );
 }

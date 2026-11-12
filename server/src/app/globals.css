@@ -165,6 +165,7 @@ form { display: grid; gap: 0.75rem; }
 /* Cards and lists. */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
 .card { display: grid; align-content: start; gap: 0.75rem; padding: 1.5rem; border-radius: var(--shape-xxl); background: var(--md-surface-container); transition: border-radius var(--t-spatial), background-color var(--t-effects); }
+.cards:has(> .card:only-child) { grid-template-columns: minmax(0, 36rem); } /* One User: a roomy card, not a narrow one in an empty row. */
 .cards .card:hover { border-radius: var(--shape-xxxl) var(--shape-xxl) var(--shape-xxxl) var(--shape-xxl); }
 .card h2 { margin: 0; }
 .card[data-tone] { background: var(--md-primary-container); color: var(--md-on-primary-container); --avatar-bg: var(--md-primary); --avatar-fg: var(--md-on-primary); }
@@ -186,9 +187,10 @@ tr:hover .app-icon, .app-icon:hover { clip-path: var(--shape); rotate: var(--til
 .device { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem 1rem; border-radius: var(--shape-xl); background: color-mix(in srgb, var(--md-surface) 72%, transparent); color: var(--md-on-surface); }
 .device .icon { color: var(--md-on-surface-variant); }
 /* The name block and the status chips sit side by side when there is room; in a narrow card the chips drop to their own line. */
-.device-main { flex: 1 1 6rem; min-width: 0; display: flex; align-items: center; gap: 0.75rem; }
+.device-main { flex: 1 1 11rem; min-width: 0; display: flex; align-items: center; gap: 0.75rem; }
 .device-text { min-width: 0; display: grid; }
-.device-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-left: auto; }
+.device-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-left: auto; max-width: 100%; }
+.device-side button:not(.icon-btn) { height: 2.25rem; padding: 0 1rem; font-size: 0.875rem; }
 .device .meta { color: var(--md-on-surface-variant); font-size: 0.8125rem; }
 .card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .alert { display: flex; gap: 0.875rem; align-items: flex-start; padding: 1rem 1.25rem; margin-bottom: 1.25rem; border-radius: var(--shape-xl); background: var(--md-error-container); color: var(--md-on-error-container); }
@@ -255,17 +257,27 @@ tr.tamper .log-details { color: inherit; }
 .editor .tools { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
 .editor .tools .search { flex: 1 1 14rem; }
 .summary { color: var(--md-on-surface-variant); font-size: 0.875rem; }
-.savebar { position: fixed; z-index: 20; left: 50%; bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.5rem 0.5rem 1.5rem; border-radius: 2rem; background: var(--md-inverse-surface); color: var(--md-inverse-on-surface); box-shadow: 0 6px 24px rgb(0 0 0 / 0.3); translate: -50% 0; animation: rise 550ms var(--spring-spatial); }
-.savebar button.link { color: var(--md-inverse-primary); }
-.savebar .error { color: #ffb4ab; }
-@keyframes rise { from { translate: -50% 200%; opacity: 0; } }
-.savebar.leaving { pointer-events: none; animation: slide-off 420ms var(--spring-effects) forwards; }
-@keyframes slide-off { to { translate: -50% 220%; opacity: 0; } }
-@media (max-width: 52rem) { .savebar { bottom: 5.5rem; width: calc(100% - 2rem); } .savebar .grow { flex: 1; } }
-
-/* Snackbar. */
-.snackbar { position: fixed; z-index: 40; left: 50%; bottom: 1.5rem; max-width: min(34rem, calc(100% - 2rem)); display: flex; align-items: center; gap: 1rem; padding: 0.875rem 1.5rem; border-radius: var(--shape-lg); background: var(--md-inverse-surface); color: var(--md-inverse-on-surface); box-shadow: 0 6px 24px rgb(0 0 0 / 0.3); translate: -50% 0; animation: rise 550ms var(--spring-spatial); font-size: 0.9375rem; }
-@media (max-width: 52rem) { .snackbar { bottom: 5.5rem; } }
+/* The dock: toasts and the unsaved-changes bar are the same snackbar. Toasts stack above, the save bar stays at the bottom, and new toasts slide up from behind it. */
+:root { --toast-bg: var(--md-primary-container); --toast-fg: var(--md-on-primary-container); --toast-edge: color-mix(in srgb, var(--md-primary) 55%, transparent); }
+.dock { position: fixed; z-index: 40; left: 50%; bottom: 1.5rem; display: grid; width: min(34rem, calc(100% - 2rem)); translate: -50% 0; pointer-events: none; }
+@media (max-width: 52rem) { .dock { bottom: 5.5rem; } }
+.toasts { display: grid; }
+.dock-sticky { position: relative; z-index: 1; display: grid; }
+.dock-sticky:empty { display: none; }
+/* Every snackbar slides up from the bottom of the screen and back down to it. The wrapper opens and closes the room it takes (0fr to 1fr), so the items above move with it.
+   Later items paint over earlier ones and the save bar over all of them, so whatever is sliding passes under the items it crosses. */
+.snack { display: grid; grid-template-rows: 1fr; justify-items: center; animation: snack-grow 550ms var(--spring-spatial) backwards; }
+.snack.leaving { pointer-events: none; animation: snack-shrink 450ms var(--spring-effects) forwards; }
+.snackbar { min-height: 0; width: fit-content; max-width: 100%; margin-top: 0.5rem; display: flex; align-items: center; gap: 1rem; padding: 0.875rem 1.5rem; border-radius: 1.5rem; background: var(--toast-bg); color: var(--toast-fg); box-shadow: 0 0 0 1px var(--toast-edge), 0 6px 24px rgb(0 0 0 / 0.3); animation: snack-in 500ms cubic-bezier(0.05, 0.7, 0.1, 1) backwards; font-size: 0.9375rem; pointer-events: auto; }
+.snack.leaving > .snackbar { animation: snack-out 450ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.snackbar.sticky { width: 100%; padding: 0.5rem 0.5rem 0.5rem 1.5rem; gap: 0.75rem; }
+.snackbar.sticky .grow { flex: 1; }
+.snackbar.sticky button.link { color: var(--toast-fg); text-decoration: underline; }
+.snackbar.sticky .error { color: var(--md-error); font-weight: 600; }
+@keyframes snack-grow { from { grid-template-rows: 0fr; } }
+@keyframes snack-shrink { to { grid-template-rows: 0fr; } }
+@keyframes snack-in { from { translate: 0 100dvh; } }
+@keyframes snack-out { to { translate: 0 100dvh; } }
 
 /* Dialog. */
 dialog { width: min(28rem, calc(100% - 2rem)); padding: 1.5rem; border: 0; border-radius: var(--shape-xxl); background: var(--md-surface-container-high); color: var(--md-on-surface); box-shadow: 0 12px 40px rgb(0 0 0 / 0.35); }
@@ -273,6 +285,7 @@ dialog[open] { animation: pop 450ms var(--spring-spatial); }
 dialog::backdrop { background: rgb(0 0 0 / 0.4); animation: fade 250ms var(--spring-effects); }
 /* `.card dialog h2` too: dialogs are rendered inside cards, and `.card h2 { margin: 0 }` would otherwise win. */
 dialog h2, .card dialog h2 { margin: 0 0 1.25rem; }
+dialog.wide { width: min(40rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); }
 dialog .card-actions { justify-content: flex-end; margin-top: 1.5rem; }
 @keyframes pop { from { opacity: 0; transform: scale(0.85); } }
 @keyframes fade { from { opacity: 0; } }
@@ -330,6 +343,12 @@ button.danger.solid { background: var(--md-error); color: var(--md-on-error); }
 
 /* Offline PIN row in the policy settings card. */
 .pin-controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.pin-setting { row-gap: 0.75rem; }
+.pin-controls .chip { height: 2.5rem; border-radius: 1.25rem; padding: 0 1rem; }
+.pin-form { display: grid; gap: 1rem; }
+.pin-form p { margin: 0; }
+.pin-input { width: 100%; height: 4.5rem; text-align: center; font: 700 2rem ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.5em; padding-left: 0.5em; }
+.pin-input::placeholder { opacity: 0.4; }
 .pin-pill { display: inline-flex; align-items: center; height: 2.5rem; padding: 0 1.25rem; border-radius: 1.25rem; background: var(--md-surface-container-highest); font-size: 1.25rem; font-weight: 700; letter-spacing: 0.15em; }
 
 /* Device kinds. */
@@ -416,3 +435,31 @@ tr.tamper details.raw summary { color: inherit; }
 }
 .inline-switch { display: inline-flex; align-items: center; gap: 0.625rem; font-weight: 600; font-size: 0.9375rem; cursor: pointer; color: var(--md-on-surface-variant); }
 input, textarea { caret-color: var(--md-primary); }
+
+/* Timers: the per-app dialog in the policy editor, and the User page card. */
+.timers-body { display: grid; gap: 0.75rem; }
+.timers-body h3 { margin: 0.5rem 0 0; font-size: 1rem; }
+.timers-body input[type=number] { width: 7rem; }
+.timers-body input[type=text] { width: 12rem; }
+.window { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: var(--shape-lg); background: var(--md-surface-container); }
+.window .times { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.window small.warn-text { color: var(--md-error); }
+.days { display: flex; flex-wrap: wrap; gap: 2px; }
+.days label { position: relative; display: inline-flex; }
+.days input[type=checkbox] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.days span { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; height: 2rem; padding: 0 0.5rem; border-radius: 1rem; background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); font-size: 0.8125rem; font-weight: 600; transition: background-color var(--t-effects), color var(--t-effects); }
+.days input:checked + span { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.days input:focus-visible + span { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.app-table .c-timers button { max-width: 100%; height: auto; min-height: 2rem; padding: 0.25rem 0.75rem; font-size: 0.8125rem; text-align: left; white-space: normal; }
+.inline-fields { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.timers-card { gap: 1.5rem; }
+.timers-section { display: grid; gap: 0.5rem; }
+.timers-section h3 { margin: 0; }
+.timer-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 0; }
+.timer-row > div:first-child { display: grid; }
+.timer-row progress { flex: 1 0 100%; height: 0.5rem; accent-color: var(--md-primary); }
+.usage-value { display: flex; align-items: center; gap: 0.5rem; }
+.grant-form { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.grant-form select { min-width: 12rem; flex: 0 1 18rem; }
+.token .waiting { display: flex; align-items: center; gap: 0.5rem; }
+.token .waiting .loader { width: 0.875rem; height: 0.875rem; }

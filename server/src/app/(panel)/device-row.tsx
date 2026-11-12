@@ -1,5 +1,6 @@
 import { Icon } from "@/app/icons";
 import { ago, type DeviceCard } from "@/lib/panel";
+import { ForgetDeviceButton } from "./forget-device-button";
 import { RemoveDeviceButton } from "./remove-device-button";
 
 export function DeviceRow({ device: d, detail }: { device: DeviceCard; detail?: "os" }) {
@@ -21,7 +22,7 @@ export function DeviceRow({ device: d, detail }: { device: DeviceCard; detail?: 
       <div className="device-side">
         {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}
         <span className={d.online ? "chip ok" : "chip"}>{d.online && <span className="dot" />}{d.online ? "Online" : "Offline"}</span>
-        {d.removalRequestedAt === null && <RemoveDeviceButton deviceId={d.id} name={d.name} online={d.online} />}
+        {d.removalRequestedAt === null ? <RemoveDeviceButton deviceId={d.id} name={d.name} online={d.online} /> : <ForgetDeviceButton deviceId={d.id} name={d.name} />}
       </div>
     </div>
   );

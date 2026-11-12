@@ -21,12 +21,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
+ * A time window on some days. `mode: allow` (the default) means the app only works inside the window; `mode: block` means it is suspended inside the window. A window that ends at or before its start runs past midnight into the next day, and `days` names the day it starts on. Several schedules for one app combine: the app is blocked if any block window is open, or if it has allow windows and none is open. See RULES.md. 
  *
  * @param app 
  * @param days 
  * @param from 
  * @param to 
+ * @param mode Default allow.
  */
 @Serializable
 
@@ -42,10 +43,24 @@ data class ScheduleParams (
     val from: kotlin.String,
 
     @SerialName(value = "to")
-    val to: kotlin.String
+    val to: kotlin.String,
+
+    /* Default allow. */
+    @SerialName(value = "mode")
+    val mode: ScheduleParams.Mode? = null
 
 ) {
 
+    /**
+     * Default allow.
+     *
+     * Values: ALLOW,BLOCK
+     */
+    @Serializable
+    enum class Mode(val value: kotlin.String) {
+        @SerialName(value = "allow") ALLOW("allow"),
+        @SerialName(value = "block") BLOCK("block");
+    }
 
 }
 

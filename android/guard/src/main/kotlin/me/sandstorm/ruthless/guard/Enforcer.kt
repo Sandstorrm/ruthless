@@ -19,18 +19,19 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
     private val installed = InstalledApps(context)
 
     /**
-     * Brings every manageable app in line with [policy]. Only changes what differs, so it is cheap to call often.
+     * Brings every manageable app in line with [policy] and the [rules] (limits, schedules, grants). Only changes what
+     * differs, so it is cheap to call often.
      * Returns without doing anything when the Guard is not Device Owner.
      */
     @Synchronized
-    fun enforce(policy: EffectivePolicy) {
+    fun enforce(policy: EffectivePolicy, rules: RuleView? = null) {
         if (!owner.isOwner) {
             Log.w(TAG, "Not Device Owner, nothing enforced")
             return
         }
         applyInstallRestriction(policy.restrictions.blockInstalls && !installsOverridden())
         val apps = installed.list()
-        val desired = desiredStates(policy, apps, protectedPackages())
+        val desired = desiredStates(policy, apps, protectedPackages(), rules)
         val touched = HashSet(store.touchedPackages)
 
         // Apps we changed before that the policy no longer manages go back to normal.

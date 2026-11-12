@@ -5,6 +5,7 @@ import me.sandstorm.ruthless.core.policy.AppAccess
 import me.sandstorm.ruthless.core.policy.EffectivePolicy
 import me.sandstorm.ruthless.core.policy.appAccess
 import me.sandstorm.ruthless.core.policy.isManageable
+import me.sandstorm.ruthless.core.rules.RuleVerdict
 
 /** An installed app as the Enforcer sees it. No Android types, so the decision below is unit testable. */
 data class Candidate(val packageName: String, val hasLauncherIcon: Boolean, val isSystem: Boolean, val label: String = packageName)
@@ -19,12 +20,19 @@ enum class Desired {
     SUSPENDED,
 }
 
+/** What the rules say right now: the engine's [verdict], the apps with a running grant, and when to look again ([nextChangeAt], trusted ms). */
+data class RuleView(val verdict: RuleVerdict, val granted: Set<String>, val nextChangeAt: Long, val now: Long) {
+    /** Changes exactly when the desired state of some app can change, so the Enforcer is only run then. */
+    val signature: Any get() = Triple(verdict.blocked, verdict.restrictedDay, granted)
+}
+
 /**
- * Decides the desired state of every manageable app (schema/MERGE.md, "App access").
+ * Decides the desired state of every manageable app (schema/MERGE.md, "App access"; schema/RULES.md, "Precedence").
  * Apps in [protected] are never touched: the Guard itself and anything the tablet needs to stay usable.
- * Always-on apps only bypass timers and penalties, which do not exist yet, so they do not change anything here.
+ * A running grant makes an app [Desired.ALLOWED] whatever else blocks it. An app the policy blocks stays blocked, even
+ * if always-on. A limit, schedule or restricted day suspends the app (greyed, whatever `blockedBehaviour` says).
  */
-fun desiredStates(policy: EffectivePolicy, candidates: Collection<Candidate>, protected: Set<String>): Map<String, Desired> {
+fun desiredStates(policy: EffectivePolicy, candidates: Collection<Candidate>, protected: Set<String>, rules: RuleView? = null): Map<String, Desired> {
     val blocked = when (policy.blockedBehaviour) {
         SharedPolicy.BlockedBehaviour.HIDDEN -> Desired.HIDDEN
         SharedPolicy.BlockedBehaviour.GREYED -> Desired.SUSPENDED
@@ -33,7 +41,12 @@ fun desiredStates(policy: EffectivePolicy, candidates: Collection<Candidate>, pr
     for (c in candidates) {
         if (c.packageName in protected) continue
         if (!isManageable(policy, c.hasLauncherIcon, c.isSystem)) continue
-        result[c.packageName] = if (appAccess(policy, c.packageName) == AppAccess.BLOCKED) blocked else Desired.ALLOWED
+        result[c.packageName] = when {
+            rules != null && c.packageName in rules.granted -> Desired.ALLOWED
+            appAccess(policy, c.packageName) == AppAccess.BLOCKED -> blocked
+            rules?.verdict?.reasonFor(c.packageName) != null -> Desired.SUSPENDED
+            else -> Desired.ALLOWED
+        }
     }
     return result
 }

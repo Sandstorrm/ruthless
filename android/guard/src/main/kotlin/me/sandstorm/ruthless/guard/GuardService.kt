@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -24,9 +25,15 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import me.sandstorm.ruthless.core.command.CommandResult
 import me.sandstorm.ruthless.core.command.CommandRunner
+import me.sandstorm.ruthless.core.api.GuardJson
+import me.sandstorm.ruthless.core.model.AppParams
 import me.sandstorm.ruthless.core.model.Command
+import me.sandstorm.ruthless.core.model.GrantParams
+import me.sandstorm.ruthless.core.model.GrantState
+import me.sandstorm.ruthless.core.rules.BlockReason
 
 private const val TAG = "GuardService"
 private const val CHANNEL = "guard"
@@ -34,6 +41,11 @@ private const val NOTIFICATION_ID = 1
 private const val SYNC_INTERVAL_MS = 5 * 60 * 1000L
 private const val LIVE_RETRY_MIN_MS = 2_000L
 private const val LIVE_RETRY_MAX_MS = 60_000L
+/** How often the timer loop reads usage while the screen is on and when it is off. It also wakes at the moment a limit, grant or schedule ends. */
+private const val TIMER_POLL_MS = 3_000L
+private const val TIMER_IDLE_MS = 60_000L
+/** A grant can last at most a day. */
+private const val MAX_GRANT_MINUTES = 24 * 60
 
 /**
  * Foreground service that keeps the Guard alive. It enforces the cached policy straight away, then syncs with the
@@ -46,6 +58,7 @@ class GuardService : Service() {
     private val enforceNow = Channel<Unit>(Channel.CONFLATED)
     private val liveNow = Channel<Unit>(Channel.CONFLATED)
     private val overrideChanged = Channel<Unit>(Channel.CONFLATED)
+    private val timerKick = Channel<Unit>(Channel.CONFLATED)
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private lateinit var sync: GuardSync
     private lateinit var collectors: EventCollectors
@@ -68,16 +81,23 @@ class GuardService : Service() {
         started = true
         sync = GuardSync(applicationContext)
         val store = GuardStore(applicationContext)
-        runner = CommandRunner(store.ackLedger, mapOf("sync_policy" to ::syncPolicy))
+        runner = CommandRunner(
+            store.ackLedger,
+            mapOf("sync_policy" to ::syncPolicy, "grant_app" to ::grantApp, "extend_grant" to ::extendGrant, "revoke_grant" to ::revokeGrant),
+            now = { GuardClock.now(applicationContext) },
+        )
         live = LiveChannel(store, onSignal = { syncNow.trySend(Unit) }, onCommand = { commands.trySend(it) })
         sync.grantOwnPermissions()
         watchNetwork()
         collectors = EventCollectors(this).also {
             it.onPackagesChanged = { enforceNow.trySend(Unit) }
+            it.onScreenOn = { timerKick.trySend(Unit) }
+            it.onUsage = sync.rules::count
             it.start()
         }
         scope.launch { runEnforceLoop() }
         scope.launch { runOverrideLoop() }
+        scope.launch { runTimerLoop() }
         scope.launch { runSyncLoop() }
         scope.launch { runLiveLoop() }
         scope.launch { runCommandLoop() }
@@ -102,6 +122,36 @@ class GuardService : Service() {
                 if (left <= 0) break
                 // A new override while waiting restarts the wait; otherwise enforce again once this one ends.
                 withTimeoutOrNull(left + 250) { overrideChanged.receive() }
+            }
+        }
+    }
+
+    /**
+     * Counts foreground time and enforces the limits, schedules and grants. It reads usage every few seconds while the
+     * screen is on, and also wakes at the exact moment the rules next change (a limit running out, a grant ending, a
+     * window opening), so an app closes on time. It only enforces again when what the rules say has changed.
+     */
+    private suspend fun runTimerLoop() {
+        val power = getSystemService(PowerManager::class.java)
+        var previous: Map<String, BlockReason> = emptyMap()
+        while (scope.isActive) {
+            try {
+                collectors.pollUsage()
+                val view = sync.rules.view()
+                if (view != null) {
+                    if (view.signature != sync.lastEnforced) {
+                        sync.enforceCached()
+                        view.verdict.blocked.filter { (app, reason) -> previous[app] != reason && app !in view.granted }
+                            .forEach { (app, reason) -> EventLog.record(this, "rule_blocked", "package" to app, "reason" to reason.name.lowercase()) }
+                    }
+                    previous = view.verdict.blocked
+                }
+                val cap = if (power.isInteractive) TIMER_POLL_MS else TIMER_IDLE_MS
+                val untilChange = view?.let { it.nextChangeAt - it.now } ?: cap
+                withTimeoutOrNull((untilChange + 50).coerceIn(100, cap)) { timerKick.receive() }
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Timer loop failed", e)
+                delay(TIMER_POLL_MS)
             }
         }
     }
@@ -146,6 +196,47 @@ class GuardService : Service() {
         is SyncOutcome.Offline -> CommandResult.failed("Could not reach the server: ${outcome.reason}")
         SyncOutcome.Unauthorized -> CommandResult.failed("The server refused this device's token")
         SyncOutcome.NotPaired -> CommandResult.failed("Not paired")
+    }
+
+    private fun grantParams(command: Command): GrantParams? = try {
+        command.params?.let { GuardJson.decodeFromJsonElement<GrantParams>(it) }?.takeIf { it.app.isNotBlank() && it.minutes in 1..MAX_GRANT_MINUTES }
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+
+    /** `grant_app`: the app is accessible for the minutes given, from now, whatever blocks it. */
+    private fun grantApp(command: Command): CommandResult {
+        val p = grantParams(command) ?: return CommandResult.rejected("grant_app needs an app and minutes from 1 to $MAX_GRANT_MINUTES")
+        grantChanged("start", sync.rules.startGrant(p.app, p.minutes), p.minutes)
+        return CommandResult.done("${p.app} allowed for ${p.minutes} minutes")
+    }
+
+    /** `extend_grant`: adds minutes to a grant that is running. */
+    private fun extendGrant(command: Command): CommandResult {
+        val p = grantParams(command) ?: return CommandResult.rejected("extend_grant needs an app and minutes from 1 to $MAX_GRANT_MINUTES")
+        val grant = sync.rules.extendGrant(p.app, p.minutes) ?: return CommandResult.failed("No grant is running for ${p.app}")
+        grantChanged("extend", grant, p.minutes)
+        return CommandResult.done("${p.app} extended by ${p.minutes} minutes")
+    }
+
+    /** `revoke_grant`: ends the grant now, and the app closes. Done even when none was running. */
+    private fun revokeGrant(command: Command): CommandResult {
+        val app = try {
+            command.params?.let { GuardJson.decodeFromJsonElement<AppParams>(it) }?.app?.takeIf { it.isNotBlank() }
+        } catch (e: IllegalArgumentException) {
+            null
+        } ?: return CommandResult.rejected("revoke_grant needs an app")
+        val was = sync.rules.revokeGrant(app)
+        if (was) grantChanged("revoke", GrantState(app, 0), 0)
+        return CommandResult.done(if (was) "$app grant ended" else "No grant was running for $app")
+    }
+
+    /** Logs the change, enforces it right away, and tells the server what is running (after the ack, so it does not wait on the network). */
+    private fun grantChanged(action: String, grant: GrantState, minutes: Int) {
+        EventLog.record(this, "grant", "action" to action, "package" to grant.app, "minutes" to minutes, "endsAt" to grant.endsAt)
+        sync.enforceCached()
+        timerKick.trySend(Unit)
+        scope.launch { sync.reportTimersNow() }
     }
 
     private fun watchNetwork() {

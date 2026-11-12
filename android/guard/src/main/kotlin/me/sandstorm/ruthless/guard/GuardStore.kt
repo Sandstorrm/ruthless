@@ -4,7 +4,12 @@ import android.content.Context
 import android.content.SharedPreferences
 import me.sandstorm.ruthless.core.api.GuardJson
 import me.sandstorm.ruthless.core.command.AckLedger
+import kotlinx.serialization.encodeToString
+import me.sandstorm.ruthless.core.model.GrantState
 import me.sandstorm.ruthless.core.model.PolicyBundle
+import me.sandstorm.ruthless.core.model.TimersReply
+import me.sandstorm.ruthless.core.rules.TrustedClock
+import me.sandstorm.ruthless.core.rules.UsageState
 
 data class Pairing(val serverUrl: String, val deviceId: String, val userId: String, val deviceToken: String)
 
@@ -19,6 +24,24 @@ class GuardStore(context: Context) {
 
     /** The command acks this Guard gave and whether each went out (see [AckLedger]). */
     val ackLedger = AckLedger({ prefs.getString("command_acks", null) }, { prefs.edit().putString("command_acks", it).apply() })
+
+    /** The trusted clock's anchor (see [GuardClock]). */
+    val trustedClock = TrustedClock({ prefs.getString("trusted_clock", null) }, { prefs.edit().putString("trusted_clock", it).apply() })
+
+    /** Foreground time per app for the current counting day on this device, and how far it has been counted. */
+    var usage: UsageState
+        get() = prefs.getString("usage", null)?.let { runCatching { GuardJson.decodeFromString<UsageState>(it) }.getOrNull() } ?: UsageState()
+        set(v) { prefs.edit().putString("usage", GuardJson.encodeToString(v)).apply() }
+
+    /** Timed grants. Ended ones are dropped whenever the list is rewritten. */
+    var grants: List<GrantState>
+        get() = prefs.getString("grants", null)?.let { runCatching { GuardJson.decodeFromString<List<GrantState>>(it) }.getOrNull() } ?: emptyList()
+        set(v) { prefs.edit().putString("grants", GuardJson.encodeToString(v)).apply() }
+
+    /** What the User's other devices last reported for a day. Only used while its `day` is the current one. */
+    var othersUsage: TimersReply?
+        get() = prefs.getString("others_usage", null)?.let { runCatching { GuardJson.decodeFromString<TimersReply>(it) }.getOrNull() }
+        set(v) { prefs.edit().apply { if (v == null) remove("others_usage") else putString("others_usage", GuardJson.encodeToString(v)) }.apply() }
 
     var pairing: Pairing?
         get() {
@@ -53,7 +76,8 @@ class GuardStore(context: Context) {
 
     /** Forgets the pairing, the policy and the hidden-app list, for removal. After this the Guard enforces nothing. */
     fun forgetEverything() {
-        prefs.edit().remove("server_url").remove("device_id").remove("user_id").remove("device_token").remove("bundle").remove("touched").apply()
+        prefs.edit().remove("server_url").remove("device_id").remove("user_id").remove("device_token").remove("bundle").remove("touched")
+            .remove("usage").remove("grants").remove("others_usage").remove("trusted_clock").apply()
     }
 
     /** Packages the Enforcer has hidden or suspended, so it can undo them when the policy no longer blocks them. */

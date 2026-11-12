@@ -53,3 +53,18 @@ export function forgetExpiredRemovals(db: Db, now = Date.now()): string[] {
     return due;
   });
 }
+
+/**
+ * The admin gives up waiting for a device that was asked to remove itself: it is forgotten now, as if the 24 hours had
+ * passed. Its token dies and its logs stay. Returns false when no removal is pending for it.
+ */
+export function forgetPendingNow(db: Db, deviceId: string, now = Date.now()): boolean {
+  return db.transaction((tx) => {
+    const d = tx.select().from(devices).where(eq(devices.id, deviceId)).get();
+    if (!d || d.removedAt !== null || d.removalRequestedAt === null) return false;
+    tx.update(devices).set({ removedAt: now }).where(eq(devices.id, deviceId)).run();
+    tx.update(tokens).set({ revokedAt: now }).where(and(eq(tokens.deviceId, deviceId), isNull(tokens.revokedAt))).run();
+    serverLog(tx, deviceId, "device_forgotten", { reason: "admin" }, now);
+    return true;
+  });
+}

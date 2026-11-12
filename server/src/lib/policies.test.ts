@@ -1,7 +1,7 @@
 import { pbkdf2Sync } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/db";
-import { buildBundle, createUser, ensureSharedPolicy, getSharedPolicy, getUserPolicy, setSharedPolicy, setUserPolicy } from "./policies";
+import { buildBundle, createUser, ensureSharedPolicy, getSharedPolicy, getUserPolicy, setPin, setSharedPolicy, setUserPolicy } from "./policies";
 
 let db: Db;
 beforeEach(() => {
@@ -71,5 +71,35 @@ describe("bundle PIN handling", () => {
     expect(buildBundle(db, u.id)!.pinHash!.salt).toBe(s1);
     setUserPolicy(db, u.id, { pin: "3333" });
     expect(buildBundle(db, u.id)!.pinHash!.salt).not.toBe(s1);
+  });
+
+  it("setPin changes only the PIN", () => {
+    const u = createUser(db, "Ada");
+    setUserPolicy(db, u.id, { showSystemApps: true, alwaysOnApps: ["a"] });
+    expect(setPin(db, u.id, "2222")).toBe(true);
+    expect(getUserPolicy(db, u.id)).toMatchObject({ pin: "2222", showSystemApps: true, alwaysOnApps: ["a"] });
+    expect(setPin(db, "nope", "2222")).toBe(false);
+  });
+
+  it("clearing a User's PIN falls back to the shared one, and clearing that leaves none", () => {
+    const u = createUser(db, "Ada");
+    setPin(db, "shared", "1111");
+    setPin(db, u.id, "2222");
+    const own = buildBundle(db, u.id)!.pinHash!;
+    expect(setPin(db, u.id, null)).toBe(true);
+    expect(getUserPolicy(db, u.id)!.pin).toBeUndefined();
+    const back = buildBundle(db, u.id)!.pinHash!;
+    expect(back.salt).not.toBe(own.salt); // The shared PIN's hash.
+    setPin(db, "shared", null);
+    expect(getSharedPolicy(db).pin).toBeUndefined();
+    expect(buildBundle(db, u.id)!.pinHash).toBeNull();
+  });
+
+  it("a cleared shared PIN leaves a User's own PIN working", () => {
+    const u = createUser(db, "Ada");
+    setPin(db, "shared", "1111");
+    setPin(db, u.id, "2222");
+    setPin(db, "shared", null);
+    expect(buildBundle(db, u.id)!.pinHash).not.toBeNull();
   });
 });

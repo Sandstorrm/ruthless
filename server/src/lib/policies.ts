@@ -95,6 +95,22 @@ export function setUserPolicy(db: Db, userId: string, input: UserPolicyInput): U
   return getUserPolicy(db, userId);
 }
 
+/**
+ * Sets or clears the offline PIN and leaves the rest of the policy as it is. [scope] is "shared" or a User id.
+ * Clearing a User's PIN makes their devices use the shared one, if there is one; clearing the shared PIN leaves
+ * Users who have their own. Returns false when the User does not exist. Online devices are told to sync.
+ */
+export function setPin(db: Db, scope: string, pin: string | null): boolean {
+  const row = readRow(db, scope);
+  if (!row) return false;
+  const { pin: _old, ...rest } = row.doc;
+  void _old;
+  const doc = pin === null ? rest : { ...rest, pin };
+  if (scope === SHARED) setSharedPolicy(db, doc as SharedPolicyInput);
+  else setUserPolicy(db, scope, doc as UserPolicyInput);
+  return true;
+}
+
 /** What a device receives: both documents unmerged, the PIN replaced by its hash. */
 export function buildBundle(db: Db, userId: string): PolicyBundle | undefined {
   const user = db.select().from(users).where(eq(users.id, userId)).get();

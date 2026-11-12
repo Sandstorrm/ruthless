@@ -88,8 +88,8 @@ object EventLog {
     @Volatile private var writer: LogWriter? = null
 
     fun get(context: Context): LogWriter = writer ?: synchronized(this) {
-        // The wall clock for now. Plan step 13 swaps in boot-relative time.
-        writer ?: LogWriter(SqliteLogStore(context.applicationContext), System::currentTimeMillis, SystemClock::elapsedRealtime).also { writer = it }
+        // Entries are stamped with the trusted clock, so a clock set back offline does not put them out of order.
+        writer ?: LogWriter(SqliteLogStore(context.applicationContext), { GuardClock.now(context.applicationContext) }, SystemClock::elapsedRealtime).also { writer = it }
     }
 
     /**

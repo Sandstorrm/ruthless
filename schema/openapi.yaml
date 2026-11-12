@@ -65,6 +65,27 @@ paths:
       responses:
         "204": { description: Stored. }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/device/timers:
+    put:
+      operationId: reportTimers
+      summary: Report today's app usage and the running timed grants.
+      description: |
+        Sent on every sync and after a grant command. Replaces what the server holds for this device. The answer
+        carries what the User's other devices have used on the same `day`, which the Guard adds to its own count when it
+        enforces a daily limit (daily limits are shared across a User's devices).
+      security: [{ deviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TimersReport" }
+      responses:
+        "200":
+          description: Stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TimersReply" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /v1/device/unregister:
     post:
       operationId: unregisterDevice
@@ -198,7 +219,7 @@ components:
             Capability ids. Free strings, so a new Guard can report new ones without a schema change.
             Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
             offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
-            current_app, app_inventory, block_installs.
+            current_app, app_inventory, block_installs, timed_grants.
     LiveMessage:
       type: object
       description: |
@@ -419,9 +440,16 @@ components:
         minutes: { type: integer, minimum: 0 }
     ScheduleParams:
       type: object
+      description: |
+        A time window on some days. `mode: allow` (the default) means the app only works inside the window;
+        `mode: block` means it is suspended inside the window. A window that ends at or before its start runs past
+        midnight into the next day, and `days` names the day it starts on. Several schedules for one app combine:
+        the app is blocked if any block window is open, or if it has allow windows and none is open.
+        See RULES.md.
       required: [app, days, from, to]
       properties:
         app: { type: string }
+        mode: { type: string, enum: [allow, block], description: "Default allow." }
         days:
           type: array
           items: { type: integer, minimum: 1, maximum: 7, description: "ISO weekday, 1 = Monday." }
@@ -454,6 +482,39 @@ components:
       properties:
         minutes: { type: integer, minimum: 1 }
 
+    # ---- timers ----
+    GrantState:
+      type: object
+      description: A timed grant that is running on a device.
+      required: [app, endsAt]
+      properties:
+        app: { type: string }
+        endsAt: { type: integer, format: int64, description: "When the grant ends, epoch ms by the device's trusted clock." }
+    TimersReport:
+      type: object
+      required: [day, usageMs, grants]
+      properties:
+        day:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: The daily counting period `usageMs` belongs to, named by the date it started on (see RULES.md).
+        usageMs:
+          type: object
+          additionalProperties: { type: integer, format: int64, minimum: 0 }
+          description: Foreground time per app id on this device during `day`.
+        grants:
+          type: array
+          items: { $ref: "#/components/schemas/GrantState" }
+    TimersReply:
+      type: object
+      required: [day, othersMs]
+      properties:
+        day: { type: string, description: "The `day` this answer is for." }
+        othersMs:
+          type: object
+          additionalProperties: { type: integer, format: int64, minimum: 0 }
+          description: Per app, what the User's other devices last reported for the same `day`.
+
     # ---- commands ----
     Command:
       type: object
@@ -461,6 +522,9 @@ components:
         A live action sent to a device. The device acknowledges each one by id.
         Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
         extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
+        `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
+        `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
+        (done even if there is none).
       required: [id, type, issuedAt]
       properties:
         id: { type: string, description: Unique per command. The ack echoes it. }
@@ -528,7 +592,7 @@ components:
           description: |
             Known types: heartbeat, boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
             charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
-            command_ack, setup, installs_override, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is.
+            command_ack, setup, installs_override, grant, rule_blocked, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is.
         data:
           $ref: "#/components/schemas/Params"
         prevHash:

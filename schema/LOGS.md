@@ -51,8 +51,10 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `setup` | `version`, `deviceId`, `userId`, `osVersion`. Written when the Guard pairs, so a tablet that is set up again shows a fresh start in its history. |
 | `removal_started` | `version`. The hidden removal screen began removing the Guard. Uploaded, with the unregister call, before anything is undone. |
 | `removal_requested` | `online` (bool). Written by the server, not the Guard, when the admin asks for the device to be removed. Outside the hash chain: its `seq` is negative. |
-| `device_forgotten` | `reason` (`no_reconnect`). Written by the server when a device asked to remove itself did not reconnect within 24 hours. Same negative `seq`. |
+| `device_forgotten` | `reason` (`no_reconnect`, or `admin` when the admin used Remove now). Written by the server when a device asked to remove itself did not reconnect within 24 hours, or the admin stopped waiting. Same negative `seq`. |
 | `installs_override` | `durationMs`: the PIN screen lifted Block installs for that long |
+| `grant` | `action` (`start`, `extend`, `revoke`), `package`, `minutes` (0 for a revoke), `endsAt` (trusted epoch ms; 0 for a revoke). A timed grant changed, from a command. |
+| `rule_blocked` | `package`, `reason` (`daily_limit`, `schedule`, `restricted_day`). A rule just began blocking the app. |
 | `tamper` | `kind` plus details, below |
 
 `tamper` kinds:

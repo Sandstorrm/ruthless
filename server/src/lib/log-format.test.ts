@@ -15,6 +15,14 @@ describe("describeEvent", () => {
     expect(describeEvent("installs_override", { durationMs: 300_000 }, app).summary).toBe("Block installs lifted from the PIN screen for 5 min");
   });
 
+  it("describes timed grants and rule blocks", () => {
+    expect(describeEvent("grant", { action: "start", package: "com.duolingo", minutes: 15, endsAt: 1 }, app).summary).toBe("Duolingo allowed for 15 min");
+    expect(describeEvent("grant", { action: "extend", package: "com.duolingo", minutes: 5, endsAt: 1 }, app).summary).toBe("Duolingo extended by 5 min");
+    expect(describeEvent("grant", { action: "revoke", package: "com.duolingo", minutes: 0, endsAt: 0 }, app).summary).toBe("Duolingo grant ended early");
+    expect(describeEvent("rule_blocked", { package: "com.duolingo", reason: "daily_limit" }, app).summary).toBe("Duolingo blocked by its daily limit");
+    expect(describeEvent("rule_blocked", { package: "com.duolingo", reason: "schedule" }, app).summary).toBe("Duolingo blocked by its schedule");
+  });
+
   it("describes command results and marks failures bad", () => {
     expect(describeEvent("command_ack", { type: "sync_policy", status: "done", detail: "Policy already up to date" }, app)).toMatchObject({ tone: "info", summary: "Ran sync policy: Policy already up to date" });
     expect(describeEvent("command_ack", { type: "find_it", status: "rejected", detail: "This Guard does not support find_it." }, app)).toMatchObject({ tone: "bad", summary: "find it rejected: This Guard does not support find_it." });

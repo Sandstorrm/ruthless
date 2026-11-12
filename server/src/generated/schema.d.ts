@@ -63,6 +63,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/device/timers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Report today's app usage and the running timed grants.
+         * @description Sent on every sync and after a grant command. Replaces what the server holds for this device. The answer
+         *     carries what the User's other devices have used on the same `day`, which the Guard adds to its own count when it
+         *     enforces a daily limit (daily limits are shared across a User's devices).
+         *
+         */
+        put: operations["reportTimers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/device/unregister": {
         parameters: {
             query?: never;
@@ -204,7 +227,7 @@ export interface components {
             /** @description Capability ids. Free strings, so a new Guard can report new ones without a schema change.
              *     Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
              *     offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
-             *     current_app, app_inventory, block_installs.
+             *     current_app, app_inventory, block_installs, timed_grants.
              *      */
             features: string[];
         };
@@ -361,8 +384,19 @@ export interface components {
             app: string;
             minutes: number;
         };
+        /** @description A time window on some days. `mode: allow` (the default) means the app only works inside the window;
+         *     `mode: block` means it is suspended inside the window. A window that ends at or before its start runs past
+         *     midnight into the next day, and `days` names the day it starts on. Several schedules for one app combine:
+         *     the app is blocked if any block window is open, or if it has allow windows and none is open.
+         *     See RULES.md.
+         *      */
         ScheduleParams: {
             app: string;
+            /**
+             * @description Default allow.
+             * @enum {string}
+             */
+            mode?: "allow" | "block";
             days: number[];
             from: string;
             to: string;
@@ -385,9 +419,38 @@ export interface components {
         SubtractTimeParams: {
             minutes: number;
         };
+        /** @description A timed grant that is running on a device. */
+        GrantState: {
+            app: string;
+            /**
+             * Format: int64
+             * @description When the grant ends, epoch ms by the device's trusted clock.
+             */
+            endsAt: number;
+        };
+        TimersReport: {
+            /** @description The daily counting period `usageMs` belongs to, named by the date it started on (see RULES.md). */
+            day: string;
+            /** @description Foreground time per app id on this device during `day`. */
+            usageMs: {
+                [key: string]: number;
+            };
+            grants: components["schemas"]["GrantState"][];
+        };
+        TimersReply: {
+            /** @description The `day` this answer is for. */
+            day: string;
+            /** @description Per app, what the User's other devices last reported for the same `day`. */
+            othersMs: {
+                [key: string]: number;
+            };
+        };
         /** @description A live action sent to a device. The device acknowledges each one by id.
          *     Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
          *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
+         *     `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
+         *     `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
+         *     (done even if there is none).
          *      */
         Command: {
             /** @description Unique per command. The ack echoes it. */
@@ -445,7 +508,7 @@ export interface components {
             bootElapsedMs?: number;
             /** @description Known types: heartbeat, boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
              *     charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
-             *     command_ack, setup, installs_override, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is.
+             *     command_ack, setup, installs_override, grant, rule_blocked, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is.
              *      */
             type: string;
             data: components["schemas"]["Params"];
@@ -561,6 +624,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    reportTimers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimersReport"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimersReply"];
+                };
             };
             401: components["responses"]["Unauthorized"];
         };

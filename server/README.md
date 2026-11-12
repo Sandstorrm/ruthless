@@ -46,6 +46,7 @@ Device endpoints (the Guard protocol, from `schema/openapi.yaml`), authenticated
 - `PUT /v1/device/capabilities`
 - `PUT /v1/device/apps`: replaces the apps this device reported (id, label, launchable, system). The panel uses them for names and pickers.
 - `GET /v1/policy`
+- `PUT /v1/device/timers`: the day's usage per app and the running timed grants. The answer holds what the User's other devices used on the same day, for shared daily limits (`src/lib/timers.ts`).
 - `GET /v1/live`: WebSocket. The server sends queued commands as `{"type":"command","command":{...}}`, and the Guard answers with `{"type":"ack","ack":{...}}`. Saving a policy or PIN queues `sync_policy` for the User's online devices; the Guard then pulls `/v1/policy`. Offline devices get none and pull when they connect. `POST /v1/commands/ack` is the fallback for acks (`src/lib/commands.ts`). Pings every 30 seconds (`src/lib/live.ts`). The Guard's 5 minute pull stays as the fallback.
 - `POST /v1/logs`: stores uploaded log entries and checks the hash chain (`src/lib/logs.ts`, rules in `schema/LOGS.md`). Gaps and breaks are stored and flagged, never rejected.
 
@@ -53,7 +54,10 @@ Admin endpoints under `/api/admin`, authenticated by session cookie (panel) or `
 
 - `GET /status`, `POST /setup`, `POST /login`, `POST /logout`
 - `GET`, `POST /users`; `GET /users/{id}` (includes the merged policy); `POST /users/{id}/pairing-tokens` (optional body `deviceName` and `deviceIcon`: `phone`, `tablet`, `laptop` or `desktop`; the device that pairs gets them, with `tablet` as the default icon)
+- `PUT`, `DELETE /policy/shared/pin` and `/policy/users/{id}/pin` (body `{pin}` for PUT): set or clear only the PIN. Clearing a User's PIN makes their devices use the shared one
+- `POST /devices/{id}/forget`: "Remove now" for a device whose removal is pending; it is forgotten at once
 - `GET /devices`
+- `GET /users/{id}/timers`: usage today per app and running grants, as the devices last reported; `POST /users/{id}/grants` (body `{action: start|extend|revoke, app, minutes}`) queues `grant_app`, `extend_grant` or `revoke_grant` for each of the User's devices that report `timed_grants`
 - `GET /apps?userId=`: apps reported by the User's devices (all devices without `userId`), by name
 - `GET /logs?userId=&deviceId=&type=&q=&since=&before=&limit=`: entries newest first, plus the chain flags
 - `GET`, `PUT /policy/shared`; `GET`, `PUT /policy/users/{id}` (a PUT replaces the whole document; the server assigns `version`)

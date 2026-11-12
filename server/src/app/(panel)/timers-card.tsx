@@ -1,0 +1,139 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useToast } from "@/app/toast";
+import { DEFAULT_QUICK_GRANTS } from "@/lib/timer-rules";
+import type { UserTimers } from "@/lib/timers";
+
+interface AppRow {
+  id: string;
+  label: string;
+}
+
+const MIN = 60_000;
+
+/** "12 min", "1 h 5 min", "45 s". */
+function span(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.ceil(s / 60);
+  return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+}
+
+/**
+ * What is running for a User now: timed grants (with extend and end), time used today against each daily limit,
+ * and buttons to grant an app for a while. A grant goes to all of the User's devices, as their limits are shared.
+ */
+export function TimersCard({ userId, apps, limits, quick, initial, canGrant }: {
+  userId: string;
+  apps: AppRow[];
+  /** Daily limit in minutes per app id, from the User's effective policy. */
+  limits: Record<string, number>;
+  /** Quick grant minutes per app id, from the User's effective policy. */
+  quick: Record<string, number[]>;
+  initial: UserTimers;
+  canGrant: boolean;
+}) {
+  const toast = useToast();
+  const [data, setData] = useState(initial);
+  const [now, setNow] = useState(() => Date.now());
+  const [app, setApp] = useState(apps[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const label = useCallback((id: string) => apps.find((a) => a.id === id)?.label ?? id, [apps]);
+
+  const refresh = useCallback(async () => {
+    const res = await fetch(`/api/admin/users/${userId}/timers`, { cache: "no-store" });
+    if (res.ok) setData(await res.json());
+  }, [userId]);
+
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const poll = setInterval(refresh, 10_000);
+    return () => { clearInterval(tick); clearInterval(poll); };
+  }, [refresh]);
+
+  async function send(body: { action: "start" | "extend" | "revoke"; app: string; minutes?: number }) {
+    setBusy(true);
+    const res = await fetch(`/api/admin/users/${userId}/grants`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    setBusy(false);
+    if (res.ok) {
+      const { sent } = (await res.json()) as { sent: { online: boolean }[] };
+      const offline = sent.filter((s) => !s.online).length;
+      toast(offline ? `Sent to ${sent.length - offline} online, ${offline} offline (they get it only if they reconnect within 2 minutes).` : `Sent to ${sent.length} ${sent.length === 1 ? "device" : "devices"}.`);
+      // The device reports back after it has acted.
+      setTimeout(refresh, 1500);
+      setTimeout(refresh, 4000);
+    } else {
+      toast((await res.json().catch(() => null))?.message ?? "Could not send the command.");
+    }
+  }
+
+  // One row per app: the latest end among the devices.
+  const grants = new Map<string, number>();
+  for (const d of data.devices) for (const g of d.grants) grants.set(g.app, Math.max(grants.get(g.app) ?? 0, g.endsAt));
+  const running = [...grants].filter(([, endsAt]) => endsAt > now).sort((a, b) => a[1] - b[1]);
+
+  const used = Object.entries(data.usageMs).filter(([id, ms]) => ms >= MIN || id in limits).sort((a, b) => b[1] - a[1]);
+  const reported = data.devices.length > 0;
+  const minutes = quick[app]?.length ? quick[app] : DEFAULT_QUICK_GRANTS;
+
+  return (
+    <section className="card timers-card">
+      <div className="timers-section">
+        <h3>Running grants</h3>
+        {running.length === 0 && <p className="muted">No app has extra time right now.</p>}
+        {running.map(([id, endsAt]) => (
+          <div className="timer-row" key={id}>
+            <div><strong>{label(id)}</strong><small className="muted">{span(endsAt - now)} left</small></div>
+            <div className="card-actions">
+              <button type="button" className="secondary" disabled={busy} onClick={() => send({ action: "extend", app: id, minutes: 5 })}>+5 min</button>
+              <button type="button" className="secondary" disabled={busy} onClick={() => send({ action: "extend", app: id, minutes: 15 })}>+15 min</button>
+              <button type="button" className="danger" disabled={busy} onClick={() => send({ action: "revoke", app: id })}>End now</button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="timers-section">
+        <h3>Give extra time</h3>
+        {!canGrant ? (
+          <p className="muted">None of this User&apos;s devices report timed grants yet. Update the Guard on them.</p>
+        ) : apps.length === 0 ? (
+          <p className="muted">No apps yet. They appear after a paired device syncs.</p>
+        ) : (
+          <div className="grant-form">
+            <select aria-label="App to grant" value={app} onChange={(e) => setApp(e.target.value)}>
+              {apps.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+            </select>
+            <div className="card-actions">
+              {minutes.map((m) => <button key={m} type="button" disabled={busy || !app} onClick={() => send({ action: "start", app, minutes: m })}>{m} min</button>)}
+            </div>
+          </div>
+        )}
+        <small className="muted">The app works for that long whatever blocks it, then closes at once. It goes to all of {`this User's`} devices.</small>
+      </div>
+
+      <div className="timers-section">
+        <h3>Used today</h3>
+        {!reported ? <p className="muted">No device has reported usage yet.</p> : used.length === 0 ? <p className="muted">Nothing used yet today.</p> : (
+          <div className="usage-list">
+            {used.map(([id, ms]) => {
+              const limit = limits[id];
+              const out = limit !== undefined && ms >= limit * MIN;
+              return (
+                <div className="timer-row" key={id}>
+                  <div><strong>{label(id)}</strong></div>
+                  <div className="usage-value">
+                    <span>{span(ms)}{limit !== undefined && <> of {limit} min</>}</span>
+                    {out && <span className="chip bad">Out of time</span>}
+                  </div>
+                  {limit !== undefined && <progress max={Math.max(limit * MIN, 1)} value={Math.min(ms, limit * MIN)} aria-label={`${label(id)} used`} />}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {data.devices.length > 0 && <small className="muted">Counted across {data.devices.length} {data.devices.length === 1 ? "device" : "devices"}, as the devices last reported.</small>}
+      </div>
+    </section>
+  );
+}

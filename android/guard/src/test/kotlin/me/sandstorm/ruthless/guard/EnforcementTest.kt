@@ -3,6 +3,8 @@ package me.sandstorm.ruthless.guard
 import me.sandstorm.ruthless.core.model.SharedPolicy
 import me.sandstorm.ruthless.core.model.UserPolicy
 import me.sandstorm.ruthless.core.policy.mergePolicy
+import me.sandstorm.ruthless.core.rules.BlockReason
+import me.sandstorm.ruthless.core.rules.RuleVerdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -53,5 +55,42 @@ class EnforcementTest {
     @Test fun anEmptyOrShortAppListNeverRestoresBlockedApps() {
         assertEquals(emptyList<String>(), restorable(touched = setOf("a", "b"), listed = emptySet(), managed = emptySet()))
         assertEquals(listOf("b"), restorable(touched = setOf("a", "b"), listed = setOf("a", "b"), managed = setOf("a")))
+    }
+
+    private fun view(blocked: Map<String, BlockReason> = emptyMap(), granted: Set<String> = emptySet(), alwaysOn: Set<String> = emptySet(), restricted: Boolean = false) =
+        RuleView(RuleVerdict(blocked, alwaysOn, restricted, null), granted, nextChangeAt = 0, now = 0)
+
+    @Test fun aLimitSuspendsAnAllowedAppEvenWhenBlockedAppsAreHidden() {
+        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST)) // Hidden is the default behaviour.
+        val d = desiredStates(p, apps, setOf("guard"), view(blocked = mapOf("a" to BlockReason.DAILY_LIMIT)))
+        assertEquals(Desired.SUSPENDED, d["a"])
+        assertEquals(Desired.ALLOWED, d["b"])
+    }
+
+    @Test fun aGrantBeatsAPolicyBlockAndALimit() {
+        val p = policy(SharedPolicy(version = 1, apps = setOf("a"))) // Whitelist: b is blocked.
+        val d = desiredStates(p, apps, setOf("guard"), view(blocked = mapOf("a" to BlockReason.DAILY_LIMIT), granted = setOf("a", "b")))
+        assertEquals(Desired.ALLOWED, d["a"])
+        assertEquals(Desired.ALLOWED, d["b"])
+    }
+
+    @Test fun aPolicyBlockStaysEvenForAnAlwaysOnApp() {
+        val p = policy(SharedPolicy(version = 1, apps = setOf("a"), alwaysOnApps = setOf("b")))
+        val d = desiredStates(p, apps, setOf("guard"), view(alwaysOn = setOf("b")))
+        assertEquals(Desired.HIDDEN, d["b"])
+    }
+
+    @Test fun aRestrictedDaySuspendsEverythingButAlwaysOnAndGrantedApps() {
+        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST, alwaysOnApps = setOf("a")))
+        val d = desiredStates(p, apps, setOf("guard"), view(alwaysOn = setOf("a"), granted = setOf("gallery"), restricted = true))
+        assertEquals(Desired.ALLOWED, d["a"])
+        assertEquals(Desired.SUSPENDED, d["b"])
+        assertEquals(Desired.ALLOWED, d["gallery"])
+    }
+
+    @Test fun theSignatureOnlyChangesWhenSomeAppStateCan() {
+        val a = view(blocked = mapOf("a" to BlockReason.DAILY_LIMIT))
+        assertEquals(a.signature, a.copy(nextChangeAt = 99, now = 50).signature)
+        assertFalse(a.signature == view(blocked = mapOf("a" to BlockReason.DAILY_LIMIT), granted = setOf("a")).signature)
     }
 }

@@ -47,6 +47,12 @@ class EventCollectors(private val context: Context) {
     /** Called whenever a broadcast says packages changed, so the service can re-enforce. */
     var onPackagesChanged: () -> Unit = {}
 
+    /** Called when the screen turns on, so the timer loop stops waiting. */
+    var onScreenOn: () -> Unit = {}
+
+    /** Called with every batch of foreground usage that [pollUsage] reads, before the poll position moves on. The timers count from it. */
+    var onUsage: (UsageSnapshot) -> Unit = {}
+
     private fun record(type: String, vararg data: Pair<String, Any?>) = EventLog.record(context, type, *data)
     private fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
@@ -54,6 +60,7 @@ class EventCollectors(private val context: Context) {
         recordStartup()
         register(Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF) { intent ->
             record(if (intent.action == Intent.ACTION_SCREEN_ON) "screen_on" else "screen_off")
+            if (intent.action == Intent.ACTION_SCREEN_ON) onScreenOn()
         }
         register(Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED) { intent ->
             val battery = batteryState()
@@ -219,8 +226,11 @@ class EventCollectors(private val context: Context) {
         return ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
     }
 
-    /** Reads foreground events since the last poll and writes one `app_usage` entry per finished session. */
-    private fun pollUsage() {
+    /**
+     * Reads foreground events since the last poll, writes one `app_usage` entry per finished session and hands the
+     * batch to [onUsage]. Called by the heartbeat and by the timer loop, which polls far more often while an app is in use.
+     */
+    @Synchronized fun pollUsage() {
         if (!usageAllowed()) {
             Log.w(TAG, "No usage access, app usage is not being logged")
             return
@@ -248,6 +258,11 @@ class EventCollectors(private val context: Context) {
         for (s in sessions) {
             if (s.durationMs < MIN_SESSION_MS) continue
             record("app_usage", "package" to s.pkg, "startTs" to s.start, "endTs" to s.end, "durationMs" to s.durationMs)
+        }
+        try {
+            onUsage(UsageSnapshot(sessions, tracker.open, now))
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Counting usage failed", e)
         }
         store.openUsage = tracker.open
         store.usageCursor = newest + 1

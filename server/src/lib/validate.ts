@@ -22,11 +22,25 @@ const restrictions: z.ZodType<S["Restrictions"]> = z.strictObject({
   allowUsbDebugging: z.boolean().optional(),
 });
 
+const dailyLimitParams: z.ZodType<S["DailyLimitParams"]> = z.strictObject({ app: z.string().min(1), minutes: z.int().min(0) });
+const scheduleParams: z.ZodType<S["ScheduleParams"]> = z.strictObject({
+  app: z.string().min(1),
+  mode: z.enum(["allow", "block"]).optional(),
+  days: z.array(z.int().min(1).max(7)).min(1).refine((d) => new Set(d).size === d.length, "days must be unique"),
+  from: time,
+  to: time,
+});
+
 const rule: z.ZodType<S["Rule"]> = z.strictObject({
   id: z.string().min(1),
   type: z.string().min(1),
   enabled: z.boolean().optional(),
   params,
+}).superRefine((r, ctx) => {
+  // The rule types the Guard enforces are checked here. Other types are kept as they are: the Guard ignores what it does not know.
+  const check = r.type === "daily_limit" ? dailyLimitParams : r.type === "schedule" ? scheduleParams : undefined;
+  const result = check?.safeParse(r.params);
+  if (result && !result.success) for (const issue of result.error.issues) ctx.addIssue({ ...issue, path: ["params", ...issue.path] });
 });
 
 const appSettings: z.ZodType<S["AppSettings"]> = z.strictObject({
@@ -107,9 +121,22 @@ export const commandAcksInput: z.ZodType<S["CommandAcks"]> = z.strictObject({ ac
 
 export const liveClientMessageInput: z.ZodType<S["LiveClientMessage"]> = z.strictObject({ type: z.literal("ack"), ack: commandAckInput });
 
+export const timersReportInput: z.ZodType<S["TimersReport"]> = z.strictObject({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  usageMs: z.record(z.string().min(1).max(255), z.int().min(0)),
+  grants: z.array(z.strictObject({ app: z.string().min(1).max(255), endsAt: z.int() })).max(200),
+});
+
+const grantParams = z.strictObject({ app: z.string().min(1).max(255), minutes: z.int().min(1).max(24 * 60) });
+const appParams = z.strictObject({ app: z.string().min(1).max(255) });
+
 export const commandInput = z.strictObject({
   type: z.enum(COMMAND_TYPES),
   params: params.optional(),
   /** How long the device has to run it once it is queued. Omit for no limit. */
   expiresInMs: z.int().min(1000).max(30 * 24 * 60 * 60 * 1000).optional(),
+}).superRefine((c, ctx) => {
+  // Grants need to say which app and for how long. Other types keep free-form params.
+  const check = c.type === "grant_app" || c.type === "extend_grant" ? grantParams : c.type === "revoke_grant" ? appParams : undefined;
+  if (check && !check.safeParse(c.params).success) ctx.addIssue({ code: "custom", path: ["params"], message: `${c.type} needs ${check === grantParams ? "an app and minutes from 1 to 1440" : "an app"}` });
 });

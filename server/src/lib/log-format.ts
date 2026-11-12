@@ -24,6 +24,8 @@ const LABELS: Record<string, string> = {
   app_blocked_attempt: "Blocked app opened",
   pin_attempt: "PIN attempt",
   installs_override: "Installs allowed",
+  grant: "Timed grant",
+  rule_blocked: "Blocked by a rule",
   setup: "Set up",
   removal_started: "Guard removal",
   removal_requested: "Removal requested",
@@ -45,6 +47,8 @@ export function duration(ms: number): string {
   const h = Math.floor(m / 60);
   return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
+
+const RULE_REASONS: Record<string, string> = { daily_limit: "its daily limit", schedule: "its schedule", restricted_day: "a restricted day" };
 
 const TAMPER: Record<string, (d: Data) => string> = {
   time_changed: (d) => `The clock was moved ${num(d.deltaMs) !== undefined && num(d.deltaMs)! < 0 ? "back" : "forward"} by ${duration(Math.abs(num(d.deltaMs) ?? 0))}.`,
@@ -99,12 +103,25 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
     case "removal_requested":
       return { label, summary: data.online ? "Removal requested from the panel. The device was online and is removing its Guard." : "Removal requested from the panel. The device was offline: it has 24 hours to reconnect and remove its Guard.", tone: "bad" };
     case "device_forgotten":
-      return { label, summary: "The device did not reconnect within 24 hours of the removal request, so the server forgot it.", tone: "bad" };
+      return { label, summary: str(data.reason) === "admin" ? "The admin stopped waiting for the device to remove itself, so the server forgot it." : "The device did not reconnect within 24 hours of the removal request, so the server forgot it.", tone: "bad" };
     case "command_ack": {
       const status = str(data.status);
       const what = (str(data.type) ?? "command").replace(/_/g, " ");
       const detail = str(data.detail) ? `: ${data.detail}` : "";
       return { label, summary: status === "done" ? `Ran ${what}${detail}` : `${what} ${status ?? "had no result"}${detail}`, tone: status === "done" ? "info" : "bad" };
+    }
+    case "grant": {
+      const who = pkg ? app(pkg) : "An app";
+      const minutes = num(data.minutes) ?? 0;
+      const action = str(data.action);
+      if (action === "start") return info(`${who} allowed for ${minutes} min`);
+      if (action === "extend") return info(`${who} extended by ${minutes} min`);
+      if (action === "revoke") return info(`${who} grant ended early`);
+      break;
+    }
+    case "rule_blocked": {
+      const why = RULE_REASONS[str(data.reason) ?? ""] ?? "a rule";
+      return info(`${pkg ? app(pkg) : "An app"} blocked by ${why}`);
     }
     case "installs_override":
       return info(`Block installs lifted from the PIN screen for ${duration(num(data.durationMs) ?? 0)}`);

@@ -135,3 +135,15 @@ export const commands = sqliteTable(
   },
   (t) => [index("commands_device_status_idx").on(t.deviceId, t.status)],
 );
+
+/** What a device last reported with `PUT /v1/device/timers`: today's usage per app and its running timed grants. */
+export const deviceTimers = sqliteTable("device_timers", {
+  deviceId: text("device_id").primaryKey().references(() => devices.id, { onDelete: "cascade" }),
+  /** The counting day the usage belongs to (`YYYY-MM-DD`, named by the date the day started on). */
+  day: text("day").notNull(),
+  /** `{ [appId]: ms }` as JSON. */
+  usage: text("usage").notNull(),
+  /** `[{ app, endsAt }]` as JSON. */
+  grants: text("grants").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});

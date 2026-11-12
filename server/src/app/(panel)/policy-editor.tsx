@@ -10,13 +10,15 @@ import { useToast } from "@/app/toast";
 import type { InstalledApp } from "@/lib/apps";
 import { PREFS_COOKIE } from "@/lib/prefs";
 import { appAccess, mergePolicy, type SharedPolicy, type UserPolicy } from "@/lib/merge";
+import { quickGrantsOf, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, withQuickGrants, type AppTimers, type UserAppTimers } from "@/lib/timer-rules";
+import { AppTimersDialog, summaryOf } from "./app-timers-dialog";
 import { sharedLevelOf, userDocFrom, userLevelsFrom, withSharedLevel, type SharedLevel, type UserLevel } from "@/lib/policy-levels";
 
 type Props =
   | { scope: "shared"; initial: SharedPolicy; apps: InstalledApp[]; features: string[]; showPackages: boolean; pin: PinProps }
   | { scope: "user"; userId: string; initial: UserPolicy; shared: SharedPolicy; apps: InstalledApp[]; features: string[]; showPackages: boolean; pin: PinProps };
 
-type PinProps = { scope: string; label: string; value?: string; hint: string };
+type PinProps = { scope: string; label: string; value?: string; hint: string; inherited?: boolean };
 type Row = InstalledApp & { unknown?: boolean };
 type Tri = "inherit" | "on" | "off";
 type Show = "all" | "blocked" | "allowed" | "always";
@@ -29,6 +31,8 @@ function withBlockInstalls(restrictions: Restrictions | undefined, value: boolea
   const next = value === undefined ? rest : { ...rest, blockInstalls: value };
   return Object.keys(next).length ? next : undefined;
 }
+
+const orUndefined = <T,>(list: T[]) => (list.length ? list : undefined);
 
 export function PolicyEditor(props: Props) {
   const router = useRouter();
@@ -55,6 +59,17 @@ export function PolicyEditor(props: Props) {
   const initialUserInstalls: Tri = initialUser.restrictions?.blockInstalls === undefined ? "inherit" : initialUser.restrictions.blockInstalls ? "on" : "off";
   const [userInstalls, setUserInstalls] = useState(initialUserInstalls);
 
+  // Timers: limits and windows live in `rules`, the quick grant buttons in `appSettings`, the reset time on its own.
+  const initialSharedRules = initialShared.rules ?? [];
+  const initialUserRules = initialUser.rules ?? [];
+  const [timers, setTimers] = useState(() => timersFromRules(initialSharedRules));
+  const [userTimers, setUserTimers] = useState(() => userTimersFromRules(initialUserRules, initialSharedRules));
+  const [sharedQuick, setSharedQuick] = useState(() => quickGrantsOf(initialShared.appSettings));
+  const [userQuick, setUserQuick] = useState(() => quickGrantsOf(initialUser.appSettings));
+  const [sharedReset, setSharedReset] = useState(initialShared.dailyResetTime ?? "04:00");
+  const [userReset, setUserReset] = useState<string | undefined>(initialUser.dailyResetTime);
+  const [timersApp, setTimersApp] = useState<string | null>(null);
+
   // Display preference, kept in a cookie so the Logs page follows it too.
   const [showPackages, setShowPackages] = useState(props.showPackages);
   function changeShowPackages(on: boolean) {
@@ -70,14 +85,20 @@ export function PolicyEditor(props: Props) {
   const supports = (cap: string) => props.features.length === 0 || props.features.includes(cap);
   const unsupported = (cap: string) => (supports(cap) ? undefined : "No device of this User reports this capability.");
 
+  const sharedRules = rulesFromTimers(timers, initialSharedRules);
+  const timerFields = isShared
+    ? { rules: orUndefined(sharedRules), appSettings: withQuickGrants(initialShared.appSettings, sharedQuick), dailyResetTime: sharedReset === (initialShared.dailyResetTime ?? "04:00") ? initialShared.dailyResetTime : sharedReset }
+    : { rules: orUndefined(userRulesFromTimers(userTimers, initialUserRules, initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, userQuick), dailyResetTime: userReset };
   const draftShared: SharedPolicy = {
     ...initialShared, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn,
     restrictions: withBlockInstalls(initialShared.restrictions, sharedInstalls),
+    ...(isShared ? timerFields : {}),
   };
   const userDoc = userDocFrom(levels, sharedAlways);
   const draftUser: UserPolicy = {
     ...initialUser, ...userDoc, showSystemApps: userSystem === "inherit" ? undefined : userSystem === "on",
     restrictions: withBlockInstalls(initialUser.restrictions, userInstalls === "inherit" ? undefined : userInstalls === "on"),
+    ...(isShared ? {} : timerFields),
   };
   const effective = mergePolicy(draftShared, isShared ? { version: 0 } : draftUser);
   // What a User gets from Default: the shared policy as it is saved.
@@ -86,10 +107,15 @@ export function PolicyEditor(props: Props) {
   // Unsaved means the draft differs from what is saved, so putting a change back removes the save bar.
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
   const savedUserDoc = userDocFrom(initialLevels, sharedAlways);
-  const changed = isShared
+  // The saved timers go through the same conversion as the draft, so only a real difference counts.
+  const savedTimerFields = isShared
+    ? { rules: orUndefined(rulesFromTimers(timersFromRules(initialSharedRules), initialSharedRules)), appSettings: withQuickGrants(initialShared.appSettings, quickGrantsOf(initialShared.appSettings)), dailyResetTime: initialShared.dailyResetTime }
+    : { rules: orUndefined(userRulesFromTimers(userTimersFromRules(initialUserRules, initialSharedRules), initialUserRules, initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, quickGrantsOf(initialUser.appSettings)), dailyResetTime: initialUser.dailyResetTime };
+  const timersChanged = JSON.stringify(timerFields) !== JSON.stringify(savedTimerFields);
+  const changed = timersChanged || (isShared
     ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls
       || !sameSet(listed, initialShared.apps ?? []) || !sameSet(sharedAlwaysOn, sharedAlways)
-    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || userSystem !== initialSystem || userInstalls !== initialUserInstalls;
+    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || userSystem !== initialSystem || userInstalls !== initialUserInstalls);
   const dirty = changed && state !== "saved";
 
   useEffect(() => {
@@ -109,6 +135,12 @@ export function PolicyEditor(props: Props) {
     setUserSystem(initialSystem);
     setSharedInstalls(initialSharedInstalls);
     setUserInstalls(initialUserInstalls);
+    setTimers(timersFromRules(initialSharedRules));
+    setUserTimers(userTimersFromRules(initialUserRules, initialSharedRules));
+    setSharedQuick(quickGrantsOf(initialShared.appSettings));
+    setUserQuick(quickGrantsOf(initialUser.appSettings));
+    setSharedReset(initialShared.dailyResetTime ?? "04:00");
+    setUserReset(initialUser.dailyResetTime);
     setState("idle");
   }
 
@@ -140,8 +172,8 @@ export function PolicyEditor(props: Props) {
     const { version: _v, ...doc } = isShared ? { ...initialShared } : { ...initialUser };
     void _v;
     const body: Record<string, unknown> = isShared
-      ? { ...doc, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, restrictions: draftShared.restrictions }
-      : { ...doc, ...userDoc, showSystemApps: draftUser.showSystemApps, restrictions: draftUser.restrictions };
+      ? { ...doc, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, restrictions: draftShared.restrictions, ...timerFields }
+      : { ...doc, ...userDoc, showSystemApps: draftUser.showSystemApps, restrictions: draftUser.restrictions, ...timerFields };
     for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
     const url = isShared ? "/api/admin/policy/shared" : `/api/admin/policy/users/${(props as { userId: string }).userId}`;
     const res = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -155,6 +187,12 @@ export function PolicyEditor(props: Props) {
   }
 
   const alwaysDisabled = !supports("always_on_apps");
+  const timersDisabled = !supports("rules_engine");
+  const sharedResetSaved = initialShared.dailyResetTime ?? "04:00";
+  const effectiveTimers = timersFromRules(effective.rules);
+  const emptyTimers: AppTimers = { windows: [] };
+  const emptyUserTimers: UserAppTimers = { limit: { kind: "default" }, off: [], own: [] };
+  const timersLabel = rows.find((r) => r.id === timersApp)?.label ?? timersApp ?? "";
   return (
     <div className="editor">
       <section className="card">
@@ -177,6 +215,10 @@ export function PolicyEditor(props: Props) {
             </div>
             <SwitchRow label="Show system apps" hint="List them too, so they can be blocked on purpose." title={unsupported("show_system_apps")} checked={sharedSystem} disabled={!supports("show_system_apps")} onChange={edit(setSharedSystem)} />
             <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store or any other source. Allowed while docked, and over ADB." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
+            <div className="setting" title={unsupported("rules_engine")}>
+              <div><strong>Daily reset</strong><small>When daily limits start counting again. It follows each device's own time zone.</small></div>
+              <input type="time" aria-label="Daily reset time" value={sharedReset} disabled={timersDisabled} onChange={(e) => e.target.value && edit(setSharedReset)(e.target.value)} />
+            </div>
           </>
         ) : (
           <>
@@ -199,9 +241,19 @@ export function PolicyEditor(props: Props) {
                 { value: "off", label: "Off", disabled: !supports("block_installs") },
               ]} />
             </div>
+            <div className="setting" title={unsupported("rules_engine")}>
+              <div><strong>Daily reset</strong><small>When daily limits start counting again. Default follows the shared policy.</small></div>
+              <div className="inline-fields">
+                <Segmented name="user-reset" label="Daily reset" value={userReset === undefined ? "inherit" : "custom"} onChange={(v) => edit(setUserReset)(v === "inherit" ? undefined : (userReset ?? sharedResetSaved))} options={[
+                  { value: "inherit", label: `Default ${sharedResetSaved}`, disabled: timersDisabled },
+                  { value: "custom", label: "Custom", disabled: timersDisabled },
+                ]} />
+                {userReset !== undefined && <input type="time" aria-label="Daily reset time" value={userReset} onChange={(e) => e.target.value && edit(setUserReset)(e.target.value)} />}
+              </div>
+            </div>
           </>
         )}
-        <PinRow scope={props.pin.scope} label={props.pin.label} pin={props.pin.value} hint={props.pin.hint} />
+        <PinRow scope={props.pin.scope} label={props.pin.label} pin={props.pin.value} hint={props.pin.hint} inherited={props.pin.inherited} />
       </section>
 
       <div className="tools">
@@ -221,7 +273,7 @@ export function PolicyEditor(props: Props) {
         )}
       </div>
       <p className="summary">
-        Always means allowed, and the app keeps working when a daily limit runs out or a docking penalty applies. A blocked app stays blocked. Timers arrive in a later version, so for now Always changes nothing on the device.
+        Always means allowed, and the app keeps working when a daily limit or a schedule would block it, or a docking penalty applies. A blocked app stays blocked.
       </p>
       {props.apps.length === 0 && <div className="empty"><strong>No apps yet</strong><span>They appear here after a paired device syncs.</span></div>}
 
@@ -234,6 +286,7 @@ export function PolicyEditor(props: Props) {
                 <tr>
                   <th>App</th>
                   <th>{isShared ? "Access" : "Access for this User"}</th>
+                  <th>Timers</th>
                 </tr>
               </thead>
               <tbody>
@@ -268,6 +321,9 @@ export function PolicyEditor(props: Props) {
                         ]} />
                       )}
                     </td>
+                    <td className="c-timers">
+                      <button type="button" className="secondary" title={unsupported("rules_engine")} aria-label={`Timers for ${a.label}`} onClick={() => setTimersApp(a.id)}>{summaryOf(effectiveTimers[a.id])}</button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -277,6 +333,15 @@ export function PolicyEditor(props: Props) {
         </>
       )}
 
+      {timersApp !== null && (isShared ? (
+        <AppTimersDialog scope="shared" open app={timersApp} label={timersLabel} disabled={timersDisabled} onClose={() => setTimersApp(null)}
+          value={timers[timersApp] ?? emptyTimers} onChange={(v) => edit(setTimers)({ ...timers, [timersApp]: v })}
+          quick={sharedQuick[timersApp] ?? []} onQuick={(v) => edit(setSharedQuick)({ ...sharedQuick, [timersApp]: v })} />
+      ) : (
+        <AppTimersDialog scope="user" open app={timersApp} label={timersLabel} disabled={timersDisabled} onClose={() => setTimersApp(null)}
+          value={userTimers[timersApp] ?? emptyUserTimers} shared={timersFromRules(initialSharedRules)[timersApp] ?? emptyTimers} onChange={(v) => edit(setUserTimers)({ ...userTimers, [timersApp]: v })}
+          quick={userQuick[timersApp] ?? []} sharedQuick={quickGrantsOf(initialShared.appSettings)[timersApp] ?? []} onQuick={(v) => edit(setUserQuick)({ ...userQuick, [timersApp]: v })} />
+      ))}
       <SaveBar visible={dirty || state === "saving" || state === "error"} status={state === "error" ? "error" : state === "saving" ? "saving" : "dirty"} onDiscard={discard} onSave={save} />
     </div>
   );
