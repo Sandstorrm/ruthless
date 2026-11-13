@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, sqliteOf, type Db } from "@/db";
 import { canonicalJson, entryHash, GENESIS_HASH, type LogEntry } from "./log-chain";
-import { deleteOldLogs, ingestLogs, listFlags, listLogs, retentionDays } from "./logs";
+import { deleteOldLogs, dismissFlags, ingestLogs, listFlags, listLogs, retentionDays } from "./logs";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
 
@@ -184,5 +184,32 @@ describe("retention", () => {
     ingestLogs(db, deviceId, chain(2));
     sqliteOf(db).prepare("DELETE FROM devices WHERE id = ?").run(deviceId);
     expect(listLogs(db, { limit: 10 })).toEqual([]);
+  });
+});
+
+describe("dismissFlags", () => {
+  const gap = () => ingestLogs(db, deviceId, chain(2, 5)); // Starts at 5: entries 1 to 4 are missing.
+
+  it("stops the alert but keeps the flag and the entries, and logs the dismissal", () => {
+    gap();
+    expect(listFlags(db, { limit: 10 })).toHaveLength(1);
+    expect(dismissFlags(db, {})).toBe(1);
+    expect(listFlags(db, { limit: 10 })).toHaveLength(0);
+    expect(sqliteOf(db).prepare("select count(*) n from log_flags").get()).toEqual({ n: 1 });
+    expect(sqliteOf(db).prepare("select count(*) n from log_entries where seq > 0").get()).toEqual({ n: 2 });
+    const entry = listLogs(db, { type: "flags_dismissed", limit: 5 })[0];
+    expect(entry.data).toEqual({ count: 1, kinds: ["gap"] });
+    expect(dismissFlags(db, {})).toBe(0);
+  });
+
+  it("dismisses only what was asked for, and a later problem raises the alert again", () => {
+    const other = pairDevice(db, createPairingToken(db, createUser(db, "Bo").id).pairingToken)!;
+    gap();
+    ingestLogs(db, other.deviceId, chain(2, 9));
+    expect(dismissFlags(db, { userId: other.userId })).toBe(1);
+    expect(listFlags(db, { limit: 10 }).map((f) => f.deviceId)).toEqual([deviceId]);
+    expect(dismissFlags(db, { deviceId })).toBe(1);
+    ingestLogs(db, deviceId, chain(1, 20)); // Another gap.
+    expect(listFlags(db, { limit: 10 })).toHaveLength(1);
   });
 });

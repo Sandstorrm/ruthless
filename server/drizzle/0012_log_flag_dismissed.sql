@@ -1,0 +1,1 @@
+ALTER TABLE `log_flags` ADD `dismissed_at` integer;

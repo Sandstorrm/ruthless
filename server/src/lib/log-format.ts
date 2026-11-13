@@ -31,6 +31,7 @@ const LABELS: Record<string, string> = {
   removal_started: "Guard removal",
   removal_requested: "Removal requested",
   device_forgotten: "Device forgotten",
+  flags_dismissed: "Flags dismissed",
   command_ack: "Command done",
   tamper: "Tamper",
 };
@@ -105,6 +106,10 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return { label, summary: data.online ? "Removal requested from the panel. The device was online and is removing its Guard." : "Removal requested from the panel. The device was offline: it has 24 hours to reconnect and remove its Guard.", tone: "bad" };
     case "device_forgotten":
       return { label, summary: str(data.reason) === "admin" ? "The admin stopped waiting for the device to remove itself, so the server forgot it." : "The device did not reconnect within 24 hours of the removal request, so the server forgot it.", tone: "bad" };
+    case "flags_dismissed": {
+      const kinds = Array.isArray(data.kinds) ? data.kinds.filter((k): k is string => typeof k === "string").map((k) => k.replace(/_/g, " ")).join(", ") : "";
+      return { label, summary: `An admin dismissed ${num(data.count) ?? "some"} log chain problem${num(data.count) === 1 ? "" : "s"}${kinds ? ` (${kinds})` : ""}. The entries and the flags are kept.`, tone: "info" };
+    }
     case "command_ack": {
       const status = str(data.status);
       const what = (str(data.type) ?? "command").replace(/_/g, " ");

@@ -1,8 +1,9 @@
-import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { devices, logChains, logEntries, logFlags } from "@/db/schema";
 import type { components } from "@/generated/schema";
 import { entryHash, GENESIS_HASH, type LogEntry } from "./log-chain";
+import { serverLog } from "./remove-device";
 
 type ChainFlag = components["schemas"]["ChainFlag"];
 type FlagKind = ChainFlag["kind"];
@@ -108,13 +109,31 @@ export function listLogs(db: Db, q: LogQuery) {
   return rows.map((r) => ({ ...r, data: JSON.parse(r.data) as Record<string, unknown> }));
 }
 
+/** The chain problems still raising the alert: the ones nobody has dismissed. */
 export function listFlags(db: Db, q: { userId?: string; deviceId?: string; limit: number }) {
   return db
     .select({ id: logFlags.id, deviceId: logFlags.deviceId, userId: devices.userId, kind: logFlags.kind, seq: logFlags.seq, createdAt: logFlags.createdAt })
     .from(logFlags)
     .innerJoin(devices, eq(devices.id, logFlags.deviceId))
-    .where(and(q.userId ? eq(devices.userId, q.userId) : undefined, q.deviceId ? eq(logFlags.deviceId, q.deviceId) : undefined))
+    .where(and(isNull(logFlags.dismissedAt), q.userId ? eq(devices.userId, q.userId) : undefined, q.deviceId ? eq(logFlags.deviceId, q.deviceId) : undefined))
     .orderBy(desc(logFlags.id))
     .limit(q.limit)
     .all();
+}
+
+/**
+ * Dismisses the open chain problems of a User, a device, or everyone: they stop raising the alert. Nothing is deleted
+ * (the flags and the entries they name are kept), and each device the dismissal touched gets an entry of its own, so
+ * clearing an alert is itself on the record. Returns how many flags were dismissed.
+ */
+export function dismissFlags(db: Db, q: { userId?: string; deviceId?: string }, now = Date.now()): number {
+  return db.transaction((tx) => {
+    const open = listFlags(tx, { ...q, limit: 100_000 });
+    if (open.length === 0) return 0;
+    tx.update(logFlags).set({ dismissedAt: now }).where(inArray(logFlags.id, open.map((f) => f.id))).run();
+    const byDevice = new Map<string, string[]>();
+    for (const f of open) byDevice.set(f.deviceId, [...(byDevice.get(f.deviceId) ?? []), f.kind]);
+    for (const [deviceId, kinds] of byDevice) serverLog(tx, deviceId, "flags_dismissed", { count: kinds.length, kinds: [...new Set(kinds)] }, now);
+    return open.length;
+  });
 }

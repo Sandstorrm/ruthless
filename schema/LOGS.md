@@ -51,6 +51,7 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `setup` | `version`, `deviceId`, `userId`, `osVersion`. Written when the Guard pairs, so a tablet that is set up again shows a fresh start in its history. Pairing also starts a new chain: the Guard hands what it still holds to its old device if it can, then numbers from 1 again, because the server knows a new device only from its first entry. |
 | `removal_started` | `version`. The hidden removal screen began removing the Guard. Uploaded, with the unregister call, before anything is undone. |
 | `removal_requested` | `online` (bool). Written by the server, not the Guard, when the admin asks for the device to be removed. Outside the hash chain: its `seq` is negative. |
+| `flags_dismissed` | `count`, `kinds`. Written by the server when an admin dismisses the open chain problems of a device. Outside the hash chain, like the server's other entries. |
 | `device_forgotten` | `reason` (`no_reconnect`, or `admin` when the admin used Remove now). Written by the server when a device asked to remove itself did not reconnect within 24 hours, or the admin stopped waiting. Same negative `seq`. |
 | `installs_override` | `durationMs`: the PIN screen lifted Block installs for that long |
 | `grant` | `action` (`start`, `extend`, `revoke`), `package`, `minutes` (0 for a revoke), `endsAt` (trusted epoch ms; 0 for a revoke). A timed grant changed, from a command. |

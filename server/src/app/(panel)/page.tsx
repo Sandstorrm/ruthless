@@ -6,6 +6,7 @@ import { Icon } from "@/app/icons";
 import { dockCards, readPrefs, requirePanel, userCards } from "@/lib/panel";
 import { AddUserForm } from "./add-user-form";
 import { AutoRefresh } from "./auto-refresh";
+import { DismissFlagsButton } from "./dismiss-flags-button";
 import { DeviceRow } from "./device-row";
 import { HomeDock } from "./home-dock";
 import { HomeTablets } from "./home-tablets";
@@ -38,7 +39,8 @@ export default async function Home() {
             <strong>Log chain problems</strong>
             {flagged.map((c) => (
               <p key={c.id}>
-                {c.name}: {c.tamperFlags} flagged. <Link href={`/logs?userId=${c.id}`}>See logs</Link>
+                {c.name}: {c.tamperFlags} flagged. <Link href={`/logs?userId=${c.id}`}>See logs</Link>{" "}
+                <DismissFlagsButton userId={c.id} />
               </p>
             ))}
           </div>

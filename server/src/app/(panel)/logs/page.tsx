@@ -7,6 +7,7 @@ import { LocalTime } from "@/app/local-time";
 import { listApps } from "@/lib/apps";
 import { describeEvent, eventLabel, EVENT_TYPES } from "@/lib/log-format";
 import { deviceCards, readPrefs, requirePanel } from "@/lib/panel";
+import { DismissFlagsButton } from "../dismiss-flags-button";
 import { PageHero } from "../page-hero";
 
 export const dynamic = "force-dynamic";
@@ -74,7 +75,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
           <Icon name="alert" />
           <div>
             <strong>Log chain problems</strong>
-            <p>The log chain on these devices has a gap or a break. The entries are kept, because a broken chain is worth reading.</p>
+            <p>The log chain on these devices has a gap or a break. The entries are kept, because a broken chain is worth reading. Dismissing only stops this alert; the flags and entries stay, and the dismissal is logged.</p>
             <ul>
               {flags.map((f) => (
                 <li key={f.id}>
@@ -82,6 +83,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
                 </li>
               ))}
             </ul>
+            <div className="card-actions"><DismissFlagsButton userId={userId} deviceId={deviceId} label={userId || deviceId ? "Dismiss these" : "Dismiss all"} /></div>
           </div>
         </section>
       )}

@@ -151,6 +151,8 @@ export const logFlags = sqliteTable(
     kind: text("kind", { enum: ["gap", "bad_hash", "bad_prev_hash", "clock_moved_back"] }).notNull(),
     seq: integer("seq").notNull(),
     createdAt: integer("created_at").notNull(),
+    /** When an admin dismissed it. A dismissed flag stays (its entries are kept) but no longer raises the alert. */
+    dismissedAt: integer("dismissed_at"),
   },
   (t) => [index("log_flags_device_idx").on(t.deviceId, t.seq)],
 );
