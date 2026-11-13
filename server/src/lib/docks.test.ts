@@ -5,6 +5,8 @@ import { authenticateDock, createDockCode, DOCK_CODE_TTL_MS, pairDock, pairingLo
 import { authenticateDevice } from "./device-auth";
 import { createPairingToken } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
+import type { components } from "@/generated/schema";
+import { dockStatusInput } from "./validate";
 
 let db: Db;
 beforeEach(() => {
@@ -94,5 +96,21 @@ describe("Dock status report", () => {
     reportDockStatus(db, dockId, { version: 23, platform: "linux", hostname: "box", adb: { version: "34", source: "system" }, tablets: [tablet("A"), tablet("A")] });
     expect(db.select().from(docks).get()).toMatchObject({ version: 23, hostname: "box", adbVersion: "34", adbSource: "system" });
     expect(db.select().from(dockTablets).all()).toHaveLength(1);
+  });
+});
+
+describe("the status the Dock sends", () => {
+  it("is accepted with every field the schema lets a tablet carry", () => {
+    // `Required` makes this fail to compile when the schema gains a field, so the validator cannot fall behind it again
+    // (it once rejected a Dock for sending `name`, which the unit tests missed because they skip validation).
+    const full: Required<components["schemas"]["DockTablet"]> = {
+      serial: "S1", adbSerial: "usb-1", state: "device", name: "Anna", model: "SM-X610", androidVersion: "16", batteryPercent: 87, charging: true,
+      accounts: 0, deviceOwner: "me.sandstorm.ruthless.guard/.GuardAdminReceiver", guardInstalled: true, guardVersion: 28, busy: "Installing the Guard",
+    };
+    const r = dockStatusInput.safeParse({ version: 28, platform: "linux", tablets: [full] });
+    expect(r.success).toBe(true);
+    for (const state of ["device", "unauthorized", "offline", "no_debugging", "adb_blocked"] as const) {
+      expect(dockStatusInput.safeParse({ version: 28, platform: "linux", tablets: [{ serial: "S", adbSerial: "S", state }] }).success).toBe(true);
+    }
   });
 });
