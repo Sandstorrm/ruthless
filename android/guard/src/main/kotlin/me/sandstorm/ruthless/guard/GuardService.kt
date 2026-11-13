@@ -31,6 +31,7 @@ import me.sandstorm.ruthless.core.command.CommandRunner
 import me.sandstorm.ruthless.core.api.GuardJson
 import me.sandstorm.ruthless.core.model.AppParams
 import me.sandstorm.ruthless.core.model.Command
+import me.sandstorm.ruthless.core.model.CommandAck
 import me.sandstorm.ruthless.core.model.GrantParams
 import me.sandstorm.ruthless.core.model.GrantState
 import me.sandstorm.ruthless.core.rules.BlockReason
@@ -66,6 +67,7 @@ class GuardService : Service() {
     private lateinit var collectors: EventCollectors
     private lateinit var live: LiveChannel
     private lateinit var runner: CommandRunner
+    private lateinit var updater: GuardUpdater
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var started = false
     @Volatile private var capabilitiesDue = false
@@ -89,9 +91,11 @@ class GuardService : Service() {
         started = true
         sync = GuardSync(applicationContext)
         val store = GuardStore(applicationContext)
+        updater = GuardUpdater(applicationContext, store) { sync.enforceCached() }
+        GuardUpdater.finishIfUpdated(applicationContext, store)
         runner = CommandRunner(
             store.ackLedger,
-            mapOf("sync_policy" to ::syncPolicy, "grant_app" to ::grantApp, "extend_grant" to ::extendGrant, "revoke_grant" to ::revokeGrant),
+            mapOf("sync_policy" to ::syncPolicy, "grant_app" to ::grantApp, "extend_grant" to ::extendGrant, "revoke_grant" to ::revokeGrant, "update_guard" to updater::stage),
             now = { GuardClock.now(applicationContext) },
         )
         live = LiveChannel(store, onSignal = { syncNow.trySend(Unit) }, onCommand = { commands.trySend(it) })
@@ -231,6 +235,7 @@ class GuardService : Service() {
             val ack = runner.handle(command)
             if (!repeat) EventLog.record(this, "command_ack", "commandId" to command.id, "type" to command.type, "status" to ack.status.value, "detail" to ack.detail)
             if (live.sendAck(ack)) ledger.markSent(ack.commandId)
+            if (command.type == "update_guard" && ack.status == CommandAck.Status.DONE) updater.installStaged() // Ends this process, so only after the ack is out.
         }
     }
 

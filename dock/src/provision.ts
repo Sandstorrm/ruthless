@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypePasswordParams, UninstallGuardParams } from "./api";
+import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
 import { parseDeviceOwner } from "./adb/parse";
 import type { Adb } from "./adb/types";
 import type { TabletScanner } from "./tablets";
@@ -183,6 +183,24 @@ export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<
     const result = /data="([^"]*)"/.exec(sent.out)?.[1] ?? "";
     if (!result.startsWith("OK")) throw new SetupFailed(`The Guard did not take the new token: ${result || firstLine(sent.out) || "no answer"}`);
     return result;
+  });
+}
+
+/**
+ * The fallback for a docked tablet whose Guard did not update itself: installs the Server's APK over the old Guard with
+ * `adb install -r`. A docked tablet allows installs, so Block installs does not stop it. The Guard keeps Device Owner and
+ * restarts itself when it is replaced. Returns the sentence the Server keeps as the result.
+ */
+export function updateGuard(deps: ProvisionDeps, p: UpdateGuardAdbParams): Promise<string> {
+  return withProgress(deps, p.serial, async (step) => {
+    const tablet = await freshTablet(deps, p.serial, step);
+    if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this tablet, so there is nothing to update.");
+    if (tablet.guardVersion !== undefined && tablet.guardVersion >= p.version) return `The Guard is already on version ${tablet.guardVersion}.`;
+    step("Downloading the Guard");
+    const apk = await fetchApk(deps, p.apkUrl, p.apkSha256);
+    step("Updating the Guard");
+    await deps.adb.install(tablet.adbSerial, apk);
+    return `Guard updated to version ${p.version}.`;
   });
 }
 

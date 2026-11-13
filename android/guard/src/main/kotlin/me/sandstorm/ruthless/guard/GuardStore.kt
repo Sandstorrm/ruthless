@@ -115,6 +115,14 @@ class GuardStore(context: Context) {
         get() = prefs.getInt("installs_override_boot", -1)
         set(v) { prefs.edit().putInt("installs_override_boot", v).apply() }
 
+    /** The version an `update_guard` install is heading for; 0 when none is under way. The new Guard clears it when it starts. */
+    var updatingTo: Int
+        get() = prefs.getInt("updating_to", 0)
+        set(v) { prefs.edit().putInt("updating_to", v).apply(); if (v != 0) prefs.edit().putInt("updating_failed_to", v).apply() }
+
+    /** The version the last `updatingTo` was for, kept after it is cleared so a failure can name it. */
+    val updatingFailedTo: Int get() = prefs.getInt("updating_failed_to", 0)
+
     /** Whether the Guard counted the tablet as docked at the last enforcement, so a change is logged once. */
     var lastDocked: Boolean
         get() = prefs.getBoolean("last_docked", false)

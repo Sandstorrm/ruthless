@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeAdb } from "./adb/fake";
 import type { SetupTabletParams } from "./api";
-import { fetchApk, installGuard, pairTablet, q, rotateToken, setupTablet, SetupFailed, typeChunks, typePassword, uninstallGuard, type ProvisionDeps } from "./provision";
+import { fetchApk, installGuard, pairTablet, q, rotateToken, setupTablet, SetupFailed, typeChunks, typePassword, uninstallGuard, updateGuard, type ProvisionDeps } from "./provision";
 import { TabletScanner } from "./tablets";
 
 const fixture = (name: string) => readFileSync(new URL(`./adb/fixtures/${name}`, import.meta.url), "utf8");
@@ -310,5 +310,38 @@ describe("uninstallGuard", () => {
     guardTablet();
     adb.tablets[0].state = "unauthorized";
     await expect(uninstallGuard(deps, { serial: "usb-1" })).rejects.toThrow(/allow USB debugging/);
+  });
+});
+
+describe("updateGuard", () => {
+  const upd = (over: Partial<{ version: number; serial: string }> = {}) => ({ serial: "RZ2Y700TEST", version: 35, apkUrl: "http://s:3010/v1/guard.apk", apkSha256: sha(APK), ...over });
+  const withGuard = () => adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt") }); // Guard v21.
+
+  it("installs the Server's APK over an older Guard, checked against the hash, and touches nothing else", async () => {
+    withGuard();
+    expect(await updateGuard(deps, upd())).toBe("Guard updated to version 35.");
+    const c = commands().filter((x) => !x.includes("##serial"));
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatch(/^install usb-1 .*ruthless-guard-.*\.apk$/);
+    expect(downloads).toBe(1);
+  });
+
+  it("leaves a Guard that is already on that version alone, without downloading", async () => {
+    withGuard();
+    expect(await updateGuard(deps, upd({ version: 21 }))).toBe("The Guard is already on version 21.");
+    expect(commands().some((c) => c.startsWith("install"))).toBe(false);
+    expect(downloads).toBe(0);
+  });
+
+  it("will not update a tablet that does not have the Guard as Device Owner", async () => {
+    cleanTablet();
+    await expect(updateGuard(deps, upd({ serial: "RZ2Y700FRESH" }))).rejects.toThrow(/not Device Owner/);
+    expect(downloads).toBe(0);
+  });
+
+  it("says why adb refused the install", async () => {
+    withGuard();
+    adb.installError = "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]";
+    await expect(updateGuard(deps, upd())).rejects.toThrow(/UPDATE_INCOMPATIBLE/);
   });
 });

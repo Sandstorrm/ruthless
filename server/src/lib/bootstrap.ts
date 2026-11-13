@@ -5,7 +5,9 @@ import { dispatchDockCommand, installDockLive } from "./dock-live";
 import { checkDocking, deleteOldDocking, syncDocked } from "./docking";
 import { revokeStaleRotations, rotateTokensDue } from "./token-rotation";
 import { scrubSetupTokens } from "./dock-setup";
-import { installLive } from "./live";
+import { latestGuard } from "./guard-build";
+import { queueGuardUpdates } from "./guard-update";
+import { dispatchCommand, installLive, isLive } from "./live";
 import { forgetExpiredRemovals } from "./remove-device";
 import { deleteOldLogs } from "./logs";
 import { ensureSharedPolicy } from "./policies";
@@ -19,6 +21,7 @@ export function bootstrap(): void {
   scheduleLogCleanup(db);
   scheduleRemovalSweep(db);
   scheduleCommandSweep(db);
+  scheduleGuardUpdates(db);
   installLive();
   installDockLive();
   console.log(`[ruthless] Server version ${process.env.RUTHLESS_VERSION ?? "unknown"} ready.`);
@@ -71,4 +74,24 @@ function scheduleCommandSweep(db: ReturnType<typeof getDb>): void {
   };
   run();
   setInterval(run, 60 * 1000).unref();
+}
+
+/** Every minute: reads the hosted Guard APK's version and pushes it to out-of-date devices (see guard-update.ts). */
+function scheduleGuardUpdates(db: ReturnType<typeof getDb>): void {
+  const run = async () => {
+    try {
+      const latest = await latestGuard();
+      if (!latest) return;
+      const sent = queueGuardUpdates(db, {
+        latest, isLive,
+        dispatchDevice: (id, input) => dispatchCommand(db, id, input),
+        dispatchDock: (id, input) => dispatchDockCommand(db, id, input),
+      });
+      if (sent.live + sent.adb > 0) console.log(`[ruthless] Guard v${latest.version}: update sent live to ${sent.live} and over ADB to ${sent.adb}.`);
+    } catch (e) {
+      console.error("[ruthless] Guard update sweep failed", e);
+    }
+  };
+  void run();
+  setInterval(() => void run(), 60 * 1000).unref();
 }

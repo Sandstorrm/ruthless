@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { users } from "@/db/schema";
 import { listApps } from "@/lib/apps";
+import { latestGuard } from "@/lib/guard-build";
 import { deviceCards, readPrefs, requirePanel } from "@/lib/panel";
 import { getGrantsCount } from "@/lib/grant-settings";
 import { dockingFromRules } from "@/lib/docking-rules";
@@ -33,6 +34,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const user = db.select().from(users).where(eq(users.id, id)).get();
   const policy = getUserPolicy(db, id);
   if (!user || !policy) notFound();
+  await latestGuard();
   const devices = deviceCards(db, id);
   const features = [...new Set(devices.flatMap((d) => d.features))];
   const apps = listApps(db, id);

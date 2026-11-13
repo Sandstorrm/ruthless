@@ -673,8 +673,8 @@ export interface components {
         };
         /** @description A live action sent to a device. The device acknowledges each one by id.
          *     Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
-         *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
-         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams).
+         *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app, update_guard (UpdateGuardParams).
+         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams), update_guard_adb (UpdateGuardAdbParams).
          *     `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
          *     `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
          *     (done even if there is none).
@@ -837,6 +837,36 @@ export interface components {
             serial: string;
             serverUrl: string;
             deviceToken: string;
+        };
+        /** @description Params of the `update_guard` command: install the newer Guard APK the Server hosts. The Guard downloads
+         *     `GET /v1/guard.apk`, checks that it is `bytes` long with SHA-256 `sha256` and that `version` is newer than its own,
+         *     lifts Block installs while it installs (the PIN override's mechanism), and installs it silently as Device Owner,
+         *     which replaces the running Guard. Acked `done` ("installing") once the file is checked and the install is about to
+         *     start, because the install ends the process that would send the ack; `rejected` when `version` is not newer;
+         *     `failed` when the download or its check failed. A failed install after that is a `guard_update_failed` log entry.
+         *     The new Guard reports its version when it starts (`guard_updated` in the log).
+         *      */
+        UpdateGuardParams: {
+            /** @description The version of the APK the Server holds (its `versionCode`). */
+            version: number;
+            sha256: string;
+            /**
+             * Format: int64
+             * @description The APK's size in bytes.
+             */
+            bytes: number;
+        };
+        /** @description Params of the `update_guard_adb` Dock command, the fallback for a docked tablet whose Guard did not update by
+         *     itself (offline, or the live update failed): the Dock downloads the APK at `apkUrl` (checking `apkSha256`) and runs
+         *     `adb install -r` on the tablet. Docked tablets may install, so Block installs does not stop it. Acked `done`
+         *     with the version the tablet then reports, `failed` with adb's message.
+         *      */
+        UpdateGuardAdbParams: {
+            /** @description The tablet's `DockTablet.serial`. */
+            serial: string;
+            version: number;
+            apkUrl: string;
+            apkSha256: string;
         };
         /** @description Params of the `type_password` Dock command: types the family account password into whatever field has focus on
          *     the tablet, with `adb shell input text`, so it never touches the clipboard. The password is plain text in the

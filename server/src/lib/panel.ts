@@ -10,6 +10,7 @@ import { isSetUp, SESSION_COOKIE, validSession } from "./admin-auth";
 import { getHeartbeatMs, onlineWithinMs } from "./heartbeat";
 import { isDockLive } from "./dock-live";
 import { tabletCards, type TabletCard } from "./dock-tablets";
+import { cachedGuard, isOutdated } from "./guard-build";
 import { isLive } from "./live";
 import { forgetExpiredRemovals } from "./remove-device";
 import { listFlags, listLogs } from "./logs";
@@ -44,6 +45,9 @@ export interface DeviceCard {
   charging?: boolean;
   /** Plugged into a Dock that is online and charging (spec: Docking). Needs the device to have been set up or paired by a Dock. */
   docked: boolean;
+  /** The Guard on it is older than the APK the Server hosts. `latestVersion` is that APK's version. */
+  outdated: boolean;
+  latestVersion: number | null;
 }
 
 export interface UserCard {
@@ -78,6 +82,7 @@ export function dockedSerials(db: Db, now = Date.now()): Set<string> {
 export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCard[] {
   forgetExpiredRemovals(db, now); // Also swept hourly; doing it here means the panel never shows one that is overdue.
   const docked = dockedSerials(db, now);
+  const latest = cachedGuard();
   const active = isNull(devices.removedAt);
   const onlineWithin = onlineWithinMs(getHeartbeatMs(db));
   const rows = userId ? db.select().from(devices).where(and(eq(devices.userId, userId), active)).all() : db.select().from(devices).where(active).all();
@@ -90,6 +95,7 @@ export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCa
       batteryPercent: d.batteryPercent ?? (typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined),
       charging: d.charging ?? (typeof beat?.charging === "boolean" ? beat.charging : undefined),
       docked: d.serial !== null && docked.has(d.serial),
+      outdated: isOutdated(d.version, latest), latestVersion: latest?.version ?? null,
     };
   });
 }

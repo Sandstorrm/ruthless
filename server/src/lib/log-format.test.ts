@@ -15,6 +15,14 @@ describe("describeEvent", () => {
     expect(describeEvent("setup", { version: 33 }, app).summary).toBe("Guard version 33 set up on this device");
   });
 
+  it("describes a Guard update from start to finish, and a failed one", () => {
+    expect(describeEvent("guard_update", { from: 34, to: 35 }, app).summary).toBe("Installing Guard version 35 over version 34");
+    expect(describeEvent("guard_updated", { version: 35 }, app).summary).toBe("Guard updated to version 35");
+    expect(describeEvent("guard_update_failed", { to: 35, reason: "INSTALL_FAILED_ABORTED" }, app)).toEqual({
+      label: "Guard update failed", summary: "The update to Guard version 35 did not install: INSTALL_FAILED_ABORTED", tone: "bad",
+    });
+  });
+
   it("describes PIN attempts and the install override", () => {
     expect(describeEvent("pin_attempt", { success: true }, app).summary).toBe("Correct PIN");
     expect(describeEvent("pin_attempt", { success: false, lockedMs: 60_000 }, app).summary).toBe("Wrong PIN, locked for 1 min");

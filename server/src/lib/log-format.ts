@@ -37,6 +37,9 @@ const LABELS: Record<string, string> = {
   penalty_given: "Penalty",
   penalty_cancelled: "Penalty cancelled",
   token_rotated: "Token rotated",
+  guard_update: "Guard update",
+  guard_updated: "Guard updated",
+  guard_update_failed: "Guard update failed",
   command_ack: "Command done",
   tamper: "Tamper",
 };
@@ -130,6 +133,12 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return info(`An admin took back the ${str(data.type) === "restricted_day" ? "restricted day" : "time penalty"} for ${str(data.day) ?? "that day"}`);
     case "token_rotated":
       return info(data.serverChanged === true ? "The nightly token rotation ran, and the Server's address changed" : "The nightly token rotation ran");
+    case "guard_update":
+      return info(`Installing Guard version ${num(data.to) ?? "?"}${num(data.from) !== undefined ? ` over version ${data.from}` : ""}`);
+    case "guard_updated":
+      return info(`Guard updated to version ${num(data.version) ?? "?"}`);
+    case "guard_update_failed":
+      return { label, summary: `The update to Guard version ${num(data.to) ?? "?"} did not install${str(data.reason) ? `: ${data.reason}` : ""}`, tone: "bad" };
     case "flags_dismissed": {
       const kinds = Array.isArray(data.kinds) ? data.kinds.filter((k): k is string => typeof k === "string").map((k) => k.replace(/_/g, " ")).join(", ") : "";
       return { label, summary: `An admin dismissed ${num(data.count) ?? "some"} log chain problem${num(data.count) === 1 ? "" : "s"}${kinds ? ` (${kinds})` : ""}. The entries and the flags are kept.`, tone: "info" };

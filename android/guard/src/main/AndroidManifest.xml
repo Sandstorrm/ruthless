@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Device Owner installs the update silently; the permission is what lets PackageInstaller sessions be created. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lets the hidden removal screen ask Android to uninstall the Guard. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- The pairing QR scanner. -->
@@ -80,6 +82,15 @@
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hears how an `update_guard` install went (a failure; a success replaces the process first). -->
+        <receiver
+            android:name=".UpdateResultReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="me.sandstorm.ruthless.guard.UPDATE_RESULT" />
             </intent-filter>
         </receiver>
 

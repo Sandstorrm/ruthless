@@ -1,8 +1,10 @@
 package me.sandstorm.ruthless.core.api
 
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import me.sandstorm.ruthless.core.model.AppInventory
@@ -89,6 +91,36 @@ class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
     fun uploadLogs(entries: List<LogEntry>): LogUploadResult {
         val (_, body) = request("POST", "/v1/logs", GuardJson.encodeToString(LogUpload(entries)), authed = true, ok = setOf(200))
         return GuardJson.decodeFromString(body)
+    }
+
+    /**
+     * Downloads the Guard APK the server hosts (`GET /v1/guard.apk`, public) into [dest] and returns its size and SHA-256
+     * in hex, for the caller to check against what `update_guard` promised. The file is left in place either way.
+     */
+    fun downloadGuardApk(dest: File): Pair<Long, String> {
+        val conn = URL("$base/v1/guard.apk").openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 30_000
+            if (conn.responseCode != 200) throw ApiException(conn.responseCode)
+            val digest = MessageDigest.getInstance("SHA-256")
+            var size = 0L
+            conn.inputStream.use { input ->
+                dest.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        digest.update(buf, 0, n)
+                        out.write(buf, 0, n)
+                        size += n
+                    }
+                }
+            }
+            return size to digest.digest().joinToString("") { "%02x".format(it) }
+        } finally {
+            conn.disconnect()
+        }
     }
 
     private fun request(method: String, path: String, body: String?, authed: Boolean, ok: Set<Int>): Pair<Int, String> {

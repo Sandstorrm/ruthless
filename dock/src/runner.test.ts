@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Command } from "./api";
-import { BadParams, CommandRunner, readSetupParams, readTypePasswordParams } from "./runner";
+import { BadParams, CommandRunner, readSetupParams, readTypePasswordParams, readUpdateParams } from "./runner";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -72,5 +72,18 @@ describe("readTypePasswordParams", () => {
     } catch (e) {
       expect((e as Error).message).not.toContain("pässword");
     }
+  });
+});
+
+describe("readUpdateParams", () => {
+  const ok = { serial: "T1", version: 35, apkUrl: "http://s/v1/guard.apk", apkSha256: "a".repeat(64) };
+  it("takes a serial, a version, a URL and a SHA-256", () => {
+    expect(readUpdateParams(ok)).toEqual(ok);
+  });
+  it("rejects a missing field, a version that is not a whole number, and a bad hash", () => {
+    expect(() => readUpdateParams({ ...ok, serial: undefined })).toThrow(BadParams);
+    expect(() => readUpdateParams({ ...ok, version: "35" })).toThrow(BadParams);
+    expect(() => readUpdateParams({ ...ok, version: 0 })).toThrow(BadParams);
+    expect(() => readUpdateParams({ ...ok, apkSha256: "xyz" })).toThrow(/SHA-256/);
   });
 });

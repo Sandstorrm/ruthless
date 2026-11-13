@@ -57,6 +57,9 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `docking_checked` | `ruleId`, `result` (`docked`, `missed`, `not_checked`), `deadlineAt`, `stayMinutes`?, `reason`? (for `not_checked`). Written by the server at a docking deadline. Outside the hash chain, negative `seq`. |
 | `penalty_given` | `penaltyId`, `type`, `minutes`?, `day`, `ruleId`. Written by the server when a missed deadline gives a penalty. Negative `seq`. |
 | `penalty_cancelled` | `penaltyId`, `type`, `day`. Written by the server when an admin takes a penalty back. Negative `seq`. |
+| `guard_update` | `from`, `to`. The Guard checked the APK of an `update_guard` command and started installing it. Written just before the install, which ends the process. |
+| `guard_updated` | `version`. The new Guard started after an `update_guard` install. |
+| `guard_update_failed` | `to`, `reason` (the installer's message). The install after a checked download did not go through; the command had already been acked `done`. |
 | `token_rotated` | `serverChanged` (bool). The Guard took a new device token (and Server address) from the Dock's nightly rotation. |
 | `installs_override` | `durationMs`: the PIN screen lifted Block installs for that long |
 | `grant` | `action` (`start`, `extend`, `revoke`), `package`, `minutes` (0 for a revoke), `endsAt` (trusted epoch ms; 0 for a revoke). A timed grant changed, from a command. |

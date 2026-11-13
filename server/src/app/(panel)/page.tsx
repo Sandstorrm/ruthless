@@ -4,6 +4,7 @@ import { getSetting } from "@/lib/settings";
 import { hasFamilyPassword } from "@/lib/family-password";
 import { Avatar } from "@/app/avatar";
 import { Icon } from "@/app/icons";
+import { latestGuard } from "@/lib/guard-build";
 import { dockCards, readPrefs, requirePanel, userCards } from "@/lib/panel";
 import { AddUserForm } from "./add-user-form";
 import { AutoRefresh } from "./auto-refresh";
@@ -17,6 +18,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const db = await requirePanel();
+  await latestGuard(); // So each device row knows whether its Guard is out of date.
   const cards = userCards(db);
   const { showDockNames } = await readPrefs();
   const dockPayload = { docks: dockCards(db), serverVersion: Number(process.env.RUTHLESS_VERSION) };

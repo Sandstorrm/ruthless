@@ -2,7 +2,7 @@
 // command until it has an ack, so a repeat gets the ack it got before; the ledger is on disk so that holds across restarts.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypePasswordParams, UninstallGuardParams } from "./api";
+import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
 
 const KEEP = 200;
 
@@ -97,6 +97,14 @@ export function readUninstallParams(p: Record<string, unknown>): UninstallGuardP
   const serial = str(p.serial);
   if (!serial) throw new BadParams("uninstall_guard needs serial.");
   return { serial };
+}
+
+/** Checks the parameters of `update_guard_adb`. */
+export function readUpdateParams(p: Record<string, unknown>): UpdateGuardAdbParams {
+  const serial = str(p.serial), apkUrl = str(p.apkUrl), apkSha256 = str(p.apkSha256);
+  if (!serial || !apkUrl || !apkSha256 || typeof p.version !== "number" || !Number.isInteger(p.version) || p.version < 1) throw new BadParams("update_guard_adb needs serial, version, apkUrl and apkSha256.");
+  if (!SHA256.test(apkSha256)) throw new BadParams("apkSha256 is not a SHA-256.");
+  return { serial, version: p.version, apkUrl, apkSha256 };
 }
 
 /** Checks the parameters of `setup_tablet`. */
