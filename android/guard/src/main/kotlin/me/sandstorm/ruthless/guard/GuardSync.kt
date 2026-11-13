@@ -80,7 +80,7 @@ class GuardSync(private val context: Context) {
                 is PolicyPull.Updated -> {
                     if (pulled.bundle.removalRequested == true) {
                         // The admin asked for this device to be removed. Nothing else matters now.
-                        GuardRemoval.removeRemotely(context)
+                        GuardRemoval.removeRemotely(context, dockUninstalls = pulled.bundle.uninstallByDock == true)
                         return SyncOutcome.Unchanged
                     }
                     store.saveBundle(pulled.raw)

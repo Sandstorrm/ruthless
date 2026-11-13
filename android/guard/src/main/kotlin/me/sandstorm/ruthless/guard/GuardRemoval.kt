@@ -104,12 +104,18 @@ object GuardRemoval {
 
     @Volatile private var removing = false
 
+    /** How long the Guard waits for a Dock to uninstall it before it asks for the uninstall itself. */
+    private const val DOCK_UNINSTALL_WAIT_MS = 60_000L
+
     /**
      * The admin removed this device in the panel. Does the same as the hidden removal screen, with no PIN: tells the
      * server, undoes the Guard's changes, gives up Device Owner and asks for the uninstall. Runs on its own thread
      * because it stops the service that called it. Safe to call again while it runs.
+     *
+     * With [dockUninstalls] a Dock sees the tablet and removes the Guard over ADB once Device Owner is given up, with no
+     * prompt, so the Guard stays quiet for a minute. It is gone by then (the uninstall ends this process) or it asks.
      */
-    fun removeRemotely(context: Context) {
+    fun removeRemotely(context: Context, dockUninstalls: Boolean = false) {
         if (removing) return
         removing = true
         val app = context.applicationContext
@@ -118,6 +124,7 @@ object GuardRemoval {
                 val told = tellServer(app)
                 if (told is ServerNotice.Failed) Log.w(TAG, "Removing anyway, the server was not told: ${told.reason}")
                 releaseDevice(app)
+                if (dockUninstalls) Thread.sleep(DOCK_UNINSTALL_WAIT_MS)
                 requestUninstall(app)
             } catch (e: Exception) {
                 Log.e(TAG, "Remote removal failed", e)

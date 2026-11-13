@@ -7,6 +7,7 @@ import { setHeartbeatMs } from "./heartbeat";
 import { deviceCards, dockedSerials } from "./panel";
 import { canSetUp, showOnHome, tabletNeed } from "./dock-need";
 import { tabletCards } from "./dock-tablets";
+import { startUninstall, dockUninstalls } from "./dock-uninstall";
 import { createDockCode, pairDock, reportDockStatus } from "./docks";
 import { pairDevice } from "./pairing";
 import { createPairingToken } from "./pairing";
@@ -168,6 +169,21 @@ describe("a setup's ack", () => {
     expect(removalPending()).not.toBeNull();
   });
 
+  it("tells the caller about each replaced device it asked to remove, so a docked one can be uninstalled", () => {
+    const ada = createUser(db, "Ada");
+    const old = pairDevice(db, createPairingToken(db, ada.id, { serial: "T-OLD" }).pairingToken)!;
+    report({ serial: "T1" }, { serial: "T-OLD", charging: true });
+    const r = startSetup(db, request({ userId: ada.id, replaceDeviceIds: [old.deviceId] }), dispatch, true);
+    if ("error" in r) throw new Error(r.error);
+    const told: string[] = [];
+    onDockAck(db, dockId, recordDockAck(db, dockId, { commandId: r.command.id, status: "done", ackedAt: 2 }), (id) => {
+      told.push(id);
+      startUninstall(db, id, dispatch);
+    });
+    expect(told).toEqual([old.deviceId]);
+    expect(pendingDockCommands(db, dockId).map((c) => [c.type, (c.params as { serial: string }).serial])).toContainEqual(["uninstall_guard", "T-OLD"]);
+  });
+
   it("ignores another Dock's ack", () => {
     const { id } = setup();
     const other = pairDock(db, createDockCode(db).code, { version: 22, platform: "linux" })!.dockId;
@@ -220,6 +236,33 @@ describe("install and pair as two steps", () => {
     if ("error" in r) throw new Error(r.error);
     onDockAck(db, dockId, recordDockAck(db, dockId, { commandId: r.command.id, status: "failed", ackedAt: 1 }));
     expect(sqliteOf(db).prepare("select params from commands where id = ?").get(r.command.id)).not.toMatchObject({ params: expect.stringContaining("pairingToken") });
+  });
+});
+
+describe("removing a docked device", () => {
+  const paired = (serial: string | undefined) => pairDevice(db, createPairingToken(db, createUser(db, `U${Math.random()}`).id, { serial }).pairingToken)!.deviceId;
+
+  it("queues uninstall_guard for the Dock that sees the tablet docked, and tells the Guard to leave the uninstall to it", () => {
+    const id = paired("T1");
+    report({ serial: "T1", charging: true });
+    expect(dockUninstalls(db, id)).toBe(true);
+    const c = startUninstall(db, id, dispatch);
+    expect(c).toMatchObject({ type: "uninstall_guard", params: { serial: "T1" } });
+    expect(pendingDockCommands(db, dockId)).toHaveLength(1);
+    expect(pendingDockCommands(db, dockId)[0].expiresAt).toBeGreaterThan(Date.now());
+  });
+
+  it("does nothing for a device that is not docked: not charging, not seen, no serial, or its Dock is quiet", () => {
+    const id = paired("T1");
+    report({ serial: "T1", charging: false });
+    expect(startUninstall(db, id, dispatch)).toBeNull();
+    expect(dockUninstalls(db, id)).toBe(false);
+    report({ serial: "OTHER", charging: true });
+    expect(startUninstall(db, id, dispatch)).toBeNull();
+    expect(startUninstall(db, paired(undefined), dispatch)).toBeNull();
+    report({ serial: "T1", charging: true });
+    expect(startUninstall(db, id, dispatch, Date.now() + 60 * 60_000)).toBeNull();
+    expect(pendingDockCommands(db, dockId)).toHaveLength(0);
   });
 });
 

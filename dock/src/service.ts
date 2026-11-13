@@ -7,8 +7,8 @@ import { LiveChannel } from "./live";
 import { RealAdb } from "./adb/real";
 import type { Adb } from "./adb/types";
 import { log, warn } from "./log";
-import { installGuard, pairTablet, setupTablet } from "./provision";
-import { BadParams, CommandRunner, readInstallParams, readPairParams, readSetupParams } from "./runner";
+import { installGuard, pairTablet, setupTablet, uninstallGuard } from "./provision";
+import { BadParams, CommandRunner, readInstallParams, readPairParams, readSetupParams, readUninstallParams } from "./runner";
 import { TabletScanner } from "./tablets";
 import { probeUsb, type UsbProbe } from "./usb";
 import { VERSION } from "./version";
@@ -91,6 +91,11 @@ export function runDock(opts: ServiceOptions): DockHandle {
       const p = readPairParams(params);
       ours(p.serverUrl);
       return pairTablet(deps, p);
+    },
+    uninstall_guard: async (params) => {
+      const p = readUninstallParams(params);
+      ours();
+      return uninstallGuard(deps, p);
     },
   }, join(dataDir, "acks.json"));
 

@@ -410,6 +410,13 @@ components:
             True when the admin asked for this device to be removed. The Guard then uploads its log, calls
             `/v1/device/unregister`, restores everything it changed, gives up Device Owner and asks Android to uninstall
             it. While it is true the server answers every pull in full, ignoring `ifVersion`.
+        uninstallByDock:
+          type: boolean
+          description: |
+            Sent with `removalRequested` when an online Dock sees this tablet charging. The Dock then removes the Guard
+            over ADB with no prompt (command `uninstall_guard`) once the Guard has given up Device Owner, so the Guard does
+            not open Android's uninstall prompt. If the Guard is still installed a minute after giving up Device Owner it
+            asks for the uninstall itself, as it does without a Dock.
         heartbeatIntervalMs:
           type: integer
           minimum: 1000
@@ -672,7 +679,7 @@ components:
         A live action sent to a device. The device acknowledges each one by id.
         Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
         extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
-        Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams).
+        Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams).
         `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
         `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
         (done even if there is none).
@@ -819,6 +826,16 @@ components:
         serial: { type: string, description: "The tablet's `DockTablet.serial`." }
         apkUrl: { type: string }
         apkSha256: { type: string }
+    UninstallGuardParams:
+      type: object
+      description: |
+        Params of the `uninstall_guard` Dock command, queued when a device whose tablet is docked is removed. The Dock
+        waits for the Guard to give up Device Owner (the Guard does that itself when it hears the removal), then runs
+        `adb uninstall` with no prompt on the tablet. Acked `done` when the Guard is gone, `failed` with the reason (for
+        example the Guard is still Device Owner because it never heard the removal).
+      required: [serial]
+      properties:
+        serial: { type: string, description: "The tablet's `DockTablet.serial`." }
     PairTabletParams:
       type: object
       description: |

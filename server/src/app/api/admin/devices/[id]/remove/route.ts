@@ -1,6 +1,8 @@
 import { getDb } from "@/db";
 import { json, notFound, requireAdmin } from "@/lib/http";
 import { isLive, requestSync } from "@/lib/live";
+import { dispatchDockCommand } from "@/lib/dock-live";
+import { startUninstall } from "@/lib/dock-uninstall";
 import { requestRemoval } from "@/lib/remove-device";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const db = getDb();
   const online = isLive(id);
   if (!requestRemoval(db, id, online)) return notFound();
+  // A docked tablet has its Guard uninstalled over ADB, with no prompt, once the Guard has given up Device Owner.
+  const uninstall = startUninstall(db, id, (dockId, input) => dispatchDockCommand(db, dockId, input));
   if (online) requestSync(db, id);
-  return json({ online }, 202);
+  return json({ online, dockUninstall: uninstall !== null }, 202);
 }

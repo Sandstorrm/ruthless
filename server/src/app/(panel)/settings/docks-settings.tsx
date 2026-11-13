@@ -5,10 +5,9 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/app/confirm-dialog";
 import { Icon } from "@/app/icons";
 import { useToast } from "@/app/toast";
-import type { TabletCard } from "@/lib/dock-tablets";
 import type { DockCard } from "@/lib/panel";
 import { AddDock } from "../add-dock";
-import { SetupDialog, TabletRow, useDocks, type DocksPayload, type UserChoice } from "../docks-ui";
+import { useDocks, type DocksPayload } from "../docks-ui";
 
 const ago = (ts: number | null) => {
   if (ts === null) return "never";
@@ -16,7 +15,7 @@ const ago = (ts: number | null) => {
   return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`;
 };
 
-function DockRow({ dock: d, serverVersion, showDockNames, onSetup }: { dock: DockCard; serverVersion: number; showDockNames: boolean; onSetup: (t: TabletCard) => void }) {
+function DockRow({ dock: d, serverVersion, showDockNames }: { dock: DockCard; serverVersion: number; showDockNames: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
@@ -50,11 +49,6 @@ function DockRow({ dock: d, serverVersion, showDockNames, onSetup }: { dock: Doc
           <button className="icon-btn" aria-label={`Revoke ${name}`} title="Revoke this Dock" onClick={() => setConfirm(true)}><Icon name="unlink" /></button>
         </div>
       </div>
-      {d.tablets.length > 0 && (
-        <div className="devices nested">
-          {d.tablets.map((t) => <TabletRow key={t.serial} tablet={t} dockOnline={d.online} onSetup={onSetup} />)}
-        </div>
-      )}
       <ConfirmDialog open={confirm} title={`Revoke ${name}?`} confirmLabel="Revoke" busy={busy} onConfirm={revoke} onCancel={() => setConfirm(false)}>
         <p>Its token stops working at once and it stops reporting tablets. A Dock can install apps on tablets over ADB, so revoke one you no longer trust. To use that computer again, add it as a new Dock.</p>
       </ConfirmDialog>
@@ -62,10 +56,9 @@ function DockRow({ dock: d, serverVersion, showDockNames, onSetup }: { dock: Doc
   );
 }
 
-/** The paired Docks, their tablets, and how to add one. */
-export function DocksSettings({ initial, users, serverUrlSet, showDockNames }: { initial: DocksPayload; users: UserChoice[]; serverUrlSet: boolean; showDockNames: boolean }) {
+/** The paired Docks and how to add one. Their tablets are on Home. */
+export function DocksSettings({ initial, serverUrlSet, showDockNames }: { initial: DocksPayload; serverUrlSet: boolean; showDockNames: boolean }) {
   const { docks, serverVersion } = useDocks(initial);
-  const [target, setTarget] = useState<TabletCard | null>(null);
   return (
     <div className="card">
       <div className="setting">
@@ -77,10 +70,9 @@ export function DocksSettings({ initial, users, serverUrlSet, showDockNames }: {
       </div>
       {docks.length === 0 ? <p className="muted">No Docks yet.</p> : (
         <div className="docks-list">
-          {docks.map((d) => <DockRow key={d.id} dock={d} serverVersion={serverVersion} showDockNames={showDockNames} onSetup={setTarget} />)}
+          {docks.map((d) => <DockRow key={d.id} dock={d} serverVersion={serverVersion} showDockNames={showDockNames} />)}
         </div>
       )}
-      <SetupDialog target={target} users={users} onClose={() => setTarget(null)} />
     </div>
   );
 }

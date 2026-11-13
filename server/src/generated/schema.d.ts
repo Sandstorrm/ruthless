@@ -450,6 +450,12 @@ export interface components {
              *     it. While it is true the server answers every pull in full, ignoring `ifVersion`.
              *      */
             removalRequested?: boolean;
+            /** @description Sent with `removalRequested` when an online Dock sees this tablet charging. The Dock then removes the Guard
+             *     over ADB with no prompt (command `uninstall_guard`) once the Guard has given up Device Owner, so the Guard does
+             *     not open Android's uninstall prompt. If the Guard is still installed a minute after giving up Device Owner it
+             *     asks for the uninstall itself, as it does without a Dock.
+             *      */
+            uninstallByDock?: boolean;
             /** @description How often the Guard sends a heartbeat (`POST /v1/device/heartbeat`). Absent means 300000 (5 minutes). Set in the panel's Settings. */
             heartbeatIntervalMs?: number;
             /** @description Whether time used under a timed grant counts towards daily limits. Absent means true. When false, a grant is
@@ -644,7 +650,7 @@ export interface components {
         /** @description A live action sent to a device. The device acknowledges each one by id.
          *     Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
          *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
-         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams).
+         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams).
          *     `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
          *     `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
          *     (done even if there is none).
@@ -776,6 +782,15 @@ export interface components {
             serial: string;
             apkUrl: string;
             apkSha256: string;
+        };
+        /** @description Params of the `uninstall_guard` Dock command, queued when a device whose tablet is docked is removed. The Dock
+         *     waits for the Guard to give up Device Owner (the Guard does that itself when it hears the removal), then runs
+         *     `adb uninstall` with no prompt on the tablet. Acked `done` when the Guard is gone, `failed` with the reason (for
+         *     example the Guard is still Device Owner because it never heard the removal).
+         *      */
+        UninstallGuardParams: {
+            /** @description The tablet's `DockTablet.serial`. */
+            serial: string;
         };
         /** @description Params of the `pair_tablet` Dock command: the second half of `setup_tablet`. The tablet must already have the
          *     Guard as Device Owner. The Dock sends the Guard its Server address and `pairingToken`, replacing any pairing it

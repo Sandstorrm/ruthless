@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeAdb } from "./adb/fake";
 import type { SetupTabletParams } from "./api";
-import { fetchApk, installGuard, pairTablet, q, setupTablet, SetupFailed, type ProvisionDeps } from "./provision";
+import { fetchApk, installGuard, pairTablet, q, setupTablet, SetupFailed, uninstallGuard, type ProvisionDeps } from "./provision";
 import { TabletScanner } from "./tablets";
 
 const fixture = (name: string) => readFileSync(new URL(`./adb/fixtures/${name}`, import.meta.url), "utf8");
@@ -153,5 +153,49 @@ describe("installGuard and pairTablet", () => {
     cleanTablet();
     await expect(pairTablet(deps, { serial: "RZ2Y700FRESH", serverUrl: "http://s", pairingToken: "t" })).rejects.toThrow(/not Device Owner/);
     expect(commands().some((c) => c.startsWith("am broadcast"))).toBe(false);
+  });
+});
+
+describe("uninstallGuard", () => {
+  const withGuard = fixture("tablet-with-guard.txt");
+  /** What `dumpsys device_policy` printed on the tablet that has the Guard as Device Owner. */
+  const ownerDump = /##owner\n([\s\S]*?)\n##/.exec(withGuard)![1];
+  const gone = "Device Policy Manager state:\n  Enabled: true\n";
+  const guardTablet = (replies: Record<string, string> = {}) => adb.tablets.push({
+    adbSerial: "usb-1", state: "device", facts: withGuard, replies: { "dumpsys device_policy": ownerDump, "pm path": "package:/data/app/guard/base.apk", ...replies },
+  });
+
+  it("waits for the Guard to give up Device Owner, then removes it with adb and no prompt", async () => {
+    guardTablet();
+    let sleeps = 0;
+    deps.sleep = async () => {
+      if (++sleeps === 3) adb.tablets[0].replies!["dumpsys device_policy"] = gone;
+    };
+    expect(await uninstallGuard(deps, { serial: "RZ2Y700TEST" })).toBe("Guard removed.");
+    expect(sleeps).toBe(3);
+    expect(adb.calls).toContain("uninstall usb-1 me.sandstorm.ruthless.guard");
+  });
+
+  it("fails, and removes nothing, when the Guard never gives up Device Owner", async () => {
+    guardTablet();
+    deps.sleep = async () => {};
+    await expect(uninstallGuard(deps, { serial: "RZ2Y700TEST" })).rejects.toThrow(/still Device Owner/);
+    expect(adb.calls.some((c) => c.startsWith("uninstall"))).toBe(false);
+  });
+
+  it("is done when the Guard is already gone, and says why adb refused otherwise", async () => {
+    guardTablet({ "dumpsys device_policy": gone, "pm path": "" });
+    expect(await uninstallGuard(deps, { serial: "RZ2Y700TEST" })).toBe("The Guard was already gone.");
+    expect(adb.calls.some((c) => c.startsWith("uninstall"))).toBe(false);
+    adb.tablets[0].replies!["pm path"] = "package:/data/app/guard/base.apk";
+    adb.uninstallError = "Failure [DELETE_FAILED_DEVICE_POLICY_MANAGER]";
+    await expect(uninstallGuard(deps, { serial: "RZ2Y700TEST" })).rejects.toThrow(/DELETE_FAILED_DEVICE_POLICY_MANAGER/);
+  });
+
+  it("needs the tablet to be there and answering", async () => {
+    await expect(uninstallGuard(deps, { serial: "RZ2Y700TEST" })).rejects.toThrow(/not attached/);
+    guardTablet();
+    adb.tablets[0].state = "unauthorized";
+    await expect(uninstallGuard(deps, { serial: "usb-1" })).rejects.toThrow(/allow USB debugging/);
   });
 });

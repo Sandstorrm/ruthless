@@ -40,5 +40,14 @@ export class FakeAdb implements Adb {
     return "Success";
   }
 
+  /** Makes `uninstall` fail with this text. */
+  uninstallError?: string;
+
+  async uninstall(serial: string, packageName: string): Promise<string> {
+    this.calls.push(`uninstall ${serial} ${packageName}`);
+    if (this.uninstallError) throw new AdbError(this.uninstallError);
+    return "Success";
+  }
+
   async stop() {}
 }

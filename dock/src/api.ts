@@ -9,6 +9,7 @@ export type CommandAck = S["CommandAck"];
 export type SetupTabletParams = S["SetupTabletParams"];
 export type InstallGuardParams = S["InstallGuardParams"];
 export type PairTabletParams = S["PairTabletParams"];
+export type UninstallGuardParams = S["UninstallGuardParams"];
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {

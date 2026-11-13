@@ -29,7 +29,7 @@ export default async function Home() {
       <div className="stats">
         <div className="stat"><b>{cards.length}</b><span>{cards.length === 1 ? "User" : "Users"}</span></div>
         <div className="stat"><b>{online}<small>/{devices}</small></b><span>devices online</span></div>
-        <HomeDock showDockNames={showDockNames} initial={dockPayload} serverUrlSet={!!getSetting(db, SERVER_URL_KEY)} />
+        <HomeDock initial={dockPayload} serverUrlSet={!!getSetting(db, SERVER_URL_KEY)} />
       </div>
       {flagged.length > 0 && (
         <section className="alert" role="alert">

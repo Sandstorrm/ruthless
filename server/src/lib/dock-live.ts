@@ -9,6 +9,7 @@ import { docks } from "@/db/schema";
 import { type Command, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
 import { authenticateDock } from "./docks";
 import { onDockAck } from "./dock-setup";
+import { startUninstall } from "./dock-uninstall";
 import { toHeaders, type LiveMessage } from "./live";
 import { liveClientMessageInput } from "./validate";
 
@@ -56,7 +57,7 @@ export function handleDockUpgrade(req: IncomingMessage, socket: Duplex, head: Bu
         return;
       }
       const m = liveClientMessageInput.safeParse(raw);
-      if (m.success) onDockAck(db, who.dockId, recordDockAck(db, who.dockId, m.data.ack));
+      if (m.success) onDockAck(db, who.dockId, recordDockAck(db, who.dockId, m.data.ack), (id) => startUninstall(db, id, (dockId, input) => dispatchDockCommand(db, dockId, input)));
     });
     ws.on("error", () => ws.terminate());
     ws.on("close", () => peers.delete(ws));

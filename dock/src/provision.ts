@@ -6,7 +6,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { DockTablet, InstallGuardParams, PairTabletParams, SetupTabletParams } from "./api";
+import type { DockTablet, InstallGuardParams, PairTabletParams, SetupTabletParams, UninstallGuardParams } from "./api";
+import { parseDeviceOwner } from "./adb/parse";
 import type { Adb } from "./adb/types";
 import type { TabletScanner } from "./tablets";
 import { log } from "./log";
@@ -22,7 +23,13 @@ export interface ProvisionDeps {
   scanner: TabletScanner;
   dataDir: string;
   fetchFile?: typeof fetch;
+  /** Waits; tests replace it so a wait costs nothing. */
+  sleep?: (ms: number) => Promise<void>;
 }
+
+/** How long `uninstall_guard` waits for the Guard to give up Device Owner, and how often it looks. */
+const OWNER_WAIT_MS = 3 * 60_000;
+const OWNER_POLL_MS = 2_000;
 
 /** For the tablet's shell: one word in single quotes. */
 export const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
@@ -62,7 +69,7 @@ type Step = (text: string) => void;
 /** Runs `work` with progress shown on the tablet, and clears it afterwards, however it ends. */
 async function withProgress<T>(deps: ProvisionDeps, serial: string, work: (step: Step) => Promise<T>): Promise<T> {
   const step: Step = (text) => {
-    log(`Setting up ${serial}: ${text}`);
+    log(`Tablet ${serial}: ${text}`);
     deps.scanner.setBusy(serial, text);
   };
   try {
@@ -132,6 +139,31 @@ export function installGuard(deps: ProvisionDeps, p: InstallGuardParams): Promis
 /** Pairs a tablet that already has the Guard as Device Owner. Returns the Guard's own answer. */
 export function pairTablet(deps: ProvisionDeps, p: PairTabletParams): Promise<string> {
   return withProgress(deps, p.serial, (step) => pair(deps, p, step));
+}
+
+/**
+ * Removes the Guard from a tablet with no prompt, for a device that was removed in the panel while docked. The Guard
+ * gives up Device Owner itself when it hears the removal (only then can Android uninstall it), so this waits for that
+ * and then runs `adb uninstall`. Returns the sentence the Server keeps as the result.
+ */
+export function uninstallGuard(deps: ProvisionDeps, p: UninstallGuardParams): Promise<string> {
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  return withProgress(deps, p.serial, async (step) => {
+    const tablet = await freshTablet(deps, p.serial, step);
+    const serial = tablet.adbSerial;
+    step("Waiting for the Guard to give up Device Owner");
+    for (let polls = 0; ; polls++) {
+      const policy = await deps.adb.shell(serial, "dumpsys device_policy", { timeoutMs: 30_000 });
+      if (!parseDeviceOwner(policy.out)?.startsWith(`${GUARD_PACKAGE}/`)) break;
+      if (polls * OWNER_POLL_MS >= OWNER_WAIT_MS) throw new SetupFailed("The Guard is still Device Owner, so Android will not let it be removed. It gives that up when it hears the removal, so it has to be online.");
+      await sleep(OWNER_POLL_MS);
+    }
+    const installed = await deps.adb.shell(serial, `pm path ${GUARD_PACKAGE}`);
+    if (!installed.out.includes("package:")) return "The Guard was already gone.";
+    step("Removing the Guard");
+    await deps.adb.uninstall(serial, GUARD_PACKAGE);
+    return "Guard removed.";
+  });
 }
 
 /** Both: install, then pair. Returns the Guard's own answer. Throws SetupFailed with the reason otherwise. */

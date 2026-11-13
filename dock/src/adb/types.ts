@@ -23,6 +23,8 @@ export interface Adb {
   shell(serial: string, command: string, opts?: { timeoutMs?: number }): Promise<ShellResult>;
   /** `adb install -r`. Returns adb's output; throws when it does not say Success. */
   install(serial: string, apkPath: string): Promise<string>;
+  /** `adb uninstall`: removes a package with no prompt. Throws unless adb says Success. */
+  uninstall(serial: string, packageName: string): Promise<string>;
   /** Stops the Dock's own adb server. */
   stop(): Promise<void>;
 }

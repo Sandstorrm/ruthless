@@ -133,9 +133,10 @@ export function scrubSetupTokens(db: Db): number {
 
 /**
  * Called when a Dock's ack counted. A finished setup drops its pairing token and, when it asked to replace the User's
- * old devices, asks them to remove themselves now that the new one is paired.
+ * old devices, asks them to remove themselves now that the new one is paired. `removed` is told of each one asked, so a
+ * docked one can have its Guard uninstalled.
  */
-export function onDockAck(db: Db, _dockId: string, acked: (Command & { status: CommandAck["status"] }) | null): void {
+export function onDockAck(db: Db, _dockId: string, acked: (Command & { status: CommandAck["status"] }) | null, removed: (deviceId: string) => void = () => {}): void {
   if (!acked || (acked.type !== "setup_tablet" && acked.type !== "pair_tablet")) return;
   scrubSetupTokens(db);
   if (acked.type !== "setup_tablet" || acked.status !== "done") return;
@@ -144,6 +145,8 @@ export function onDockAck(db: Db, _dockId: string, acked: (Command & { status: C
   for (const id of ids) {
     if (typeof id !== "string") continue;
     const online = isLive(id);
-    if (requestRemoval(db, id, online) && online) requestSync(db, id);
+    if (!requestRemoval(db, id, online)) continue;
+    if (online) requestSync(db, id);
+    removed(id);
   }
 }

@@ -111,6 +111,12 @@ export class RealAdb implements Adb {
     return r.out.trim();
   }
 
+  async uninstall(serial: string, packageName: string): Promise<string> {
+    const r = await run(this.bin, this.args("-s", serial, "uninstall", packageName), this.env, 2 * 60_000);
+    if (r.code !== 0 || !/\bSuccess\b/.test(r.out)) throw new AdbError(r.out.trim() || "adb uninstall failed");
+    return r.out.trim();
+  }
+
   async stop(): Promise<void> {
     if (this.bin) await run(this.bin, this.args("kill-server"), this.env, 10_000);
   }

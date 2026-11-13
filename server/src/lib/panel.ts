@@ -53,12 +53,17 @@ export interface UserCard {
   tamperFlags: number;
 }
 
-/** The serials of tablets that an online Dock sees, answering over ADB, and that are charging. */
-export function dockedSerials(db: Db, now = Date.now()): Set<string> {
+/** The tablets that an online Dock sees, answering over ADB, and that are charging: serial to the Dock that sees it. */
+export function dockedTablets(db: Db, now = Date.now()): Map<string, string> {
   const within = onlineWithinMs(getHeartbeatMs(db));
   const online = new Set(db.select({ id: docks.id, seen: docks.lastSeenAt }).from(docks).where(isNull(docks.revokedAt)).all()
     .filter((d) => isDockLive(d.id) || (d.seen !== null && now - d.seen < within)).map((d) => d.id));
-  return new Set(db.select().from(dockTablets).all().filter((t) => online.has(t.dockId) && t.state === "device" && t.charging === true).map((t) => t.serial));
+  return new Map(db.select().from(dockTablets).all().filter((t) => online.has(t.dockId) && t.state === "device" && t.charging === true).map((t) => [t.serial, t.dockId]));
+}
+
+/** The serials of the docked tablets. */
+export function dockedSerials(db: Db, now = Date.now()): Set<string> {
+  return new Set(dockedTablets(db, now).keys());
 }
 
 export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCard[] {
