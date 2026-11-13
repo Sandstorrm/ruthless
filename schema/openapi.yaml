@@ -70,7 +70,8 @@ paths:
       operationId: sendHeartbeat
       summary: Say the device is alive, with its battery.
       description: |
-        Sent every `heartbeatIntervalMs` (from the policy bundle). The server keeps only the latest values on the device,
+        Sent every `heartbeatIntervalMs` (from the policy bundle), and at once when the charger goes in or out (a change
+        of `charging` makes the Server ask its online Docks to look at their tablets now, over `/v1/dock/live`). The server keeps only the latest values on the device,
         for its online status and the battery shown in the panel. Heartbeats are not log entries.
       security: [{ deviceToken: [] }]
       requestBody:
@@ -264,7 +265,8 @@ paths:
         commands (`setup_tablet`, see SetupTabletParams) and the Dock answers each with a `LiveClientMessage` ack, or
         posts it to `/v1/dock/commands/ack` when the socket is gone. A command stays queued until acked, so the Dock
         runs each id at most once and answers a repeat with the ack it already gave. A Dock counts as online while
-        this socket is open.
+        this socket is open. The Server also sends `{"type":"scan"}` when a Guard reports its charger going in or
+        out: the Dock looks at its tablets and reports at once. A Dock that does not know a message type ignores it.
       security: [{ dockToken: [] }]
       responses:
         "101": { description: Switching protocols. }

@@ -20,6 +20,8 @@ export class LiveChannel {
     private readonly onCommand: (command: Command) => void,
     private readonly onConnected: () => void,
     private readonly onRevoked: () => void,
+    /** The Server says a Guard's charger went in or out: look at the tablets now. */
+    private readonly onScan: () => void = () => {},
   ) {}
 
   start(): void {
@@ -68,6 +70,7 @@ export class LiveChannel {
       try {
         const m = JSON.parse(String(data)) as { type?: string; command?: Command };
         if (m.type === "command" && m.command) this.onCommand(m.command);
+        else if (m.type === "scan") this.onScan();
       } catch {
         // Not for us.
       }

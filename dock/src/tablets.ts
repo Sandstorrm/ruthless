@@ -1,6 +1,6 @@
 // Finds the tablets attached to this computer and works out what to tell the Server about each.
 import type { DockTablet } from "./api";
-import { FACTS_SCRIPT, parseFacts, type TabletFacts } from "./adb/parse";
+import { FACTS_SCRIPT, parseBattery, parseFacts, type TabletFacts } from "./adb/parse";
 import type { Adb } from "./adb/types";
 import type { UsbProbe } from "./usb";
 
@@ -46,8 +46,26 @@ export class TabletScanner {
     this.onBusyChange();
   }
 
-  /** Lists the devices and reads the facts of those that need it. `force` reads every tablet's facts again. */
-  async scan(force = false): Promise<DockTablet[]> {
+  private running: Promise<DockTablet[]> | null = null;
+  private queued: Promise<DockTablet[]> | null = null;
+
+  /**
+   * Lists the devices and reads the facts of those that need it. `force` reads every tablet's facts again. Scans do not
+   * overlap: one asked for while another runs waits for it and then runs, and any number asked for meanwhile share that one
+   * (the running one may have looked before the change that prompted the request).
+   */
+  scan(force = false): Promise<DockTablet[]> {
+    const start = () => {
+      const p: Promise<DockTablet[]> = this.scanNow(force).finally(() => { if (this.running === p) this.running = null; });
+      this.running = p;
+      return p;
+    };
+    if (!this.running) return start();
+    this.queued ??= this.running.catch(() => []).then(() => { this.queued = null; return start(); });
+    return this.queued;
+  }
+
+  private async scanNow(force: boolean): Promise<DockTablet[]> {
     const devices = await this.adb.devices();
     const now = this.now();
     const out: DockTablet[] = [];
@@ -68,6 +86,15 @@ export class TabletScanner {
           continue;
         }
         this.seen.set(d.serial, seen!);
+      } else {
+        // The facts are only read in full every REFRESH_MS, but docking is the charger being plugged in or out, which the
+        // Server and the panel should hear about at once. So the battery is read on every scan, a much smaller call.
+        const r = await this.adb.shell(d.serial, "dumpsys battery", { timeoutMs: 8_000 });
+        if (r.code === 0) {
+          const battery = parseBattery(r.out);
+          if (battery.charging !== undefined) seen = { ...seen, facts: { ...seen.facts, ...battery } };
+          this.seen.set(d.serial, seen);
+        }
       }
       const f = seen!.facts;
       const serial = f.serial || d.serial;

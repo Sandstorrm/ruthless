@@ -62,6 +62,7 @@ class GuardService : Service() {
     private val liveNow = Channel<Unit>(Channel.CONFLATED)
     private val overrideChanged = Channel<Unit>(Channel.CONFLATED)
     private val timerKick = Channel<Unit>(Channel.CONFLATED)
+    private val heartbeatNow = Channel<Unit>(Channel.CONFLATED)
     private val commands = Channel<Command>(Channel.UNLIMITED)
     private lateinit var sync: GuardSync
     private lateinit var collectors: EventCollectors
@@ -109,7 +110,8 @@ class GuardService : Service() {
         watchNetwork()
         collectors = EventCollectors(this).also {
             it.onPackagesChanged = { enforceNow.trySend(Unit) }
-            it.onPowerChanged = { enforceNow.trySend(Unit) } // Docking: the Play Store and installs follow the charger.
+            // Docking: the Play Store and installs follow the charger, and the Server hears of it at once (a heartbeat of its own), so it can ask the Docks and the panel can show it.
+            it.onPowerChanged = { enforceNow.trySend(Unit); heartbeatNow.trySend(Unit) }
             it.onScreenOn = { timerKick.trySend(Unit) }
             it.onUsage = sync.rules::count
             it.start()
@@ -190,14 +192,17 @@ class GuardService : Service() {
     /**
      * Tells the Server the device is alive, with its battery, every `heartbeatIntervalMs` from the policy (Settings in the
      * panel, 1 second to 1 hour). It is a request of its own and not a log entry. A new interval takes effect within a second.
+     * One also goes out at once when the charger goes in or out, so the Server and the panel see docking without waiting.
      */
     private suspend fun runHeartbeatLoop() {
         var lastSent = 0L
+        var kicked = false
         while (scope.isActive) {
             val interval = sync.heartbeatIntervalMs()
             val now = SystemClock.elapsedRealtime()
             val due = lastSent + interval
-            if (lastSent == 0L || now >= due) {
+            if (lastSent == 0L || now >= due || kicked) {
+                kicked = false
                 lastSent = now
                 try {
                     sync.sendHeartbeat(collectors.battery())
@@ -205,7 +210,8 @@ class GuardService : Service() {
                     Log.w(TAG, "Heartbeat failed", e)
                 }
             }
-            delay((lastSent + interval - SystemClock.elapsedRealtime()).coerceIn(50, 1_000))
+            val wait = (lastSent + interval - SystemClock.elapsedRealtime()).coerceIn(50, 1_000)
+            kicked = withTimeoutOrNull(wait) { heartbeatNow.receive(); true } ?: false
         }
     }
 

@@ -46,10 +46,17 @@ describe("heartbeat interval", () => {
 
 describe("heartbeat requests", () => {
   it("keeps the latest battery on the device, and -1 means unknown", () => {
-    recordHeartbeat(db, deviceId, { batteryPercent: 55, charging: true });
+    expect(recordHeartbeat(db, deviceId, { batteryPercent: 55, charging: true })).toEqual({ changed: true, chargingChanged: true });
     expect(deviceCards(db, userId)[0]).toMatchObject({ batteryPercent: 55, charging: true });
     recordHeartbeat(db, deviceId, { batteryPercent: -1, charging: false });
     expect(deviceCards(db, userId)[0].batteryPercent).toBeUndefined();
+  });
+
+  it("says what changed: nothing, only the level, or the charger", () => {
+    recordHeartbeat(db, deviceId, { batteryPercent: 55, charging: true });
+    expect(recordHeartbeat(db, deviceId, { batteryPercent: 55, charging: true })).toEqual({ changed: false, chargingChanged: false });
+    expect(recordHeartbeat(db, deviceId, { batteryPercent: 56, charging: true })).toEqual({ changed: true, chargingChanged: false });
+    expect(recordHeartbeat(db, deviceId, { batteryPercent: 56, charging: false })).toEqual({ changed: true, chargingChanged: true });
   });
 
   it("validates the body", () => {

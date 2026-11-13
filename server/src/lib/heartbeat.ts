@@ -30,7 +30,14 @@ export function onlineWithinMs(intervalMs: number): number {
   return Math.max(11 * 60 * 1000, Math.round(intervalMs * 2.5));
 }
 
-/** Keeps the latest reading and the time. (Authenticating the request already records that the device was seen.) */
-export function recordHeartbeat(db: Db, deviceId: string, hb: Heartbeat): void {
-  db.update(devices).set({ batteryPercent: hb.batteryPercent >= 0 ? hb.batteryPercent : null, charging: hb.charging }).where(eq(devices.id, deviceId)).run();
+/**
+ * Keeps the latest reading and the time. (Authenticating the request already records that the device was seen.) Says
+ * whether the battery level or the charging state differs from what was kept, and whether it was the charging state.
+ */
+export function recordHeartbeat(db: Db, deviceId: string, hb: Heartbeat): { changed: boolean; chargingChanged: boolean } {
+  const before = db.select({ batteryPercent: devices.batteryPercent, charging: devices.charging }).from(devices).where(eq(devices.id, deviceId)).get();
+  const batteryPercent = hb.batteryPercent >= 0 ? hb.batteryPercent : null;
+  db.update(devices).set({ batteryPercent, charging: hb.charging }).where(eq(devices.id, deviceId)).run();
+  const chargingChanged = !before || before.charging !== hb.charging;
+  return { changed: chargingChanged || before?.batteryPercent !== batteryPercent, chargingChanged };
 }

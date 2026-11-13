@@ -62,6 +62,54 @@ describe("TabletScanner", () => {
     expect(reads()).toBe(3);
   });
 
+  it("sees the charger go in and out on the very next scan, without waiting for the facts to get old", async () => {
+    const adb = new FakeAdb();
+    const battery = (level: number, usb: boolean) => `Current Battery Service state:\n  AC powered: false\n  USB powered: ${usb}\n  Wireless powered: false\n  Dock powered: false\n  level: ${level}\n`;
+    const tablet = { adbSerial: "usb-1", state: "device" as const, facts: fixture("tablet-with-guard.txt"), replies: { "dumpsys battery": battery(33, false) } };
+    adb.tablets.push(tablet);
+    let now = 1_000;
+    const scanner = new TabletScanner(adb, () => now);
+    expect((await scanner.scan())[0]).toMatchObject({ charging: false, batteryPercent: 33 });
+    now += 3_000; // Far less than the time after which the facts are read again in full.
+    tablet.replies = { "dumpsys battery": battery(34, true) };
+    expect((await scanner.scan())[0]).toMatchObject({ charging: true, batteryPercent: 34 });
+    now += 3_000;
+    tablet.replies = { "dumpsys battery": battery(34, false) };
+    expect((await scanner.scan())[0]).toMatchObject({ charging: false });
+    expect(adb.calls.filter((c) => c.includes("##serial"))).toHaveLength(1); // The full facts were read once.
+  });
+
+  it("keeps what it knew when the battery read gives nothing", async () => {
+    const adb = new FakeAdb();
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "dumpsys battery": "" } });
+    const scanner = new TabletScanner(adb, () => 1_000);
+    await scanner.scan();
+    expect((await scanner.scan())[0]).toMatchObject({ charging: false, batteryPercent: 33 });
+  });
+
+  it("does not run scans on top of each other: one asked for while another runs waits, and those asked for meanwhile share one", async () => {
+    const adb = new FakeAdb();
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt") });
+    let listings = 0, open = 0, overlapped = false;
+    const devices = adb.devices.bind(adb);
+    adb.devices = async () => {
+      listings++;
+      if (++open > 1) overlapped = true;
+      await new Promise((r) => setTimeout(r, 20));
+      open--;
+      return devices();
+    };
+    const scanner = new TabletScanner(adb);
+    const first = scanner.scan();
+    const rest = [scanner.scan(), scanner.scan(), scanner.scan()];
+    await Promise.all([first, ...rest]);
+    expect(overlapped).toBe(false);
+    expect(listings).toBe(2); // The one running, and one after it for everyone who asked meanwhile.
+    expect(rest[0]).toBe(rest[2]);
+    await scanner.scan(); // And it is ready for the next.
+    expect(listings).toBe(3);
+  });
+
   it("shows what a tablet is busy with, and clears it", async () => {
     const adb = new FakeAdb();
     adb.tablets.push({ adbSerial: "A", state: "device", facts: fixture("fresh-tablet.txt") });

@@ -11,6 +11,7 @@ import { authenticateDock } from "./docks";
 import { onDockAck } from "./dock-setup";
 import { startUninstall } from "./dock-uninstall";
 import { toHeaders, type LiveMessage } from "./live";
+import { notifyPanel } from "./panel-events";
 import { liveClientMessageInput } from "./validate";
 
 const PING_MS = 30_000;
@@ -43,6 +44,7 @@ export function handleDockUpgrade(req: IncomingMessage, socket: Duplex, head: Bu
   wss.handleUpgrade(req, socket, head, (ws) => {
     for (const [other, p] of peers) if (p.dockId === who.dockId) other.close(1000, "replaced");
     peers.set(ws, { dockId: who.dockId, alive: true });
+    notifyPanel(); // The Dock is online now.
     ws.on("pong", () => {
       const p = peers.get(ws);
       if (!p) return;
@@ -60,7 +62,7 @@ export function handleDockUpgrade(req: IncomingMessage, socket: Duplex, head: Bu
       if (m.success) onDockAck(db, who.dockId, recordDockAck(db, who.dockId, m.data.ack), (id) => startUninstall(db, id, (dockId, input) => dispatchDockCommand(db, dockId, input)));
     });
     ws.on("error", () => ws.terminate());
-    ws.on("close", () => peers.delete(ws));
+    ws.on("close", () => { peers.delete(ws); notifyPanel(); });
     sendPendingToDock(db, who.dockId); // Anything queued while it was away.
   });
 }
@@ -100,6 +102,21 @@ export function dispatchDockCommand(db: Db, dockId: string, input: { type: strin
   const command = queueDockCommand(db, dockId, input);
   if (command) sendPendingToDock(db, dockId);
   return command;
+}
+
+/**
+ * Tells every online Dock to look at its tablets right now (`{"type":"scan"}`, which a Dock that does not know it ignores).
+ * Sent when a Guard says its charger went in or out: the Guard knows first, and the Dock is the one that can say whether
+ * the tablet is in a Dock, so this saves it waiting for its next scan. Returns how many Docks were told.
+ */
+export function requestDockScan(): number {
+  let told = 0;
+  for (const [ws] of hub().peers) {
+    if (ws.readyState !== ws.OPEN) continue;
+    ws.send(JSON.stringify({ type: "scan" }));
+    told++;
+  }
+  return told;
 }
 
 /** Drops a Dock's live connection, for when it is revoked. */

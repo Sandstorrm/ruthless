@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { openDb, type Db } from "@/db";
 import { listDockCommands, pendingDockCommands } from "./commands";
-import { disconnectDock, dispatchDockCommand, handleDockUpgrade, isDockLive } from "./dock-live";
+import { disconnectDock, dispatchDockCommand, handleDockUpgrade, isDockLive, requestDockScan } from "./dock-live";
+import { onPanelChange } from "./panel-events";
 import { createDockCode, pairDock, revokeDock } from "./docks";
 import { ensureSharedPolicy } from "./policies";
 
@@ -77,3 +78,32 @@ describe("Dock live channel", () => {
     expect(dispatchDockCommand(db, d.dockId, { type: "setup_tablet" })).toBeNull();
   });
 });
+
+describe("telling Docks to look now", () => {
+  it("sends a scan message to every connected Dock, and says how many", async () => {
+    const a = dock(), b = dock();
+    expect(requestDockScan()).toBe(0);
+    const wsA = await connect(a.dockToken);
+    const wsB = await connect(b.dockToken);
+    const gotA = nextMessage(wsA), gotB = nextMessage(wsB);
+    await until(() => isDockLive(a.dockId) && isDockLive(b.dockId));
+    expect(requestDockScan()).toBe(2);
+    expect(await gotA).toEqual({ type: "scan" });
+    expect(await gotB).toEqual({ type: "scan" });
+  });
+
+  it("tells open panels when a Dock connects and when it goes away", async () => {
+    let n = 0;
+    const off = onPanelChange(() => n++);
+    const d = dock();
+    const ws = await connect(d.dockToken);
+    await until(() => n >= 1);
+    expect(n).toBeGreaterThanOrEqual(1);
+    const before = n;
+    ws.close();
+    await until(() => n > before);
+    off();
+    expect(n).toBeGreaterThan(before);
+  });
+});
+

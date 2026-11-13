@@ -1,7 +1,9 @@
 import { getDb } from "@/db";
 import { authenticateDevice } from "@/lib/device-auth";
+import { requestDockScan } from "@/lib/dock-live";
 import { recordHeartbeat } from "@/lib/heartbeat";
 import { parseBody, unauthorized } from "@/lib/http";
+import { notifyPanel } from "@/lib/panel-events";
 import { heartbeatInput } from "@/lib/validate";
 
 export async function POST(req: Request) {
@@ -10,6 +12,10 @@ export async function POST(req: Request) {
   if (!who) return unauthorized();
   const body = await parseBody(req, heartbeatInput);
   if ("error" in body) return body.error;
-  recordHeartbeat(db, who.deviceId, body.data);
+  const { changed, chargingChanged } = recordHeartbeat(db, who.deviceId, body.data);
+  // The Guard sends one the moment its charger goes in or out. The Docks look at their tablets at once to say whether this
+  // is a Dock, and open panels read their data again, so docking shows without waiting for a scan or a timer.
+  if (chargingChanged) requestDockScan();
+  if (changed) notifyPanel();
   return new Response(null, { status: 204 });
 }

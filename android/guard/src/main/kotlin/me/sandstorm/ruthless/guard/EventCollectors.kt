@@ -30,6 +30,9 @@ private const val CLOCK_JUMP_MS = 2 * 60 * 1000L
 /** Sessions shorter than this are not worth an entry. */
 private const val MIN_SESSION_MS = 1_000L
 
+/** How long after a power broadcast the broadcast outranks the battery reading. */
+private const val POWER_HINT_MS = 5_000L
+
 /**
  * Watches the tablet and writes what it sees to the [EventLog]: screen, charging, installs, network, app usage,
  * heartbeats and the tamper signs the Guard can detect itself (schema/LOGS.md). Started and stopped by the service.
@@ -71,6 +74,8 @@ class EventCollectors(private val context: Context) {
                 if (intent.action == Intent.ACTION_POWER_CONNECTED) "charging_start" else "charging_stop",
                 "batteryPercent" to battery.percent, "plugged" to battery.plugged,
             )
+            // The sticky battery reading can lag a moment behind this broadcast, so for a few seconds trust the broadcast itself.
+            powerHint = (intent.action == Intent.ACTION_POWER_CONNECTED) to SystemClock.elapsedRealtime()
             onPowerChanged()
         }
         register(Intent.ACTION_TIME_CHANGED) { checkClock() }
@@ -99,7 +104,13 @@ class EventCollectors(private val context: Context) {
     }
 
     /** Battery percent (-1 when unknown) and whether it is charging, for the heartbeat. */
-    fun battery(): Pair<Int, Boolean> = batteryState().let { it.percent to it.charging }
+    fun battery(): Pair<Int, Boolean> = batteryState().let { s ->
+        val hint = powerHint?.takeIf { SystemClock.elapsedRealtime() - it.second < POWER_HINT_MS }
+        s.percent to (hint?.first ?: s.charging)
+    }
+
+    /** Whether the last power broadcast was a connect, and when it came. */
+    @Volatile private var powerHint: Pair<Boolean, Long>? = null
 
     /** Boot entry, and the tamper checks that compare this start with the last one. */
     private fun recordStartup() {

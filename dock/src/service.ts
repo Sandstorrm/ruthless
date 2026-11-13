@@ -59,6 +59,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
   let lastSent = "";
   let lastSentAt = 0;
   let reporting = false;
+  let reportAgain = false;
   let reportEveryMs = DEFAULT_REPORT_MS;
   let adbReady = false;
   let lastReportAt: number | null = null;
@@ -137,11 +138,28 @@ export function runDock(opts: ServiceOptions): DockHandle {
     });
   };
 
-  const live = new LiveChannel(api, onCommand, () => { log("Connected to the Server."); void report(true); }, revoked);
+  const live = new LiveChannel(api, onCommand, () => { log("Connected to the Server."); void report(true); }, revoked, () => void rescan());
 
-  /** Tells the Server what this Dock sees, when it changed or it has been a while. */
+  /** Looks at the tablets and tells the Server if anything changed. The loop does this every few seconds, and the Server asks for it at once when a Guard's charger goes in or out. */
+  async function rescan(): Promise<void> {
+    if (adbReady) {
+      try {
+        const before = JSON.stringify(scanner.tablets);
+        await scanner.scan();
+        if (JSON.stringify(scanner.tablets) !== before) log(describe(scanner.tablets));
+      } catch (e) {
+        warn(`Could not list tablets: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    await report();
+  }
+
+  /** Tells the Server what this Dock sees, when it changed or it has been a while. A report asked for while one is going out is sent when that one is done. */
   async function report(force = false): Promise<void> {
-    if (reporting) return;
+    if (reporting) {
+      reportAgain = true;
+      return;
+    }
     reporting = true;
     try {
       const status: DockStatus = { version: VERSION, platform: process.platform, hostname: hostname(), ...(adbInfo && { adb: adbInfo }), tablets: scanner.tablets };
@@ -164,6 +182,10 @@ export function runDock(opts: ServiceOptions): DockHandle {
       }
     } finally {
       reporting = false;
+      if (reportAgain) {
+        reportAgain = false;
+        void report();
+      }
     }
   }
 
@@ -183,16 +205,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
 
   const loop = async () => {
     for (;;) {
-      if (adbReady) {
-        try {
-          const before = JSON.stringify(scanner.tablets);
-          await scanner.scan();
-          if (JSON.stringify(scanner.tablets) !== before) log(describe(scanner.tablets));
-        } catch (e) {
-          warn(`Could not list tablets: ${e instanceof Error ? e.message : e}`);
-        }
-      }
-      await report();
+      await rescan();
       await new Promise((r) => setTimeout(r, SCAN_MS));
     }
   };

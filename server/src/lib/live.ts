@@ -10,6 +10,7 @@ import { devices, users } from "@/db/schema";
 import type { components } from "@/generated/schema";
 import { type Command, pendingCommands, queueCommand, recordAck } from "./commands";
 import { authenticateDevice } from "./device-auth";
+import { notifyPanel } from "./panel-events";
 import { liveClientMessageInput } from "./validate";
 
 export type LiveMessage = components["schemas"]["LiveMessage"];
@@ -49,6 +50,7 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
   wss.handleUpgrade(req, socket, head, (ws) => {
     for (const [other, p] of peers) if (p.deviceId === who.deviceId) other.close(1000, "replaced");
     peers.set(ws, { ...who, alive: true });
+    notifyPanel(); // The device is online now.
     ws.on("pong", () => {
       const p = peers.get(ws);
       if (!p) return;
@@ -66,7 +68,7 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
       if (m.success) recordAck(db, who.deviceId, m.data.ack);
     });
     ws.on("error", () => ws.terminate());
-    ws.on("close", () => peers.delete(ws));
+    ws.on("close", () => { peers.delete(ws); notifyPanel(); });
     sendPending(db, who.deviceId); // Anything queued while it was away.
   });
 }
