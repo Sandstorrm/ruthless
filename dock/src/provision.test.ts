@@ -66,6 +66,11 @@ describe("setupTablet", () => {
     await expect(setupTablet(deps, params())).rejects.toThrow(/not attached/);
   });
 
+  it("says when the tablet is plugged in but USB debugging is off", async () => {
+    deps.scanner = new TabletScanner(adb, Date.now, () => {}, async () => [{ serial: "NODEBUG" }]);
+    await expect(setupTablet(deps, params({ serial: "NODEBUG" }))).rejects.toThrow(/USB debugging is off/);
+  });
+
   it("says why Android refused Device Owner", async () => {
     cleanTablet({ "dpm set-device-owner": "java.lang.IllegalStateException: Not allowed to set the device owner because there are already some accounts on the device" });
     await expect(setupTablet(deps, params())).rejects.toThrow(/already some accounts/);

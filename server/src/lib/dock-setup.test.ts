@@ -4,7 +4,7 @@ import { devices } from "@/db/schema";
 import { type Command, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
 import { onDockAck, startInstall, startPair, startSetup, type SetupRequest } from "./dock-setup";
 import { deviceCards, dockedSerials } from "./panel";
-import { tabletNeed } from "./dock-need";
+import { canSetUp, tabletNeed } from "./dock-need";
 import { tabletCards } from "./dock-tablets";
 import { createDockCode, pairDock, reportDockStatus } from "./docks";
 import { pairDevice } from "./pairing";
@@ -31,6 +31,8 @@ describe("tabletNeed", () => {
   const base = { state: "device" as const, accounts: 0, deviceOwner: null, busy: null, known: null };
   it("works out what each tablet needs, most blocking first", () => {
     expect(tabletNeed({ ...base, state: "unauthorized" })).toBe("allow");
+    expect(tabletNeed({ ...base, state: "no_debugging" })).toBe("no_debugging");
+    expect(canSetUp("no_debugging")).toBe(false);
     expect(tabletNeed({ ...base, state: "offline" })).toBe("offline");
     expect(tabletNeed({ ...base, busy: "Installing" })).toBe("busy");
     expect(tabletNeed({ ...base, deviceOwner: GUARD })).toBe("set_up");
@@ -55,6 +57,12 @@ describe("startSetup", () => {
     expect(paired.userId).toBe(user.id);
     expect(db.select().from(devices).get()).toMatchObject({ serial: "T1", name: "Ada tablet" });
     expect(tabletCards(db, dockId)[0].known?.id).toBe(paired.deviceId);
+  });
+
+  it("refuses a tablet that is plugged in with USB debugging off, and stores the state the Dock sent", () => {
+    report({ serial: "T1", state: "no_debugging" });
+    expect(tabletCards(db, dockId)[0]).toMatchObject({ state: "no_debugging", need: "no_debugging" });
+    expect(startSetup(db, request(), dispatch, true)).toEqual({ error: "not_ready", need: "no_debugging" });
   });
 
   it("makes a new User only after the checks pass", () => {

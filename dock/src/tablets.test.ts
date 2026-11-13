@@ -25,6 +25,26 @@ describe("TabletScanner", () => {
     ]);
   });
 
+  it("reports an Android device that adb cannot see as having USB debugging off, unless adb lists it too", async () => {
+    const adb = new FakeAdb();
+    const usb = async () => [{ serial: "RZ2Y700TEST" }, { serial: "RZ2Y700NODEBUG" }];
+    expect(await new TabletScanner(adb, Date.now, () => {}, usb).scan()).toEqual([
+      { serial: "RZ2Y700TEST", adbSerial: "RZ2Y700TEST", state: "no_debugging" },
+      { serial: "RZ2Y700NODEBUG", adbSerial: "RZ2Y700NODEBUG", state: "no_debugging" },
+    ]);
+    // Over wireless debugging adb names it host:port, but its facts carry the hardware serial.
+    adb.tablets.push({ adbSerial: "10.0.0.25:43183", state: "device", facts: fixture("tablet-with-guard.txt") });
+    const scanned = await new TabletScanner(adb, Date.now, () => {}, usb).scan();
+    expect(scanned.map((t) => [t.serial, t.state])).toEqual([["RZ2Y700TEST", "device"], ["RZ2Y700NODEBUG", "no_debugging"]]);
+  });
+
+  it("carries on when the USB probe fails", async () => {
+    const adb = new FakeAdb();
+    adb.tablets.push({ adbSerial: "U1", state: "unauthorized" });
+    const scanner = new TabletScanner(adb, Date.now, () => {}, async () => { throw new Error("no sysfs"); });
+    expect(await scanner.scan()).toHaveLength(1);
+  });
+
   it("reads facts again only when they are old, or when forced", async () => {
     const adb = new FakeAdb();
     let now = 0;

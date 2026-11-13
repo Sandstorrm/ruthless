@@ -1,0 +1,63 @@
+// Finds Android devices on this computer's USB ports that offer no adb interface: a tablet with USB debugging off shows
+// up only as file transfer (MTP). adb itself cannot list such a device, so on Linux the Dock reads the USB tree.
+import { readdirSync, readFileSync } from "node:fs";
+
+export interface UsbDevice {
+  /** The USB serial, which for an Android device is also `ro.serialno`. */
+  serial: string;
+  name?: string;
+}
+
+/** Lists the Android devices that offer no adb interface. Resolves to an empty list where it cannot look. */
+export type UsbProbe = () => Promise<UsbDevice[]>;
+
+const USB_ROOT = "/sys/bus/usb/devices";
+
+/** Phone and tablet makers, by USB vendor id. A device from another maker is still taken when it calls itself Android. */
+const VENDORS = new Set(["04e8", "18d1", "22b8", "0bb4", "12d1", "2717", "22d9", "2a70", "054c", "0fce", "1004", "0b05", "2ae5", "1949", "0502", "0e79"]);
+
+const read = (path: string): string | undefined => {
+  try {
+    return readFileSync(path, "utf8").trim();
+  } catch {
+    return undefined;
+  }
+};
+
+/** Reads the USB tree under `root` (the layout of /sys/bus/usb/devices). */
+export function androidWithoutAdb(root = USB_ROOT): UsbDevice[] {
+  let entries: string[];
+  try {
+    entries = readdirSync(root);
+  } catch {
+    return [];
+  }
+  const out: UsbDevice[] = [];
+  for (const entry of entries) {
+    // Devices are named like `1-1`, `1-1.4`; their interfaces like `1-1:1.0`.
+    if (!/^\d+-[\d.]+$/.test(entry)) continue;
+    const dir = `${root}/${entry}`;
+    const vendor = read(`${dir}/idVendor`)?.toLowerCase();
+    const serial = read(`${dir}/serial`);
+    if (!vendor || !serial) continue;
+    let hasAdb = false;
+    let hasTransfer = false;
+    for (const name of readdirSync(dir)) {
+      if (!name.startsWith(`${entry}:`)) continue;
+      const cls = read(`${dir}/${name}/bInterfaceClass`);
+      const sub = read(`${dir}/${name}/bInterfaceSubClass`);
+      const proto = read(`${dir}/${name}/bInterfaceProtocol`);
+      if (cls === "ff" && sub === "42" && proto === "01") hasAdb = true;
+      // File transfer (MTP) or photo transfer (PTP): what an Android device offers when it shares files.
+      if ((cls === "06" && sub === "01") || /^(MTP|PTP)\b/i.test(read(`${dir}/${name}/interface`) ?? "")) hasTransfer = true;
+    }
+    if (hasAdb || !hasTransfer) continue;
+    const product = read(`${dir}/product`);
+    if (!VENDORS.has(vendor) && !/android/i.test(product ?? "")) continue;
+    out.push({ serial, ...(product && { name: product }) });
+  }
+  return out;
+}
+
+/** The probe the Dock uses: the USB tree on Linux, nothing elsewhere. */
+export const probeUsb: UsbProbe = async () => (process.platform === "linux" ? androidWithoutAdb() : []);

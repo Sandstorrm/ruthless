@@ -80,6 +80,7 @@ async function freshTablet(deps: ProvisionDeps, serial: string, step: Step): Pro
   const tablet = deps.scanner.find(serial);
   if (!tablet) throw new SetupFailed("The tablet is not attached to this Dock any more.");
   if (tablet.state === "unauthorized") throw new SetupFailed("The tablet is waiting for you to allow USB debugging on its screen.");
+  if (tablet.state === "no_debugging") throw new SetupFailed("USB debugging is off on the tablet. Turn it on in Developer options.");
   if (tablet.state !== "device") throw new SetupFailed("The tablet is not answering. Unplug it and plug it in again.");
   return tablet;
 }

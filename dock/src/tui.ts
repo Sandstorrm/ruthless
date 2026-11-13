@@ -69,6 +69,7 @@ const ago = (at: number, now: number) => {
 export function describeTablet(t: DockTablet): string {
   if (t.busy) return t.busy;
   if (t.state === "unauthorized") return "Waiting for you to allow USB debugging on the tablet's screen";
+  if (t.state === "no_debugging") return "USB debugging is off. Turn it on in Developer options";
   if (t.state === "offline") return "Not answering. Unplug it and plug it in again";
   if (t.deviceOwner?.startsWith(`${GUARD_PACKAGE}/`)) return `Guard installed${t.guardVersion !== undefined ? ` (v${t.guardVersion})` : ""}`;
   if (t.deviceOwner) return "Another app is Device Owner";

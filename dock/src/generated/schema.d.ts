@@ -724,10 +724,13 @@ export interface components {
             serial: string;
             adbSerial: string;
             /**
-             * @description `unauthorized` is waiting for "Allow USB debugging" on the tablet's screen.
+             * @description `unauthorized` is waiting for "Allow USB debugging" on the tablet's screen. `no_debugging` is an Android
+             *     device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked,
+             *     for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial.
+             *
              * @enum {string}
              */
-            state: "device" | "unauthorized" | "offline";
+            state: "device" | "unauthorized" | "offline" | "no_debugging";
             model?: string;
             androidVersion?: string;
             batteryPercent?: number;

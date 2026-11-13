@@ -43,6 +43,7 @@ const CHIP: Record<TabletNeed, { label: string; tone: string }> = {
   allow: { label: "Allow USB debugging", tone: "warn" },
   accounts: { label: "Accounts to clear", tone: "warn" },
   foreign_owner: { label: "Factory reset needed", tone: "bad" },
+  no_debugging: { label: "USB debugging off", tone: "warn" },
   offline: { label: "Not answering", tone: "warn" },
   busy: { label: "Setting up", tone: "info" },
   set_up: { label: "Set up", tone: "ok" },

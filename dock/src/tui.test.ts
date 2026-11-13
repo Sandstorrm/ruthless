@@ -100,6 +100,7 @@ describe("render", () => {
 describe("describeTablet and fit", () => {
   it("says what each tablet needs, from what the Dock can see", () => {
     expect(describeTablet(tablet({ state: "unauthorized" }))).toMatch(/allow USB debugging/);
+    expect(describeTablet(tablet({ state: "no_debugging" }))).toMatch(/USB debugging is off/);
     expect(describeTablet(tablet({ state: "offline" }))).toMatch(/Not answering/);
     expect(describeTablet(tablet({ deviceOwner: "me.sandstorm.ruthless.guard/x.Y", guardVersion: 24 }))).toBe("Guard installed (v24)");
     expect(describeTablet(tablet({ deviceOwner: "com.other/x.Y" }))).toMatch(/Another app/);

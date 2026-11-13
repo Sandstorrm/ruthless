@@ -2,6 +2,7 @@
 import type { DockTablet } from "./api";
 import { FACTS_SCRIPT, parseFacts, type TabletFacts } from "./adb/parse";
 import type { Adb } from "./adb/types";
+import type { UsbProbe } from "./usb";
 
 /** Facts that change (battery, accounts) are read again this often; the rest of a scan only lists devices. */
 const REFRESH_MS = 30_000;
@@ -16,8 +17,16 @@ export class TabletScanner {
   private busy = new Map<string, string>();
   private latest: DockTablet[] = [];
 
-  /** `onBusyChange` runs when a tablet's busy text changes, so the Server can hear about progress at once. */
-  constructor(private readonly adb: Adb, private readonly now: () => number = Date.now, private readonly onBusyChange: () => void = () => {}) {}
+  /**
+   * `onBusyChange` runs when a tablet's busy text changes, so the Server can hear about progress at once. `usb` finds
+   * Android devices that adb cannot list because USB debugging is off.
+   */
+  constructor(
+    private readonly adb: Adb,
+    private readonly now: () => number = Date.now,
+    private readonly onBusyChange: () => void = () => {},
+    private readonly usb: UsbProbe = async () => [],
+  ) {}
 
   /** The result of the latest scan. */
   get tablets(): DockTablet[] {
@@ -76,6 +85,11 @@ export class TabletScanner {
       out.push(withBusy(tablet, this.busy.get(serial) ?? null));
     }
     for (const k of this.seen.keys()) if (!live.has(k)) this.seen.delete(k);
+    // A device adb already lists (by either serial) is not one without debugging.
+    const known = new Set(out.flatMap((t) => [t.serial, t.adbSerial]));
+    for (const u of await this.usb().catch(() => [])) {
+      if (!known.has(u.serial)) out.push({ serial: u.serial, adbSerial: u.serial, state: "no_debugging" });
+    }
     this.latest = out;
     return out;
   }

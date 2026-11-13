@@ -10,6 +10,7 @@ import { log, warn } from "./log";
 import { installGuard, pairTablet, setupTablet } from "./provision";
 import { BadParams, CommandRunner, readInstallParams, readPairParams, readSetupParams } from "./runner";
 import { TabletScanner } from "./tablets";
+import { probeUsb, type UsbProbe } from "./usb";
 import { VERSION } from "./version";
 
 const SCAN_MS = 3_000;
@@ -22,6 +23,8 @@ export interface ServiceOptions {
   config: DockConfig;
   dataDir: string;
   adb?: Adb;
+  /** Finds Android devices with USB debugging off; the real one reads the USB tree on Linux. */
+  usb?: UsbProbe;
 }
 
 /** What the terminal interface shows. Read it again whenever it may have changed. */
@@ -50,7 +53,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
   const { config, dataDir } = opts;
   const api = new ServerApi(config.serverUrl, config.dockToken);
   const adb = opts.adb ?? new RealAdb(dataDir);
-  const scanner = new TabletScanner(adb, Date.now, () => void report(true));
+  const scanner = new TabletScanner(adb, Date.now, () => void report(true), opts.usb ?? probeUsb);
   let adbInfo: DockStatus["adb"];
   let lastSent = "";
   let lastSentAt = 0;
@@ -188,5 +191,5 @@ export function runDock(opts: ServiceOptions): DockHandle {
 /** One line for the terminal. */
 export function describe(tablets: { serial: string; state: string; model?: string }[]): string {
   if (tablets.length === 0) return "No tablets attached.";
-  return `Tablets: ${tablets.map((t) => `${t.model ?? t.serial} (${t.state})`).join(", ")}`;
+  return `Tablets: ${tablets.map((t) => `${t.model ?? t.serial} (${t.state === "no_debugging" ? "USB debugging is off" : t.state})`).join(", ")}`;
 }

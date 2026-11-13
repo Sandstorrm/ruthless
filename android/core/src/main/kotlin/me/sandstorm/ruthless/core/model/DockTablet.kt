@@ -25,7 +25,7 @@ import kotlinx.serialization.Contextual
  *
  * @param serial 
  * @param adbSerial 
- * @param state `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen.
+ * @param state `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. `no_debugging` is an Android device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked, for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial. 
  * @param model 
  * @param androidVersion 
  * @param batteryPercent 
@@ -46,7 +46,7 @@ data class DockTablet (
     @SerialName(value = "adbSerial")
     val adbSerial: kotlin.String,
 
-    /* `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. */
+    /* `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. `no_debugging` is an Android device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked, for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial.  */
     @SerialName(value = "state")
     val state: DockTablet.State,
 
@@ -83,15 +83,16 @@ data class DockTablet (
 ) {
 
     /**
-     * `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen.
+     * `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. `no_debugging` is an Android device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked, for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial. 
      *
-     * Values: DEVICE,UNAUTHORIZED,OFFLINE
+     * Values: DEVICE,UNAUTHORIZED,OFFLINE,NO_DEBUGGING
      */
     @Serializable
     enum class State(val value: kotlin.String) {
         @SerialName(value = "device") DEVICE("device"),
         @SerialName(value = "unauthorized") UNAUTHORIZED("unauthorized"),
-        @SerialName(value = "offline") OFFLINE("offline");
+        @SerialName(value = "offline") OFFLINE("offline"),
+        @SerialName(value = "no_debugging") NO_DEBUGGING("no_debugging");
     }
 
 }

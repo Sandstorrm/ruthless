@@ -163,7 +163,7 @@ const short = (n: number) => z.string().min(1).max(n);
 const dockTablet: z.ZodType<S["DockTablet"]> = z.strictObject({
   serial: short(128),
   adbSerial: short(128),
-  state: z.enum(["device", "unauthorized", "offline"]),
+  state: z.enum(["device", "unauthorized", "offline", "no_debugging"]),
   model: short(100).optional(),
   androidVersion: short(40).optional(),
   batteryPercent: z.int().min(-1).max(100).optional(),
