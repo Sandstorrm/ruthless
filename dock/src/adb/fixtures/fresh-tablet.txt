@@ -1,5 +1,7 @@
 ##serial
 RZ2Y700FRESH
+##name
+Anna
 ##model
 SM-X610
 ##release

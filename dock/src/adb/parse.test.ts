@@ -35,14 +35,14 @@ describe("parseDevices", () => {
 describe("tablet facts (real output from an SM-X610 on Android 16)", () => {
   it("reads a tablet that already has the Guard as Device Owner", () => {
     expect(parseFacts(fixture("tablet-with-guard.txt"))).toEqual({
-      serial: "RZ2Y700TEST", model: "SM-X610", androidVersion: "16", batteryPercent: 33, charging: false, accounts: 0,
+      serial: "RZ2Y700TEST", name: "Anna", model: "SM-X610", androidVersion: "16", batteryPercent: 33, charging: false, accounts: 0,
       deviceOwner: "me.sandstorm.ruthless.guard/me.sandstorm.ruthless.guard.GuardAdminReceiver", guardVersion: 21,
     });
   });
 
   it("reads a tablet with an account, no Device Owner and no Guard, on a charger", () => {
     const f = parseFacts(fixture("fresh-tablet.txt"));
-    expect(f).toEqual({ serial: "RZ2Y700FRESH", model: "SM-X610", androidVersion: "16", batteryPercent: 91, charging: true, accounts: 1 });
+    expect(f).toEqual({ serial: "RZ2Y700FRESH", name: "Anna", model: "SM-X610", androidVersion: "16", batteryPercent: 91, charging: true, accounts: 1 });
     expect(f.deviceOwner).toBeUndefined();
   });
 
@@ -79,5 +79,13 @@ describe("FACTS_SCRIPT", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the tablet's own name", () => {
+  it("is read from Device name, and a tablet with none set reads as no name", () => {
+    expect(parseFacts("##serial\nS1\n##name\nAnna\n##model\nSM-X610\n").name).toBe("Anna");
+    expect(parseFacts("##serial\nS1\n##name\nnull\n##model\nSM-X610\n").name).toBeUndefined();
+    expect(parseFacts("##serial\nS1\n##model\nSM-X610\n").name).toBeUndefined();
   });
 });

@@ -11,7 +11,7 @@ describe("TabletScanner", () => {
     adb.tablets.push({ adbSerial: "10.0.0.25:43183", state: "device", facts: fixture("tablet-with-guard.txt") });
     const [t] = await new TabletScanner(adb).scan();
     expect(t).toEqual({
-      serial: "RZ2Y700TEST", adbSerial: "10.0.0.25:43183", state: "device", model: "SM-X610", androidVersion: "16", batteryPercent: 33, charging: false, accounts: 0,
+      serial: "RZ2Y700TEST", adbSerial: "10.0.0.25:43183", state: "device", name: "Anna", model: "SM-X610", androidVersion: "16", batteryPercent: 33, charging: false, accounts: 0,
       deviceOwner: "me.sandstorm.ruthless.guard/me.sandstorm.ruthless.guard.GuardAdminReceiver", guardInstalled: true, guardVersion: 21,
     });
   });

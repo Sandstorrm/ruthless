@@ -55,8 +55,9 @@ export interface UserCard {
 
 /** The serials of tablets that an online Dock sees, answering over ADB, and that are charging. */
 export function dockedSerials(db: Db, now = Date.now()): Set<string> {
+  const within = onlineWithinMs(getHeartbeatMs(db));
   const online = new Set(db.select({ id: docks.id, seen: docks.lastSeenAt }).from(docks).where(isNull(docks.revokedAt)).all()
-    .filter((d) => isDockLive(d.id) || (d.seen !== null && now - d.seen < DOCK_ONLINE_WITHIN_MS)).map((d) => d.id));
+    .filter((d) => isDockLive(d.id) || (d.seen !== null && now - d.seen < within)).map((d) => d.id));
   return new Set(db.select().from(dockTablets).all().filter((t) => online.has(t.dockId) && t.state === "device" && t.charging === true).map((t) => t.serial));
 }
 
@@ -97,9 +98,6 @@ export function ago(ts: number | null, now = Date.now()): string {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
-/** A Dock counts as online while its live socket is open, and for a short while after a request, in case the socket is reconnecting. */
-export const DOCK_ONLINE_WITHIN_MS = 90_000;
-
 export interface DockCard {
   id: string;
   name: string;
@@ -115,11 +113,13 @@ export interface DockCard {
   tablets: TabletCard[];
 }
 
+/** A Dock counts as online while its live socket is open, and otherwise for as long as a device would: the heartbeat timer of Settings. */
 export function dockCards(db: Db, now = Date.now()): DockCard[] {
+  const within = onlineWithinMs(getHeartbeatMs(db));
   return db.select().from(docks).where(isNull(docks.revokedAt)).orderBy(docks.pairedAt).all().map((d) => ({
     id: d.id, name: d.name, platform: d.platform, hostname: d.hostname, version: d.version, adbVersion: d.adbVersion, adbSource: d.adbSource,
     pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt,
-    online: isDockLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < DOCK_ONLINE_WITHIN_MS),
+    online: isDockLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < within),
     tablets: tabletCards(db, d.id),
   }));
 }

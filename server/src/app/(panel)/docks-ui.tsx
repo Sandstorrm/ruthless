@@ -37,8 +37,8 @@ export function useDocks(initial: DocksPayload, everyMs = 4000): DocksPayload {
   return data;
 }
 
-const CHIP: Record<TabletNeed, { label: string; tone: string }> = {
-  new: { label: "New", tone: "info" },
+const CHIP: Record<TabletNeed, { label: string; tone: string; pulse?: boolean }> = {
+  new: { label: "Plugged in", tone: "info", pulse: true },
   reprovision: { label: "Set up again", tone: "info" },
   allow: { label: "Allow USB debugging", tone: "warn" },
   accounts: { label: "Accounts to clear", tone: "warn" },
@@ -50,15 +50,15 @@ const CHIP: Record<TabletNeed, { label: string; tone: string }> = {
   set_up: { label: "Set up", tone: "ok" },
 };
 
-export const tabletName = (t: TabletCard) => t.model ?? t.serial;
+/** What the tablet calls itself (Device name in its Settings), else its model, else its serial. */
+export const tabletName = (t: TabletCard) => t.name ?? t.model ?? t.serial;
 
 /** One tablet a Dock can see: what it is, what it needs, and the button when it can be set up. */
 export function TabletRow({ tablet: t, dockName, dockOnline, onSetup }: { tablet: TabletCard; dockName?: string; dockOnline: boolean; onSetup: (t: TabletCard) => void }) {
   // A Guard that is Device Owner but paired with nobody is not "set up" yet from the Server's side.
   const unpaired = t.need === "set_up" && !t.known;
-  const chip = unpaired ? { label: "Not paired", tone: "info" } : CHIP[t.need];
+  const chip: { label: string; tone: string; pulse?: boolean } = unpaired ? { label: "Not paired", tone: "info" } : CHIP[t.need];
   const meta = [
-    t.model ? t.serial : undefined,
     t.androidVersion ? `Android ${t.androidVersion}` : undefined,
     t.batteryPercent !== null ? `${t.batteryPercent}%${t.charging ? " charging" : ""}` : undefined,
     t.known ? `Known as ${t.known.name}` : undefined,
@@ -71,11 +71,12 @@ export function TabletRow({ tablet: t, dockName, dockOnline, onSetup }: { tablet
         <div className="device-text">
           <strong>{tabletName(t)}</strong>
           {meta && <span className="meta">{meta}</span>}
-          <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this tablet is not paired with a User." : NEED_TEXT[t.need]}</span>
+          {/* A tablet that is simply ready needs no sentence: the badge says it is plugged in. */}
+          {t.need !== "new" && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this tablet is not paired with a User." : NEED_TEXT[t.need]}</span>}
         </div>
       </div>
       <div className="device-side">
-        <span className={`chip ${chip.tone}`}>{t.need === "busy" && <span className="loader" />}{chip.label}</span>
+        <span className={`chip ${chip.tone}`}>{t.need === "busy" && <span className="loader" />}{chip.pulse && <span className="dot" />}{chip.label}</span>
         {canSetUp(t.need) && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={() => onSetup(t)}>Set up tablet</button>}
         {unpaired && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={() => onSetup(t)}>Pair tablet</button>}
       </div>
@@ -110,7 +111,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
     setPhase({ kind: "form" });
     setError("");
     setNewName("");
-    setDeviceName(target.known?.name ?? target.model ?? "Tablet");
+    setDeviceName(target.known?.name ?? tabletName(target));
     setUserId(target.known?.userId ?? users[0]?.id ?? "");
     setReplace(target.known && target.need !== "set_up" ? "replace" : "add");
     // Only when a different tablet is chosen, not whenever the lists refresh.
@@ -212,11 +213,12 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
         <form onSubmit={submit}>
           <p className="muted">{pairing ? "The Guard is already on this tablet. The Dock pairs it with the User you choose, who then gets their policy." : "The Dock installs the Guard on this tablet, makes it Device Owner and pairs it with the User you choose, who then gets their policy."}</p>
           <label className="field"><input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder=" " maxLength={100} required autoComplete="off" /><span>Device name</span></label>
-          <label className="field">
-            <select value={userId} onChange={(e) => { setUserId(e.target.value); setReplace("add"); }} aria-label="User">
+          <label className="field select-field">
+            <select value={userId} onChange={(e) => { setUserId(e.target.value); setReplace("add"); }}>
               {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               {!pairing && <option value="">New User...</option>}
             </select>
+            <span>User</span>
           </label>
           {isNew && <label className="field"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder=" " maxLength={100} autoFocus autoComplete="off" /><span>New User's name</span></label>}
           {existing.length > 0 && !pairing && (

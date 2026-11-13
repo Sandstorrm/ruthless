@@ -8,7 +8,7 @@ export function DeviceRow({ device: d, detail }: { device: DeviceCard; detail?: 
     d.online ? undefined : d.lastSeenAt === null ? "Not seen yet" : `Seen ${ago(d.lastSeenAt)}`,
     d.batteryPercent !== undefined ? `${d.batteryPercent}%${d.charging ? " charging" : ""}` : undefined,
     detail === "os" ? d.osVersion : undefined,
-    d.version !== null ? `v${d.version}` : undefined,
+    d.version !== null ? `Guard v${d.version}` : undefined,
   ].filter(Boolean).join(" · ");
   return (
     <div className="device">

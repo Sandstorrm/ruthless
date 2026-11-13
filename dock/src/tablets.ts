@@ -73,6 +73,7 @@ export class TabletScanner {
       const serial = f.serial || d.serial;
       const tablet: DockTablet = {
         serial, adbSerial: d.serial, state: "device",
+        ...(f.name && { name: f.name }),
         ...(f.model && { model: f.model }),
         ...(f.androidVersion && { androidVersion: f.androidVersion }),
         ...(f.batteryPercent !== undefined && { batteryPercent: f.batteryPercent }),

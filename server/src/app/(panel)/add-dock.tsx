@@ -1,5 +1,5 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/app/confirm-dialog";
 import { Segmented } from "@/app/controls";
@@ -20,18 +20,21 @@ interface Code {
 export function AddDock({ known, serverUrlSet, className = "secondary", label = "Add a Dock" }: { known: string[]; serverUrlSet: boolean; className?: string; label?: string }) {
   const toast = useToast();
   const router = useRouter();
+  const onHome = usePathname() === "/";
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState<Code | null>(null);
   const [mode, setMode] = useState<"run" | "install">("run");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [paired, setPaired] = useState(false);
   const before = useRef(new Set<string>());
 
   async function start() {
     setOpen(true);
     setError("");
     setCode(null);
+    setPaired(false);
     setBusy(true);
     before.current = new Set(known);
     const res = await fetch("/api/admin/docks/codes", { method: "POST" }).catch(() => null);
@@ -60,8 +63,8 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
       const added = docks.find((d) => !before.current.has(d.id));
       if (!added) return;
       clearInterval(timer);
-      close();
-      toast(`${added.name} paired.`);
+      setCode(null);
+      setPaired(true);
       router.refresh();
     }, 2000);
     return () => { stopped = true; clearInterval(timer); };
@@ -77,6 +80,16 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
     <>
       <button className={className} disabled={!serverUrlSet} title={serverUrlSet ? undefined : "Set the Server URL first"} onClick={start}><Icon name="plus" />{label}</button>
       <Modal open={open} title="Add a Dock" onClose={close} wide>
+        {paired && (
+          <>
+            <p>The Dock is paired.</p>
+            <p className="muted">{onHome ? "Tablets plugged into its computer show up on this page." : "Tablets plugged into its computer show up on Home, where you can set them up."}</p>
+            <div className="card-actions">
+              <button type="button" className={onHome ? undefined : "link"} onClick={close}>{onHome ? "Done" : "Stay here"}</button>
+              {!onHome && <button type="button" onClick={() => { close(); router.push("/"); }}>Go to Home</button>}
+            </div>
+          </>
+        )}
         {busy && <p className="waiting"><span className="loader" />Making a code...</p>}
         {error && <p className="error" role="alert">{error}</p>}
         {code && (
@@ -100,7 +113,7 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
             </div>
           </>
         )}
-        {!code && !busy && <div className="card-actions"><button type="button" className="link" onClick={close}>Close</button></div>}
+        {!code && !busy && !paired && <div className="card-actions"><button type="button" className="link" onClick={close}>Close</button></div>}
       </Modal>
     </>
   );

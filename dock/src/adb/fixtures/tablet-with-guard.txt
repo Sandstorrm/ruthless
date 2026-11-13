@@ -1,5 +1,7 @@
 ##serial
 RZ2Y700TEST
+##name
+Anna
 ##model
 SM-X610
 ##release

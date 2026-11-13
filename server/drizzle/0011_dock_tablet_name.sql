@@ -1,0 +1,1 @@
+ALTER TABLE `dock_tablets` ADD `name` text;

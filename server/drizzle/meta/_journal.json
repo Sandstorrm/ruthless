@@ -78,6 +78,13 @@
       "when": 1794519476897,
       "tag": "0010_docks",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1794533904179,
+      "tag": "0011_dock_tablet_name",
+      "breakpoints": true
     }
   ]
 }

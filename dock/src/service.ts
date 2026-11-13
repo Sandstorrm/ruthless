@@ -15,7 +15,8 @@ import { VERSION } from "./version";
 
 const SCAN_MS = 3_000;
 /** The Server is told even when nothing changed, as a sign of life. */
-const REPORT_MS = 30_000;
+/** How often to report when nothing changed, until the Server says (it is the heartbeat interval of the Guards). */
+const DEFAULT_REPORT_MS = 5 * 60 * 1000;
 /** Exit status that means "revoked": the service must not start again. */
 export const EXIT_REVOKED = 3;
 
@@ -58,6 +59,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
   let lastSent = "";
   let lastSentAt = 0;
   let reporting = false;
+  let reportEveryMs = DEFAULT_REPORT_MS;
   let adbReady = false;
   let lastReportAt: number | null = null;
   let reportError: string | null = null;
@@ -119,8 +121,9 @@ export function runDock(opts: ServiceOptions): DockHandle {
       const status: DockStatus = { version: VERSION, platform: process.platform, hostname: hostname(), ...(adbInfo && { adb: adbInfo }), tablets: scanner.tablets };
       const body = JSON.stringify(status);
       const now = Date.now();
-      if (!force && body === lastSent && now - lastSentAt < REPORT_MS) return;
-      await api.putStatus(status);
+      if (!force && body === lastSent && now - lastSentAt < reportEveryMs) return;
+      const reply = await api.putStatus(status);
+      if (reply.heartbeatIntervalMs) reportEveryMs = reply.heartbeatIntervalMs;
       lastSent = body;
       lastSentAt = now;
       lastReportAt = now;

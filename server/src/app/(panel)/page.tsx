@@ -5,6 +5,7 @@ import { Avatar } from "@/app/avatar";
 import { Icon } from "@/app/icons";
 import { dockCards, readPrefs, requirePanel, userCards } from "@/lib/panel";
 import { AddUserForm } from "./add-user-form";
+import { AutoRefresh } from "./auto-refresh";
 import { DeviceRow } from "./device-row";
 import { HomeDock } from "./home-dock";
 import { HomeTablets } from "./home-tablets";
@@ -23,6 +24,7 @@ export default async function Home() {
   const online = allDevices.filter((d) => d.online).length;
   return (
     <>
+      <AutoRefresh />
       <PageHero title="Home" kind="home">Every User, their devices, and whether anything needs your attention.</PageHero>
       <div className="stats">
         <div className="stat"><b>{cards.length}</b><span>{cards.length === 1 ? "User" : "Users"}</span></div>

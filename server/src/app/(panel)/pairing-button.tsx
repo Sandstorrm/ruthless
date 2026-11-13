@@ -231,7 +231,7 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
 /** A tablet the Dock found that no device is paired with: install the Guard on it, or pair it once the Guard is there. */
 function UnpairedRow({ tablet: t, working, failure, onAsk }: { tablet: TabletCard; working: Working | null; failure?: string; onAsk: (kind: "install" | "pair", t: TabletCard) => void }) {
   const mine = working?.serial === t.serial;
-  const meta = [t.model ? t.serial : undefined, t.batteryPercent !== null ? `${t.batteryPercent}%${t.charging ? " charging" : ""}` : undefined].filter(Boolean).join(" · ");
+  const meta = [t.androidVersion ? `Android ${t.androidVersion}` : undefined, t.batteryPercent !== null ? `${t.batteryPercent}%${t.charging ? " charging" : ""}` : undefined].filter(Boolean).join(" · ");
   const action = t.need === "new" ? "install" : t.need === "set_up" ? "pair" : null;
   const text = mine || t.need === "busy" ? (t.busy ?? "Working...") : t.need === "set_up" ? "The Guard is installed. Ready to pair." : t.need === "new" ? "The Guard is not installed." : NEED_TEXT[t.need];
   return (

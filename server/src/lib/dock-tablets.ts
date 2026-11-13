@@ -9,6 +9,8 @@ export interface TabletCard {
   serial: string;
   adbSerial: string;
   state: "device" | "unauthorized" | "offline" | "no_debugging" | "adb_blocked";
+  /** The name the tablet gives itself. */
+  name: string | null;
   model: string | null;
   androidVersion: string | null;
   batteryPercent: number | null;
@@ -29,7 +31,7 @@ export function tabletCards(db: Db, dockId?: string): TabletCard[] {
     const device = db.select({ id: devices.id, name: devices.name, userId: devices.userId }).from(devices)
       .where(and(eq(devices.serial, r.serial), isNull(devices.removedAt))).get() ?? null;
     return {
-      dockId: r.dockId, serial: r.serial, adbSerial: r.adbSerial, state: r.state, model: r.model, androidVersion: r.androidVersion,
+      dockId: r.dockId, serial: r.serial, adbSerial: r.adbSerial, state: r.state, name: r.name, model: r.model, androidVersion: r.androidVersion,
       batteryPercent: r.batteryPercent, charging: r.charging, accounts: r.accounts, guardVersion: r.guardVersion, busy: r.busy, known: device, firstSeenAt: r.firstSeenAt,
       need: tabletNeed({ state: r.state, accounts: r.accounts, deviceOwner: r.deviceOwner, busy: r.busy, known: device }),
     };

@@ -24,13 +24,18 @@ import kotlinx.serialization.Contextual
  * 
  *
  * @param serverVersion 
+ * @param heartbeatIntervalMs The same interval the Guards use (Settings in the panel). The Dock reports its tablets at least this often, even when nothing changed. Absent means 300000 (5 minutes).
  */
 @Serializable
 
 data class DockStatusReply (
 
     @SerialName(value = "serverVersion")
-    val serverVersion: kotlin.Int
+    val serverVersion: kotlin.Int,
+
+    /* The same interval the Guards use (Settings in the panel). The Dock reports its tablets at least this often, even when nothing changed. Absent means 300000 (5 minutes). */
+    @SerialName(value = "heartbeatIntervalMs")
+    val heartbeatIntervalMs: kotlin.Int? = null
 
 ) {
 

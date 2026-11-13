@@ -59,6 +59,8 @@ export const dockTablets = sqliteTable(
     serial: text("serial").notNull(),
     adbSerial: text("adb_serial").notNull(),
     state: text("state", { enum: ["device", "unauthorized", "offline", "no_debugging", "adb_blocked"] }).notNull(),
+    /** The name the tablet gives itself, like "Anna". */
+    name: text("name"),
     model: text("model"),
     androidVersion: text("android_version"),
     batteryPercent: integer("battery_percent"),

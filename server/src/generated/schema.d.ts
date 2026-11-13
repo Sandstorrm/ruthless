@@ -733,6 +733,8 @@ export interface components {
              * @enum {string}
              */
             state: "device" | "unauthorized" | "offline" | "no_debugging" | "adb_blocked";
+            /** @description The name the tablet gives itself (Settings > About tablet > Device name), for example Anna. Shown in the panel in place of the model. */
+            name?: string;
             model?: string;
             androidVersion?: string;
             batteryPercent?: number;
@@ -748,6 +750,8 @@ export interface components {
         };
         DockStatusReply: {
             serverVersion: number;
+            /** @description The same interval the Guards use (Settings in the panel). The Dock reports its tablets at least this often, even when nothing changed. Absent means 300000 (5 minutes). */
+            heartbeatIntervalMs?: number;
         };
         /** @description Params of the `setup_tablet` Dock command. The Dock checks the tablet has no accounts and no Device Owner,
          *     installs the APK at `apkUrl` (after checking `apkSha256`), makes the Guard Device Owner, grants usage

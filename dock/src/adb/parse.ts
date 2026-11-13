@@ -17,6 +17,8 @@ export function parseDevices(text: string): AdbDevice[] {
 
 export interface TabletFacts {
   serial?: string;
+  /** The name the tablet gives itself (Device name in Settings). */
+  name?: string;
   model?: string;
   androidVersion?: string;
   batteryPercent?: number;
@@ -29,6 +31,7 @@ export interface TabletFacts {
 /** The one shell script that gathers everything about a tablet, so a scan costs a single round trip per tablet. */
 export const FACTS_SCRIPT = [
   "echo '##serial'; getprop ro.serialno",
+  "echo '##name'; settings get global device_name",
   "echo '##model'; getprop ro.product.model",
   "echo '##release'; getprop ro.build.version.release",
   "echo '##battery'; dumpsys battery",
@@ -92,6 +95,7 @@ export function parseFacts(text: string): TabletFacts {
   const version = /versionCode=(\d+)/.exec(s.guard ?? "");
   return {
     ...(serial && { serial }),
+    ...(s.name?.trim() && s.name.trim() !== "null" && { name: s.name.trim() }),
     ...(s.model?.trim() && { model: s.model.trim() }),
     ...(s.release?.trim() && { androidVersion: s.release.trim() }),
     ...parseBattery(s.battery ?? ""),

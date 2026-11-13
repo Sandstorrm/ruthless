@@ -3,6 +3,7 @@ import { openDb, sqliteOf, type Db } from "@/db";
 import { devices } from "@/db/schema";
 import { type Command, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
 import { onDockAck, startInstall, startPair, startSetup, type SetupRequest } from "./dock-setup";
+import { setHeartbeatMs } from "./heartbeat";
 import { deviceCards, dockedSerials } from "./panel";
 import { canSetUp, showOnHome, tabletNeed } from "./dock-need";
 import { tabletCards } from "./dock-tablets";
@@ -71,6 +72,13 @@ describe("startSetup", () => {
     expect(paired.userId).toBe(user.id);
     expect(db.select().from(devices).get()).toMatchObject({ serial: "T1", name: "Ada tablet" });
     expect(tabletCards(db, dockId)[0].known?.id).toBe(paired.deviceId);
+  });
+
+  it("keeps the name a tablet gives itself, which the panel shows in place of its model", () => {
+    report({ serial: "T1", name: "Anna", model: "SM-X610" });
+    expect(tabletCards(db, dockId)[0]).toMatchObject({ name: "Anna", model: "SM-X610" });
+    report({ serial: "T1", model: "SM-X610" });
+    expect(tabletCards(db, dockId)[0].name).toBeNull();
   });
 
   it("refuses a tablet that is plugged in with USB debugging off, and stores the state the Dock sent", () => {
@@ -231,6 +239,11 @@ describe("docked", () => {
     report({ serial: "OTHER", charging: true });
     expect(docked()).toBe(false);
     report({ serial: "T1", charging: true });
-    expect(dockedSerials(db, Date.now() + 5 * 60_000).size).toBe(0); // The Dock went quiet.
+    // A Dock that went quiet counts as offline after as long as a device would: two and a half heartbeats (12.5 min by default).
+    expect(dockedSerials(db, Date.now() + 12 * 60_000).size).toBe(1);
+    expect(dockedSerials(db, Date.now() + 13 * 60_000).size).toBe(0);
+    setHeartbeatMs(db, 20 * 60_000);
+    expect(dockedSerials(db, Date.now() + 40 * 60_000).size).toBe(1);
+    expect(dockedSerials(db, Date.now() + 51 * 60_000).size).toBe(0);
   });
 });
