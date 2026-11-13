@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The keyhole, inside the 66dp safe zone of the 108dp adaptive icon canvas. The same shape is the themed (monochrome) layer, which the system tints. -->
+<!-- The red G, inside the 66 dp safe zone of the 108 dp adaptive icon canvas. The same shape is the themed (monochrome) layer, which the system tints. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#000000"
-        android:pathData="M45.60,57.99 L37.70,82.68 Q37.40,83.61 38.38,83.61 L69.62,83.61 Q70.60,83.61 70.30,82.68 L62.40,57.99 A17.78,17.78 0 1 0 45.60,57.99 Z" />
+        android:fillColor="#F00008"
+        android:pathData="M43.73,31.63 L81.40,31.63 L72.09,42.24 L47.13,42.24 L42.24,47.06 L38.84,61.68 L42.71,66.58 L62.30,66.58 L64.13,59.64 L50.40,59.64 L53.93,50.06 L78.00,50.06 L73.38,68.82 L64.68,76.30 L36.05,76.37 L26.60,64.27 L31.76,43.60 Z" />
 </vector>
