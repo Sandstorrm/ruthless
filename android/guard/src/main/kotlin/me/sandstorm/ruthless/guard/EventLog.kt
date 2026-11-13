@@ -73,6 +73,17 @@ class SqliteLogStore(context: Context) : LogStore {
         db.execSQL("DELETE FROM entries WHERE seq <= ?", arrayOf<Any?>(seq))
     }
 
+    override fun clear() {
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM entries")
+            db.execSQL("DELETE FROM head")
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     private class Helper(context: Context) : SQLiteOpenHelper(context, "events.db", null, 1) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE entries (seq INTEGER PRIMARY KEY, ts INTEGER NOT NULL, boot INTEGER, type TEXT NOT NULL, data TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL)")

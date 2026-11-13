@@ -18,6 +18,7 @@ class MemoryLogStore : LogStore {
     @Synchronized override fun append(entry: LogEntry) { rows.add(entry); head = LogHead(entry.seq, entry.hash) }
     @Synchronized override fun pending(limit: Int) = rows.take(limit)
     @Synchronized override fun deleteThrough(seq: Long) { rows.removeAll { it.seq <= seq } }
+    @Synchronized override fun clear() { rows.clear(); head = LogHead(0, GENESIS_HASH) }
 }
 
 class LogWriterTest {
@@ -75,6 +76,15 @@ class LogWriterTest {
         assertEquals(0, n)
         assertEquals(1, calls)
         assertEquals(600, store.rows.size)
+    }
+
+    @Test fun resetStartsANewChain() {
+        repeat(3) { writer.append("heartbeat") }
+        writer.reset()
+        val first = writer.append("setup")
+        assertEquals(1L, first.seq)
+        assertEquals(GENESIS_HASH, first.prevHash)
+        assertEquals(listOf(1L), store.rows.map { it.seq })
     }
 
     @Test fun refusesBadDataWithoutAdvancingTheChain() {

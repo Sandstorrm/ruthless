@@ -77,6 +77,8 @@ class GuardService : Service() {
         )
         if (intent?.action == ACTION_INSTALLS_OVERRIDE) overrideChanged.trySend(Unit)
         if (started) {
+            // Paired again: the open connection still carries the old device's token, so reconnect with the new one.
+            if (intent?.action == ACTION_PAIRED) live.drop()
             syncNow.trySend(Unit) // e.g. just provisioned
             return START_STICKY
         }
@@ -316,6 +318,14 @@ class GuardService : Service() {
 
         fun notifyInstallsOverride(context: Context) {
             context.startForegroundService(Intent(context, GuardService::class.java).setAction(ACTION_INSTALLS_OVERRIDE))
+        }
+
+        /** Sent after the Guard pairs, so a running service reconnects its live channel under the new pairing. */
+        const val ACTION_PAIRED = "me.sandstorm.ruthless.guard.PAIRED"
+
+        /** Starts the service, or tells a running one that the pairing changed. */
+        fun paired(context: Context) {
+            context.startForegroundService(Intent(context, GuardService::class.java).setAction(ACTION_PAIRED))
         }
 
         /** Starts the service. A Device Owner may do this from the background. */

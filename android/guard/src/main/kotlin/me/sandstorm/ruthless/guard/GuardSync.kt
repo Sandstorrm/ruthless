@@ -56,6 +56,13 @@ class GuardSync(private val context: Context) {
     fun pair(serverUrl: String, pairingToken: String) {
         val url = serverUrl.trim().trimEnd('/')
         val res = GuardApi(url).pair(pairingToken)
+        // A Guard that was paired before (installed over, or paired again) hands what it still holds to its old device
+        // if it can, then starts a new chain: the server knows the new device only from its first entry, and numbers
+        // carried over would read as entries missing.
+        store.pairing?.let { old ->
+            runCatching { EventLog.get(context).flush { GuardApi(old.serverUrl, old.deviceToken).uploadLogs(it) } }
+        }
+        EventLog.get(context).reset()
         store.pairing = Pairing(url, res.deviceId, res.userId, res.deviceToken)
         // A tablet that is set up again shows a fresh start in its history.
         EventLog.record(

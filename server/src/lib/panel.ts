@@ -53,10 +53,14 @@ export interface UserCard {
   tamperFlags: number;
 }
 
-/** The tablets that an online Dock sees, answering over ADB, and that are charging: serial to the Dock that sees it. */
-export function dockedTablets(db: Db, now = Date.now()): Map<string, string> {
+/**
+ * The tablets that an online Dock sees, answering over ADB, and that are charging: serial to the Dock that sees it.
+ * `minDockVersion` leaves out Docks older than that, for work only newer Docks know how to do.
+ */
+export function dockedTablets(db: Db, now = Date.now(), minDockVersion = 0): Map<string, string> {
   const within = onlineWithinMs(getHeartbeatMs(db));
-  const online = new Set(db.select({ id: docks.id, seen: docks.lastSeenAt }).from(docks).where(isNull(docks.revokedAt)).all()
+  const online = new Set(db.select({ id: docks.id, seen: docks.lastSeenAt, version: docks.version }).from(docks).where(isNull(docks.revokedAt)).all()
+    .filter((d) => (d.version ?? 0) >= minDockVersion)
     .filter((d) => isDockLive(d.id) || (d.seen !== null && now - d.seen < within)).map((d) => d.id));
   return new Map(db.select().from(dockTablets).all().filter((t) => online.has(t.dockId) && t.state === "device" && t.charging === true).map((t) => [t.serial, t.dockId]));
 }

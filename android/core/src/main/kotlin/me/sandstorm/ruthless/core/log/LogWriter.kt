@@ -18,6 +18,8 @@ interface LogStore {
     /** Oldest first. */
     fun pending(limit: Int): List<LogEntry>
     fun deleteThrough(seq: Long)
+    /** Forgets every entry and the head, so the next entry is the first of a new chain. */
+    fun clear()
 }
 
 const val UPLOAD_BATCH = 500
@@ -36,6 +38,12 @@ class LogWriter(private val store: LogStore, private val nowMs: () -> Long, priv
         store.append(entry)
         entry
     }
+
+    /**
+     * Starts a new chain: the next entry is seq 1 after [GENESIS_HASH]. For a Guard that is paired as a new device, which
+     * the server knows only from its first entry; carrying the old numbers over would read as entries missing.
+     */
+    fun reset() = synchronized(lock) { store.clear() }
 
     /**
      * Sends everything pending through [send], a batch at a time, and drops what the server confirms.

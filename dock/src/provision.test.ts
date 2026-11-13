@@ -176,6 +176,21 @@ describe("uninstallGuard", () => {
     expect(adb.calls).toContain("uninstall usb-1 me.sandstorm.ruthless.guard");
   });
 
+  it("tries the uninstall again while Android still holds the Guard as a device admin, which it does for a second or two after Device Owner goes", async () => {
+    guardTablet({ "dumpsys device_policy": gone });
+    adb.uninstallError = "Failure [DELETE_FAILED_DEVICE_POLICY_MANAGER]";
+    let sleeps = 0;
+    deps.sleep = async () => {
+      if (++sleeps === 2) adb.uninstallError = undefined;
+    };
+    expect(await uninstallGuard(deps, { serial: "RZ2Y700TEST" })).toBe("Guard removed.");
+    expect(adb.calls.filter((c) => c.startsWith("uninstall"))).toHaveLength(3);
+    // Another refusal is not retried for ever.
+    adb.uninstallError = "Failure [DELETE_FAILED_DEVICE_POLICY_MANAGER]";
+    deps.sleep = async () => {};
+    await expect(uninstallGuard(deps, { serial: "RZ2Y700TEST" })).rejects.toThrow(/DELETE_FAILED_DEVICE_POLICY_MANAGER/);
+  });
+
   it("fails, and removes nothing, when the Guard never gives up Device Owner", async () => {
     guardTablet();
     deps.sleep = async () => {};
@@ -188,8 +203,8 @@ describe("uninstallGuard", () => {
     expect(await uninstallGuard(deps, { serial: "RZ2Y700TEST" })).toBe("The Guard was already gone.");
     expect(adb.calls.some((c) => c.startsWith("uninstall"))).toBe(false);
     adb.tablets[0].replies!["pm path"] = "package:/data/app/guard/base.apk";
-    adb.uninstallError = "Failure [DELETE_FAILED_DEVICE_POLICY_MANAGER]";
-    await expect(uninstallGuard(deps, { serial: "RZ2Y700TEST" })).rejects.toThrow(/DELETE_FAILED_DEVICE_POLICY_MANAGER/);
+    adb.uninstallError = "Failure [INSTALL_FAILED_SOMETHING_ELSE]";
+    await expect(uninstallGuard(deps, { serial: "RZ2Y700TEST" })).rejects.toThrow(/INSTALL_FAILED_SOMETHING_ELSE/);
   });
 
   it("needs the tablet to be there and answering", async () => {

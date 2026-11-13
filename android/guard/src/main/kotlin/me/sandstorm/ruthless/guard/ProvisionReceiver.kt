@@ -44,7 +44,7 @@ class ProvisionReceiver : BroadcastReceiver() {
             val sync = GuardSync(context)
             if (sync.pairing != null && !force) return "FAILED: already paired (add --ez force true to pair again)"
             sync.pair(server, token)
-            GuardService.start(context)
+            GuardService.paired(context)
             return "OK: paired as device ${sync.pairing?.deviceId}"
         }
     }

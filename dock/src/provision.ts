@@ -27,9 +27,18 @@ export interface ProvisionDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
-/** How long `uninstall_guard` waits for the Guard to give up Device Owner, and how often it looks. */
-const OWNER_WAIT_MS = 3 * 60_000;
+/**
+ * How long `uninstall_guard` waits for the Guard to give up Device Owner, and how often it looks. A Guard with no live
+ * connection only hears the removal at its next sync, which is every 5 minutes.
+ */
+const OWNER_WAIT_MS = 6 * 60_000;
 const OWNER_POLL_MS = 2_000;
+/**
+ * Android clears Device Owner and, a second or two later, the device admin; until then it refuses the uninstall with
+ * this. So `uninstall_guard` tries again for a little while.
+ */
+const ADMIN_REFUSAL = /DELETE_FAILED_DEVICE_POLICY_MANAGER/;
+const UNINSTALL_TRIES = 15;
 
 /** For the tablet's shell: one word in single quotes. */
 export const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
@@ -161,8 +170,15 @@ export function uninstallGuard(deps: ProvisionDeps, p: UninstallGuardParams): Pr
     const installed = await deps.adb.shell(serial, `pm path ${GUARD_PACKAGE}`);
     if (!installed.out.includes("package:")) return "The Guard was already gone.";
     step("Removing the Guard");
-    await deps.adb.uninstall(serial, GUARD_PACKAGE);
-    return "Guard removed.";
+    for (let tries = 1; ; tries++) {
+      try {
+        await deps.adb.uninstall(serial, GUARD_PACKAGE);
+        return "Guard removed.";
+      } catch (e) {
+        if (!ADMIN_REFUSAL.test(e instanceof Error ? e.message : String(e)) || tries >= UNINSTALL_TRIES) throw e;
+        await sleep(OWNER_POLL_MS);
+      }
+    }
   });
 }
 
