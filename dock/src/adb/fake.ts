@@ -8,6 +8,9 @@ export interface FakeTablet {
   facts?: string;
   /** Answers to other shell commands, by the start of the command. */
   replies?: Record<string, string>;
+  /** `settings put secure` and `settings get secure`, as the tablet keeps them. A value the tablet will not store goes in `refuse`. */
+  secure?: Record<string, string>;
+  refuse?: string[];
 }
 
 export class FakeAdb implements Adb {
@@ -30,6 +33,13 @@ export class FakeAdb implements Adb {
     const t = this.tablets.find((x) => x.adbSerial === serial);
     if (!t) return { code: 1, out: "error: device not found" };
     if (command.startsWith("echo '##serial'")) return { code: 0, out: t.facts ?? "" };
+    const put = /^settings put secure (\S+) '?([^']*)'?$/.exec(command);
+    if (put) {
+      if (!t.refuse?.includes(put[1])) (t.secure ??= {})[put[1]] = put[2];
+      return { code: 0, out: "" };
+    }
+    const get = /^settings get secure (\S+)$/.exec(command);
+    if (get) return { code: 0, out: `${t.secure?.[get[1]] ?? "null"}\n` };
     for (const [start, out] of Object.entries(t.replies ?? {})) if (command.startsWith(start)) return { code: 0, out };
     return { code: 0, out: "" };
   }

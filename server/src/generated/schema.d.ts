@@ -108,6 +108,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/device/screenshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the screenshot a `screenshot` command asked for.
+         * @description The body is a JPEG (at most 4 MiB), and `commandId` names the pending `screenshot` command it answers. The
+         *     Server keeps it in memory for a minute for the panel to collect and never stores it. The Guard acks the command
+         *     `done` after this call succeeds, and `failed` (with the reason in `detail`) when it could not take one.
+         *
+         */
+        post: operations["uploadScreenshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/device/unregister": {
         parameters: {
             query?: never;
@@ -674,7 +697,12 @@ export interface components {
         /** @description A live action sent to a device. The device acknowledges each one by id.
          *     Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
          *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app, update_guard (UpdateGuardParams).
-         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams), update_guard_adb (UpdateGuardAdbParams).
+         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams), type_email (TypeEmailParams), update_guard_adb (UpdateGuardAdbParams).
+         *     `screenshot` makes the Guard upload a JPEG to `/v1/device/screenshot`. `current_app` is acked `done` with a JSON
+         *     `detail` of `{"app": <package or null>, "label": <name>, "screenOn": <bool>}`, `app` being null on the home screen
+         *     or while the screen is off. `find_it` plays an alarm sound on the alarm volume, even on silent, for `seconds`
+         *     (20 when absent) or until stopped; `seconds: 0` stops it. These three are live only: the Server does not queue
+         *     them for a device that is offline.
          *     `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
          *     `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
          *     (done even if there is none).
@@ -700,7 +728,7 @@ export interface components {
             minutes: number;
         };
         FindItParams: {
-            /** @description How long to play the sound. */
+            /** @description How long to play the sound. 0 stops it. 20 when absent. */
             seconds?: number;
         };
         CommandAcks: {
@@ -868,7 +896,7 @@ export interface components {
             apkUrl: string;
             apkSha256: string;
         };
-        /** @description Params of the `type_password` Dock command: types the family account password into whatever field has focus on
+        /** @description Params of the `type_password` Dock command: types the Quick sign in password into whatever field has focus on
          *     the tablet, with `adb shell input text`, so it never touches the clipboard. The password is plain text in the
          *     command and the Server removes it as soon as the command is acked or expires. Acked `done` when it was typed,
          *     `rejected` for a character `input text` cannot type (anything outside printable ASCII), `failed` when the tablet
@@ -878,6 +906,16 @@ export interface components {
             /** @description The tablet's `DockTablet.serial`. */
             serial: string;
             password: string;
+        };
+        /** @description Params of the `type_email` Dock command (Dock version 38): types the Quick sign in email into whatever field has
+         *     focus on the tablet, the same way `type_password` does. An email is not a secret, so it stays in the command.
+         *     Acked `done` when it was typed, `rejected` for a character `input text` cannot type, `failed` when the tablet did
+         *     not answer.
+         *      */
+        TypeEmailParams: {
+            /** @description The tablet's `DockTablet.serial`. */
+            serial: string;
+            email: string;
         };
         LogEntry: {
             /**
@@ -897,7 +935,7 @@ export interface components {
             bootElapsedMs?: number;
             /** @description Known types: boot, policy_applied, app_usage, screen_on, screen_off, charging_start,
              *     charging_stop, app_installed, app_removed, network_changed, app_blocked_attempt, pin_attempt,
-             *     command_ack, setup, installs_override, grant, rule_blocked, volume_clamped, removal_started, tamper, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry.
+             *     command_ack, setup, installs_override, grant, rule_blocked, volume_clamped, removal_started, tamper, guard_update, guard_updated, guard_update_failed, and two the server writes itself for a device (removal_requested, device_forgotten). A newer Guard may send others; the server stores them as is. Older Guards also sent `heartbeat`, which is now a request of its own and no longer a log entry.
              *      */
             type: string;
             data: components["schemas"]["Params"];
@@ -1063,6 +1101,52 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    uploadScreenshot: {
+        parameters: {
+            query: {
+                commandId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description Held for the panel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a JPEG, or empty. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Not a pending screenshot command of this device. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     unregisterDevice: {

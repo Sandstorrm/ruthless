@@ -102,6 +102,28 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TimersReply" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/device/screenshot:
+    post:
+      operationId: uploadScreenshot
+      summary: Send the screenshot a `screenshot` command asked for.
+      description: |
+        The body is a JPEG (at most 4 MiB), and `commandId` names the pending `screenshot` command it answers. The
+        Server keeps it in memory for a minute for the panel to collect and never stores it. The Guard acks the command
+        `done` after this call succeeds, and `failed` (with the reason in `detail`) when it could not take one.
+      security: [{ deviceToken: [] }]
+      parameters:
+        - { name: commandId, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+      responses:
+        "200": { description: Held for the panel. }
+        "400": { description: "Not a JPEG, or empty." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Not a pending screenshot command of this device. }
+        "413": { description: Too large. }
   /v1/device/unregister:
     post:
       operationId: unregisterDevice
@@ -704,7 +726,12 @@ components:
         A live action sent to a device. The device acknowledges each one by id.
         Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
         extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app, update_guard (UpdateGuardParams).
-        Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams), update_guard_adb (UpdateGuardAdbParams).
+        Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams), type_email (TypeEmailParams), update_guard_adb (UpdateGuardAdbParams).
+        `screenshot` makes the Guard upload a JPEG to `/v1/device/screenshot`. `current_app` is acked `done` with a JSON
+        `detail` of `{"app": <package or null>, "label": <name>, "screenOn": <bool>}`, `app` being null on the home screen
+        or while the screen is off. `find_it` plays an alarm sound on the alarm volume, even on silent, for `seconds`
+        (20 when absent) or until stopped; `seconds: 0` stops it. These three are live only: the Server does not queue
+        them for a device that is offline.
         `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
         `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
         (done even if there is none).
@@ -732,7 +759,7 @@ components:
     FindItParams:
       type: object
       properties:
-        seconds: { type: integer, minimum: 1, description: How long to play the sound. }
+        seconds: { type: integer, minimum: 0, maximum: 120, description: "How long to play the sound. 0 stops it. 20 when absent." }
     CommandAcks:
       type: object
       required: [acks]
@@ -919,7 +946,7 @@ components:
     TypePasswordParams:
       type: object
       description: |
-        Params of the `type_password` Dock command: types the family account password into whatever field has focus on
+        Params of the `type_password` Dock command: types the Quick sign in password into whatever field has focus on
         the tablet, with `adb shell input text`, so it never touches the clipboard. The password is plain text in the
         command and the Server removes it as soon as the command is acked or expires. Acked `done` when it was typed,
         `rejected` for a character `input text` cannot type (anything outside printable ASCII), `failed` when the tablet
@@ -928,6 +955,17 @@ components:
       properties:
         serial: { type: string, description: "The tablet's `DockTablet.serial`." }
         password: { type: string }
+    TypeEmailParams:
+      type: object
+      description: |
+        Params of the `type_email` Dock command (Dock version 38): types the Quick sign in email into whatever field has
+        focus on the tablet, the same way `type_password` does. An email is not a secret, so it stays in the command.
+        Acked `done` when it was typed, `rejected` for a character `input text` cannot type, `failed` when the tablet did
+        not answer.
+      required: [serial, email]
+      properties:
+        serial: { type: string, description: "The tablet's `DockTablet.serial`." }
+        email: { type: string }
 
     # ---- logs ----
     LogEntry:

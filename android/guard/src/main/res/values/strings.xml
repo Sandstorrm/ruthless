@@ -3,4 +3,5 @@
     <string name="app_name">Guard</string>
     <string name="service_channel">Guard</string>
     <string name="service_text">Running</string>
+    <string name="screenshot_service_description">Lets the Ruthless Guard take a screenshot when an administrator asks for one.</string>
 </resources>

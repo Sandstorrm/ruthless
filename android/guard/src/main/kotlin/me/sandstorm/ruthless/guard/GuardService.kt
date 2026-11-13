@@ -93,13 +93,18 @@ class GuardService : Service() {
         val store = GuardStore(applicationContext)
         updater = GuardUpdater(applicationContext, store) { sync.enforceCached() }
         GuardUpdater.finishIfUpdated(applicationContext, store)
+        val liveTools = LiveToolHandlers(applicationContext, store)
         runner = CommandRunner(
             store.ackLedger,
-            mapOf("sync_policy" to ::syncPolicy, "grant_app" to ::grantApp, "extend_grant" to ::extendGrant, "revoke_grant" to ::revokeGrant, "update_guard" to updater::stage),
+            mapOf(
+                "sync_policy" to ::syncPolicy, "grant_app" to ::grantApp, "extend_grant" to ::extendGrant, "revoke_grant" to ::revokeGrant, "update_guard" to updater::stage,
+                "screenshot" to liveTools::screenshot, "current_app" to liveTools::currentApp, "find_it" to liveTools::findIt,
+            ),
             now = { GuardClock.now(applicationContext) },
         )
         live = LiveChannel(store, onSignal = { syncNow.trySend(Unit) }, onCommand = { commands.trySend(it) })
         sync.grantOwnPermissions()
+        ScreenshotService.onConnected = { capabilitiesDue = true; syncNow.trySend(Unit) } // `screenshot` is a capability only while the service is on.
         sync.volume.start()
         watchNetwork()
         collectors = EventCollectors(this).also {
@@ -208,6 +213,7 @@ class GuardService : Service() {
         var reportCapabilities = true
         while (scope.isActive) {
             collectors.tick() // Heartbeat first, so it goes up with this sync.
+            ScreenshotService.enable(this) // Switches it back on if someone turned it off (needs the permission the Dock grants).
             if (capabilitiesDue) { capabilitiesDue = false; reportCapabilities = true }
             val outcome = sync.sync(reportCapabilities)
             Log.i(TAG, "Sync: $outcome")
@@ -319,6 +325,7 @@ class GuardService : Service() {
         networkCallback?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         if (::collectors.isInitialized) collectors.stop()
         if (::sync.isInitialized) sync.volume.stop()
+        ScreenshotService.onConnected = null
         scope.cancel()
         super.onDestroy()
     }

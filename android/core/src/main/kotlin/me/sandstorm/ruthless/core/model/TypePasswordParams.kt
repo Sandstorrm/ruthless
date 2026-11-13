@@ -21,7 +21,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Params of the `type_password` Dock command: types the family account password into whatever field has focus on the tablet, with `adb shell input text`, so it never touches the clipboard. The password is plain text in the command and the Server removes it as soon as the command is acked or expires. Acked `done` when it was typed, `rejected` for a character `input text` cannot type (anything outside printable ASCII), `failed` when the tablet did not answer. 
+ * Params of the `type_password` Dock command: types the Quick sign in password into whatever field has focus on the tablet, with `adb shell input text`, so it never touches the clipboard. The password is plain text in the command and the Server removes it as soon as the command is acked or expires. Acked `done` when it was typed, `rejected` for a character `input text` cannot type (anything outside printable ASCII), `failed` when the tablet did not answer. 
  *
  * @param serial The tablet's `DockTablet.serial`.
  * @param password 

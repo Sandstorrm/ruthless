@@ -23,13 +23,13 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
- * @param seconds How long to play the sound.
+ * @param seconds How long to play the sound. 0 stops it. 20 when absent.
  */
 @Serializable
 
 data class FindItParams (
 
-    /* How long to play the sound. */
+    /* How long to play the sound. 0 stops it. 20 when absent. */
     @SerialName(value = "seconds")
     val seconds: kotlin.Int? = null
 

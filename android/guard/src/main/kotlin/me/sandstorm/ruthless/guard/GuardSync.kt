@@ -34,7 +34,7 @@ sealed interface SyncOutcome {
 }
 
 /** What this Guard can enforce. Only list what is implemented: the panel greys out the rest. */
-val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants", "volume_caps", "docking", "play_store_toggle")
+val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants", "volume_caps", "docking", "play_store_toggle", "find_it", "current_app")
 
 /**
  * Pairing, policy sync and enforcement. The server wins: whatever bundle it sends replaces the cached one.
@@ -53,7 +53,8 @@ class GuardSync(private val context: Context) {
     fun capabilities() = Capabilities(
         platform = Platform.ANDROID,
         version = BuildConfig.REPO_VERSION,
-        features = GUARD_FEATURES,
+        // Screenshots need the accessibility service, so the feature is only offered once it is on.
+        features = if (ScreenshotService.isEnabled(context)) GUARD_FEATURES + "screenshot" else GUARD_FEATURES,
         osVersion = "Android ${Build.VERSION.RELEASE} (${Build.MANUFACTURER} ${Build.MODEL})",
     )
 
@@ -257,6 +258,8 @@ class GuardSync(private val context: Context) {
         grant("android.permission.PACKAGE_USAGE_STATS") // Read app usage for the log.
         grant("android.permission.ACCESS_LOCAL_NETWORK")
         grant("android.permission.CAMERA") // The pairing scanner. Android may refuse this and ask on screen instead.
+        grant("android.permission.WRITE_SECURE_SETTINGS") // Lets the Guard switch on its screenshot service (spec: Live tools).
+        ScreenshotService.enable(context)?.let { Log.w(TAG, "Screenshot service not enabled: $it") }
     }
 
     private fun grant(perm: String) {

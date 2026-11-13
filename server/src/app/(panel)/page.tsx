@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
-import { hasFamilyPassword } from "@/lib/family-password";
+import { quickSignInState } from "@/lib/quick-sign-in";
 import { Avatar } from "@/app/avatar";
 import { Icon } from "@/app/icons";
 import { latestGuard } from "@/lib/guard-build";
@@ -18,6 +18,8 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const db = await requirePanel();
+  const quick = quickSignInState(db);
+  const signIn = { email: quick.email !== null, password: quick.passwordSet };
   await latestGuard(); // So each device row knows whether its Guard is out of date.
   const cards = userCards(db);
   const { showDockNames } = await readPrefs();
@@ -65,7 +67,7 @@ export default async function Home() {
             </div>
             <div className="devices">
               {c.devices.length === 0 && <p className="muted">No devices yet.</p>}
-              {c.devices.map((d) => <DeviceRow key={d.id} device={d} familyPassword={hasFamilyPassword(db)} />)}
+              {c.devices.map((d) => <DeviceRow key={d.id} device={d} signIn={signIn} />)}
             </div>
           </section>
         ))}

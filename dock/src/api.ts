@@ -13,6 +13,7 @@ export type UninstallGuardParams = S["UninstallGuardParams"];
 export type RotateTokenParams = S["RotateTokenParams"];
 export type UpdateGuardAdbParams = S["UpdateGuardAdbParams"];
 export type TypePasswordParams = S["TypePasswordParams"];
+export type TypeEmailParams = S["TypeEmailParams"];
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {

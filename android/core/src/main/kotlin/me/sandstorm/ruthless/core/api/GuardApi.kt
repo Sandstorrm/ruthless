@@ -93,6 +93,25 @@ class GuardApi(baseUrl: String, private val deviceToken: String? = null) {
         return GuardJson.decodeFromString(body)
     }
 
+    /** Sends the JPEG a `screenshot` command asked for. The server holds it for the panel and does not store it. */
+    fun uploadScreenshot(commandId: String, jpeg: ByteArray) {
+        val conn = URL("$base/v1/device/screenshot?commandId=" + java.net.URLEncoder.encode(commandId, "UTF-8")).openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 20_000
+            conn.setRequestProperty("Authorization", "Bearer ${deviceToken ?: throw ApiException(401)}")
+            conn.setRequestProperty("Content-Type", "image/jpeg")
+            conn.doOutput = true
+            conn.setFixedLengthStreamingMode(jpeg.size)
+            conn.outputStream.use { it.write(jpeg) }
+            val status = conn.responseCode
+            if (status != 200) throw ApiException(status)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     /**
      * Downloads the Guard APK the server hosts (`GET /v1/guard.apk`, public) into [dest] and returns its size and SHA-256
      * in hex, for the caller to check against what `update_guard` promised. The file is left in place either way.

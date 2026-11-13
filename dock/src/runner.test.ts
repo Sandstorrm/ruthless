@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Command } from "./api";
-import { BadParams, CommandRunner, readSetupParams, readTypePasswordParams, readUpdateParams } from "./runner";
+import { BadParams, CommandRunner, readSetupParams, readTypeEmailParams, readTypePasswordParams, readUpdateParams } from "./runner";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -72,6 +72,19 @@ describe("readTypePasswordParams", () => {
     } catch (e) {
       expect((e as Error).message).not.toContain("pässword");
     }
+  });
+});
+
+describe("readTypeEmailParams", () => {
+  it("takes a serial and an email of printable ASCII", () => {
+    expect(readTypeEmailParams({ serial: "T1", email: "family+play@example.com" })).toEqual({ serial: "T1", email: "family+play@example.com" });
+  });
+
+  it("rejects a missing field, a space, and a character adb cannot type", () => {
+    expect(() => readTypeEmailParams({ serial: "T1" })).toThrow(BadParams);
+    expect(() => readTypeEmailParams({ email: "a@b.c" })).toThrow(BadParams);
+    expect(() => readTypeEmailParams({ serial: "T1", email: "a b@example.com" })).toThrow(/cannot be typed/);
+    expect(() => readTypeEmailParams({ serial: "T1", email: "é@example.com" })).toThrow(/cannot be typed/);
   });
 });
 

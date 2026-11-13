@@ -1,13 +1,13 @@
 import { getDb } from "@/db";
 import { dispatchDockCommand } from "@/lib/dock-live";
-import { startTypePassword } from "@/lib/family-password";
 import { json, requireAdmin } from "@/lib/http";
+import { startTypePassword } from "@/lib/quick-sign-in";
 
 export const dynamic = "force-dynamic";
 
-const STATUS = { unknown_device: 404, no_password: 409, not_docked: 409, dock_offline: 409 } as const;
+const STATUS = { unknown_device: 404, nothing_saved: 409, not_docked: 409, dock_offline: 409 } as const;
 
-/** Has the Dock that sees this device's tablet type the family account password into the field the person has tapped. */
+/** Has the Dock that sees this device's tablet type the Quick sign in password into the field the person has tapped. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const denied = requireAdmin(req);
   if (denied) return denied;

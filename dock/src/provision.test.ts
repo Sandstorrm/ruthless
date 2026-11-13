@@ -5,13 +5,14 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeAdb } from "./adb/fake";
 import type { SetupTabletParams } from "./api";
-import { fetchApk, installGuard, pairTablet, q, rotateToken, setupTablet, SetupFailed, typeChunks, typePassword, uninstallGuard, updateGuard, type ProvisionDeps } from "./provision";
+import { fetchApk, installGuard, pairTablet, q, rotateToken, setupTablet, SetupFailed, typeChunks, typeEmail, typePassword, uninstallGuard, updateGuard, type ProvisionDeps } from "./provision";
 import { TabletScanner } from "./tablets";
 
 const fixture = (name: string) => readFileSync(new URL(`./adb/fixtures/${name}`, import.meta.url), "utf8");
 const APK = Buffer.from("pretend this is an apk");
 /** What `cmd deviceidle whitelist` prints once the Guard is on the Doze whitelist. */
 const WHITELISTED = "system-excidle,com.android.shell,2000\nuser,me.sandstorm.ruthless.guard,10123";
+const SERVICE = "me.sandstorm.ruthless.guard/me.sandstorm.ruthless.guard.ScreenshotService";
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 let dir: string;
@@ -53,7 +54,14 @@ describe("setupTablet", () => {
       "appops set me.sandstorm.ruthless.guard RUN_IN_BACKGROUND allow",
       "cmd deviceidle whitelist",
     ]);
-    expect(c[7]).toBe("am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver -a me.sandstorm.ruthless.guard.PROVISION --es server 'http://s:3010' --es token 'tok-en_123'");
+    expect(c.slice(7, 12)).toEqual([
+      "pm grant me.sandstorm.ruthless.guard android.permission.WRITE_SECURE_SETTINGS",
+      "settings get secure enabled_accessibility_services",
+      `settings put secure enabled_accessibility_services '${SERVICE}'`,
+      "settings put secure accessibility_enabled 1",
+      "settings get secure enabled_accessibility_services",
+    ]);
+    expect(c[12]).toBe("am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver -a me.sandstorm.ruthless.guard.PROVISION --es server 'http://s:3010' --es token 'tok-en_123'");
   });
 
   it("carries on, and says so, when the tablet does not put the Guard on the Doze whitelist", async () => {
@@ -150,7 +158,7 @@ describe("installGuard and pairTablet", () => {
     cleanTablet();
     expect(await installGuard(deps, { serial: "RZ2Y700FRESH", apkUrl: "http://s/apk", apkSha256: sha(APK) })).toBe("Guard installed and Device Owner.");
     const c = commands().filter((x) => !x.includes("##serial"));
-    expect(c.map((x) => x.split(" ")[0])).toEqual(["install", "dpm", "appops", "cmd", "appops", "appops", "cmd"]);
+    expect(c.map((x) => x.split(" ")[0])).toEqual(["install", "dpm", "appops", "cmd", "appops", "appops", "cmd", "pm", "settings", "settings", "settings", "settings"]);
   });
 
   it("pairs a tablet that has the Guard, replacing an old pairing when asked", async () => {
@@ -177,6 +185,38 @@ describe("pairTablet battery exemption", () => {
   });
 });
 
+describe("allowing screenshots", () => {
+  const guardTablet = (over: Partial<Parameters<typeof adb.tablets.push>[0]> = {}) => adb.tablets.push({
+    adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"),
+    replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device d9"', "cmd deviceidle whitelist": WHITELISTED }, ...over,
+  });
+  const pairParams = { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", pairingToken: "tok" };
+
+  it("grants the permission and adds the service to the ones already enabled, keeping them", async () => {
+    guardTablet({ secure: { enabled_accessibility_services: "com.other/.Svc" } });
+    expect(await pairTablet(deps, pairParams)).toBe("OK: paired as device d9");
+    expect(adb.tablets[0].secure).toEqual({ enabled_accessibility_services: `com.other/.Svc:${SERVICE}`, accessibility_enabled: "1" });
+    expect(commands()).toContain("pm grant me.sandstorm.ruthless.guard android.permission.WRITE_SECURE_SETTINGS");
+  });
+
+  it("leaves a tablet that already has it on alone, apart from the grant", async () => {
+    guardTablet({ secure: { enabled_accessibility_services: SERVICE } });
+    await pairTablet(deps, pairParams);
+    expect(commands().filter((c) => c.startsWith("settings put"))).toEqual([]);
+  });
+
+  it("says so when the tablet will not turn it on", async () => {
+    guardTablet({ refuse: ["enabled_accessibility_services"] });
+    expect(await pairTablet(deps, pairParams)).toBe("OK: paired as device d9 Screenshots are not switched on; turn on the Guard under Accessibility in the tablet's settings.");
+  });
+
+  it("is done in the nightly rotation too, without changing the Guard's answer", async () => {
+    guardTablet({ replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: token rotated"' } });
+    expect(await rotateToken(deps, { serial: "RZ2Y700TEST", serverUrl: "http://s", deviceToken: "t" })).toBe("OK: token rotated");
+    expect(adb.tablets[0].secure?.enabled_accessibility_services).toBe(SERVICE);
+  });
+});
+
 describe("typeChunks", () => {
   it("writes a space as %s and types a % on its own, so a % before an s cannot become a space", () => {
     expect(typeChunks("abc")).toEqual(["abc"]);
@@ -191,6 +231,23 @@ describe("typeChunks", () => {
     expect(chunks.length).toBeGreaterThan(1);
     expect(chunks.every((c) => c.length <= 16)).toBe(true);
     expect(chunks.join("")).toBe(password);
+  });
+});
+
+describe("typeEmail", () => {
+  it("types the email into the focused field with input text, as the password is typed, and says so", async () => {
+    cleanTablet();
+    expect(await typeEmail(deps, { serial: "RZ2Y700FRESH", email: "ada@example.com" })).toBe("Email typed.");
+    expect(commands().filter((c) => c.startsWith("input text"))).toEqual(["input text 'ada@example.com'"]);
+  });
+
+  it("types a long email in short pieces and loses nothing", async () => {
+    cleanTablet();
+    const email = `${"a".repeat(40)}@example.com`;
+    await typeEmail(deps, { serial: "RZ2Y700FRESH", email });
+    const typed = commands().filter((c) => c.startsWith("input text")).map((c) => c.slice("input text ".length).replaceAll("'", ""));
+    expect(typed.length).toBeGreaterThan(1);
+    expect(typed.join("")).toBe(email);
   });
 });
 
@@ -321,8 +378,8 @@ describe("updateGuard", () => {
     withGuard();
     expect(await updateGuard(deps, upd())).toBe("Guard updated to version 35.");
     const c = commands().filter((x) => !x.includes("##serial"));
-    expect(c).toHaveLength(1);
     expect(c[0]).toMatch(/^install usb-1 .*ruthless-guard-.*\.apk$/);
+    expect(c.slice(1).map((x) => x.split(" ")[0])).toEqual(["pm", "settings", "settings", "settings", "settings"]); // only the screenshot service, nothing else
     expect(downloads).toBe(1);
   });
 

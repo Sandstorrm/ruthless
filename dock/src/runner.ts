@@ -2,7 +2,7 @@
 // command until it has an ack, so a repeat gets the ack it got before; the ledger is on disk so that holds across restarts.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
+import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypeEmailParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
 
 const KEEP = 200;
 
@@ -116,6 +116,14 @@ export function readSetupParams(p: Record<string, unknown>): SetupTabletParams {
 
 /** What `adb shell input text` can type: printable ASCII. */
 const TYPEABLE = /^[\x20-\x7e]+$/;
+
+/** Checks the parameters of `type_email`: printable ASCII with no spaces. */
+export function readTypeEmailParams(p: Record<string, unknown>): TypeEmailParams {
+  const serial = str(p.serial), email = str(p.email);
+  if (!serial || !email) throw new BadParams("type_email needs serial and email.");
+  if (!/^[\x21-\x7e]+$/.test(email)) throw new BadParams("The email has a character that cannot be typed over ADB (only printable ASCII without spaces can be).");
+  return { serial, email };
+}
 
 /** Checks the parameters of `type_password`. The password is never put in the message. */
 export function readTypePasswordParams(p: Record<string, unknown>): TypePasswordParams {

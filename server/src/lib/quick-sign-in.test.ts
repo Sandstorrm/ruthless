@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { openDb, type Db } from "@/db";
+import { openDb, sqliteOf, type Db } from "@/db";
 import { type Command, listDockCommands, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
 import { createDockCode, pairDock, reportDockStatus } from "./docks";
 import { onDockAck, scrubSetupTokens } from "./dock-setup";
 import {
-  clearFamilyPassword, hasFamilyPassword, isTypeablePassword, setFamilyPassword, startTypePassword, TYPE_PASSWORD_MIN_DOCK_VERSION,
-} from "./family-password";
+  clearQuickSignIn, hasQuickPassword, isTypeableEmail, isTypeablePassword, quickSignInState, setQuickEmail, setQuickPassword, startTypeEmail, startTypePassword,
+  TYPE_EMAIL_MIN_DOCK_VERSION, TYPE_PASSWORD_MIN_DOCK_VERSION,
+} from "./quick-sign-in";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
 
@@ -22,13 +23,29 @@ const reportAs = (version: number, ...tablets: Record<string, unknown>[]) =>
 const paired = (serial: string | undefined) => pairDevice(db, createPairingToken(db, createUser(db, `U${Math.random()}`).id, { serial }).pairingToken)!.deviceId;
 const dispatch = (id: string, input: { type: string; params: Record<string, unknown>; expiresAt: number }): Command | null => queueDockCommand(db, id, input);
 
-describe("the family password", () => {
-  it("is saved, reported as set, and cleared", () => {
-    expect(hasFamilyPassword(db)).toBe(false);
-    setFamilyPassword(db, "p@ss w0rd");
-    expect(hasFamilyPassword(db)).toBe(true);
-    clearFamilyPassword(db);
-    expect(hasFamilyPassword(db)).toBe(false);
+describe("quick sign in", () => {
+  it("keeps an email and a password, reports the email and only whether a password is set, and clears both", () => {
+    expect(quickSignInState(db)).toEqual({ email: null, passwordSet: false });
+    setQuickPassword(db, "p@ss w0rd");
+    setQuickEmail(db, "family@example.com");
+    expect(hasQuickPassword(db)).toBe(true);
+    expect(quickSignInState(db)).toEqual({ email: "family@example.com", passwordSet: true });
+    expect(JSON.stringify(quickSignInState(db))).not.toContain("p@ss");
+    clearQuickSignIn(db);
+    expect(quickSignInState(db)).toEqual({ email: null, passwordSet: false });
+  });
+
+  it("still finds a password saved before the rename, under its old setting key", () => {
+    sqliteOf(db).prepare("insert into settings (key, value) values ('family_password', 'old one')").run();
+    expect(hasQuickPassword(db)).toBe(true);
+  });
+
+  it("types an email of printable ASCII without spaces, up to 254 characters", () => {
+    expect(isTypeableEmail("a.b+c@example.co.uk")).toBe(true);
+    expect(isTypeableEmail("a b@example.com")).toBe(false);
+    expect(isTypeableEmail("é@example.com")).toBe(false);
+    expect(isTypeableEmail("x".repeat(254))).toBe(true);
+    expect(isTypeableEmail("x".repeat(255))).toBe(false);
   });
 
   it("only takes what adb can type: printable ASCII, up to 128 characters", () => {
@@ -43,7 +60,7 @@ describe("the family password", () => {
 describe("startTypePassword", () => {
   it("queues type_password for the Dock that sees the tablet docked, expiring soon", () => {
     const id = paired("T1");
-    setFamilyPassword(db, "hunter2");
+    setQuickPassword(db, "hunter2");
     reportAs(TYPE_PASSWORD_MIN_DOCK_VERSION, { serial: "T1", charging: true });
     const r = startTypePassword(db, id, dispatch);
     expect(r).toMatchObject({ dockId, command: { type: "type_password", params: { serial: "T1", password: "hunter2" } } });
@@ -54,8 +71,8 @@ describe("startTypePassword", () => {
   it("says why it cannot: no such device, no password, not docked, a Dock too old, or none left to ask", () => {
     const id = paired("T1");
     expect(startTypePassword(db, "nope", dispatch)).toEqual({ error: "unknown_device" });
-    expect(startTypePassword(db, id, dispatch)).toEqual({ error: "no_password" });
-    setFamilyPassword(db, "hunter2");
+    expect(startTypePassword(db, id, dispatch)).toEqual({ error: "nothing_saved" });
+    setQuickPassword(db, "hunter2");
     expect(startTypePassword(db, id, dispatch)).toEqual({ error: "not_docked" });
     reportAs(TYPE_PASSWORD_MIN_DOCK_VERSION - 1, { serial: "T1", charging: true });
     expect(startTypePassword(db, id, dispatch)).toEqual({ error: "not_docked" });
@@ -66,10 +83,30 @@ describe("startTypePassword", () => {
   });
 });
 
+describe("startTypeEmail", () => {
+  it("queues type_email, with the email in plain sight, for a Dock of version 38 or newer", () => {
+    const id = paired("T1");
+    setQuickEmail(db, "family@example.com");
+    reportAs(TYPE_EMAIL_MIN_DOCK_VERSION - 1, { serial: "T1", charging: true });
+    expect(startTypeEmail(db, id, dispatch)).toEqual({ error: "not_docked" }); // a Dock that does not know type_email
+    reportAs(TYPE_EMAIL_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    expect(startTypeEmail(db, id, dispatch)).toMatchObject({ dockId, command: { type: "type_email", params: { serial: "T1", email: "family@example.com" } } });
+    expect(pendingDockCommands(db, dockId)[0].expiresAt! - Date.now()).toBeLessThanOrEqual(2 * 60_000);
+  });
+
+  it("says nothing is saved when there is no email, and does not type the password in its place", () => {
+    const id = paired("T1");
+    setQuickPassword(db, "hunter2");
+    reportAs(TYPE_EMAIL_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    expect(startTypeEmail(db, id, dispatch)).toEqual({ error: "nothing_saved" });
+    expect(pendingDockCommands(db, dockId)).toHaveLength(0);
+  });
+});
+
 describe("the password inside a command", () => {
   const queue = () => {
     const id = paired("T1");
-    setFamilyPassword(db, "hunter2");
+    setQuickPassword(db, "hunter2");
     reportAs(TYPE_PASSWORD_MIN_DOCK_VERSION, { serial: "T1", charging: true });
     return (startTypePassword(db, id, dispatch) as { command: Command }).command;
   };

@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
+import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypeEmailParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
 import { parseDeviceOwner } from "./adb/parse";
 import type { Adb } from "./adb/types";
 import type { TabletScanner } from "./tablets";
@@ -122,10 +122,38 @@ async function exemptFromBattery(deps: ProvisionDeps, serial: string, step: Step
   return "The Guard is not on the tablet's battery whitelist; add it under battery settings.";
 }
 
+const SCREENSHOT_SERVICE = `${GUARD_PACKAGE}/${GUARD_PACKAGE}.ScreenshotService`;
+
+/**
+ * Lets the Guard take screenshots (spec: Features > Live tools). Device Owner cannot turn an accessibility service on
+ * for itself (Android refuses it the permission, tried on the SM-X610), but the shell can: it grants the Guard
+ * WRITE_SECURE_SETTINGS, so the Guard can switch the service back on if it is ever turned off, and adds the service to
+ * the enabled list now. Safe to repeat. Returns a sentence when the service is still not listed afterwards.
+ */
+async function allowScreenshots(deps: ProvisionDeps, serial: string, step: Step): Promise<string | null> {
+  step("Allowing screenshots");
+  const { adb } = deps;
+  await adb.shell(serial, `pm grant ${GUARD_PACKAGE} android.permission.WRITE_SECURE_SETTINGS`);
+  const read = async () => {
+    const out = (await adb.shell(serial, "settings get secure enabled_accessibility_services")).out.trim();
+    return out === "" || out === "null" ? [] : out.split(":");
+  };
+  const enabled = await read();
+  if (!enabled.includes(SCREENSHOT_SERVICE)) {
+    await adb.shell(serial, `settings put secure enabled_accessibility_services ${q([...enabled, SCREENSHOT_SERVICE].join(":"))}`);
+    await adb.shell(serial, "settings put secure accessibility_enabled 1");
+    if (!(await read()).includes(SCREENSHOT_SERVICE)) {
+      log(`Tablet ${serial}: the screenshot service is not enabled after asking.`);
+      return "Screenshots are not switched on; turn on the Guard under Accessibility in the tablet's settings.";
+    }
+  }
+  return null;
+}
+
 /** Joins the sentences a setup has to report after its main result. */
 const withNotes = (result: string, notes: (string | null)[]) => [result, ...notes.filter((n): n is string => !!n)].join(" ");
 
-async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): Promise<string | null> {
+async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): Promise<(string | null)[]> {
   const { adb } = deps;
   const tablet = await freshTablet(deps, p.serial, step);
   if (tablet.deviceOwner) throw new SetupFailed(isGuardOwner(tablet) ? "The Guard is already Device Owner on this tablet." : `Another app is already Device Owner (${tablet.deviceOwner}). A factory reset is needed.`);
@@ -145,7 +173,7 @@ async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): 
   step("Granting usage access");
   await adb.shell(serial, `appops set ${GUARD_PACKAGE} GET_USAGE_STATS allow`);
 
-  return exemptFromBattery(deps, serial, step);
+  return [await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step)];
 }
 
 async function pair(deps: ProvisionDeps, p: PairTabletParams, step: Step, checked?: DockTablet): Promise<string> {
@@ -163,7 +191,7 @@ async function pair(deps: ProvisionDeps, p: PairTabletParams, step: Step, checke
 /** Installs the Guard and makes it Device Owner, without pairing it. Returns the sentence the Server keeps as the result. */
 export function installGuard(deps: ProvisionDeps, p: InstallGuardParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
-    return withNotes("Guard installed and Device Owner.", [await install(deps, p, step)]);
+    return withNotes("Guard installed and Device Owner.", await install(deps, p, step));
   });
 }
 
@@ -182,6 +210,8 @@ export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<
       { timeoutMs: 90_000 });
     const result = /data="([^"]*)"/.exec(sent.out)?.[1] ?? "";
     if (!result.startsWith("OK")) throw new SetupFailed(`The Guard did not take the new token: ${result || firstLine(sent.out) || "no answer"}`);
+    // Tablets set up before screenshots existed get the service here, while they are docked. The answer stays the Guard's own.
+    await allowScreenshots(deps, tablet.adbSerial, step).catch((e) => log(`Tablet ${p.serial}: ${e instanceof Error ? e.message : e}`));
     return result;
   });
 }
@@ -200,7 +230,7 @@ export function updateGuard(deps: ProvisionDeps, p: UpdateGuardAdbParams): Promi
     const apk = await fetchApk(deps, p.apkUrl, p.apkSha256);
     step("Updating the Guard");
     await deps.adb.install(tablet.adbSerial, apk);
-    return `Guard updated to version ${p.version}.`;
+    return withNotes(`Guard updated to version ${p.version}.`, [await allowScreenshots(deps, tablet.adbSerial, step)]);
   });
 }
 
@@ -210,7 +240,7 @@ export function pairTablet(deps: ProvisionDeps, p: PairTabletParams): Promise<st
     const result = await pair(deps, p, step);
     // A Guard set up by hand, or by an older Dock, has no exemption yet; asking again is harmless.
     const tablet = deps.scanner.find(p.serial);
-    return withNotes(result, [tablet ? await exemptFromBattery(deps, tablet.adbSerial, step) : null]);
+    return withNotes(result, tablet ? [await exemptFromBattery(deps, tablet.adbSerial, step), await allowScreenshots(deps, tablet.adbSerial, step)] : []);
   });
 }
 
@@ -249,8 +279,8 @@ export function uninstallGuard(deps: ProvisionDeps, p: UninstallGuardParams): Pr
 /** Both: install, then pair. Returns the Guard's own answer. Throws SetupFailed with the reason otherwise. */
 export function setupTablet(deps: ProvisionDeps, p: SetupTabletParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
-    const note = await install(deps, p, step);
-    return withNotes(await pair(deps, p, step, deps.scanner.find(p.serial)), [note]);
+    const notes = await install(deps, p, step);
+    return withNotes(await pair(deps, p, step, deps.scanner.find(p.serial)), notes);
   });
 }
 
@@ -281,20 +311,26 @@ export function typeChunks(password: string): string[] {
   return chunks;
 }
 
-/**
- * Types the family account password into whatever field has focus on the tablet (spec: Provisioning flow, step 6). It goes
- * through `input text`, so it never touches the clipboard. The password is never logged or put in an error.
- */
-export function typePassword(deps: ProvisionDeps, p: TypePasswordParams): Promise<string> {
-  return withProgress(deps, p.serial, async (step) => {
-    const tablet = await freshTablet(deps, p.serial, step);
-    step("Typing the password");
-    for (const chunk of typeChunks(p.password)) {
+/** Types `text` into whatever field has focus on the tablet, through `input text`. The text is never logged or put in an error. */
+function typeInto(deps: ProvisionDeps, serial: string, text: string, what: "email" | "password"): Promise<string> {
+  return withProgress(deps, serial, async (step) => {
+    const tablet = await freshTablet(deps, serial, step);
+    step(`Typing the ${what}`);
+    for (const chunk of typeChunks(text)) {
       const r = await deps.adb.shell(tablet.adbSerial, `input text ${q(chunk)}`, { timeoutMs: 30_000 });
       if (r.code !== 0) throw new SetupFailed(`The tablet would not take the typing: ${firstLine(r.out) || "no answer"}`);
     }
-    return "Password typed.";
+    return what === "email" ? "Email typed." : "Password typed.";
   });
 }
+
+/**
+ * Types the Quick sign in password into whatever field has focus on the tablet (spec: Provisioning flow, step 6). It goes
+ * through `input text`, so it never touches the clipboard. The password is never logged or put in an error.
+ */
+export const typePassword = (deps: ProvisionDeps, p: TypePasswordParams) => typeInto(deps, p.serial, p.password, "password");
+
+/** Types the Quick sign in email the same way. */
+export const typeEmail = (deps: ProvisionDeps, p: TypeEmailParams) => typeInto(deps, p.serial, p.email, "email");
 
 const firstLine = (text: string) => text.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? "";
