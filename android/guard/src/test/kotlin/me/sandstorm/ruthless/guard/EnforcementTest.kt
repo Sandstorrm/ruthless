@@ -113,4 +113,22 @@ class EnforcementTest {
         val d = desiredStates(p, listOf(store), emptySet(), view(restricted = true), docked = true)
         assertEquals(Desired.SUSPENDED, d[PLAY_STORE])
     }
+
+    @Test fun theBlockReasonFollowsTheOrderOfPrecedence() {
+        val lists = policy(SharedPolicy(version = 1, apps = setOf("a"))) // Whitelist: b is blocked by the lists.
+        val limit = view(blocked = mapOf("b" to BlockReason.DAILY_LIMIT))
+        assertEquals("policy", blockReasonOf(lists, "b", limit))
+        val open = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST))
+        assertEquals("daily_limit", blockReasonOf(open, "b", limit))
+        assertEquals("restricted_day", blockReasonOf(open, "b", view(restricted = true)))
+        assertEquals("schedule", blockReasonOf(open, "a", view(blocked = mapOf("a" to BlockReason.SCHEDULE))))
+        assertEquals("play_store", blockReasonOf(open, PLAY_STORE, null))
+        assertEquals("restricted_day", blockReasonOf(open, PLAY_STORE, view(restricted = true), docked = true))
+    }
+
+    @Test fun anAppThatOpenedBeforeTheBlockTookHoldIsNotFlagged() {
+        assertFalse(openedAfterBlock(openedAt = 9_000, enforcedAt = 10_000))
+        assertFalse(openedAfterBlock(openedAt = 11_500, enforcedAt = 10_000)) // Inside the grace while it is being applied.
+        assertEquals(true, openedAfterBlock(openedAt = 12_500, enforcedAt = 10_000))
+    }
 }

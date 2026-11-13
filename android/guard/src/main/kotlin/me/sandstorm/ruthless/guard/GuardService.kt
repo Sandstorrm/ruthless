@@ -114,6 +114,7 @@ class GuardService : Service() {
             it.onPowerChanged = { enforceNow.trySend(Unit); heartbeatNow.trySend(Unit) }
             it.onScreenOn = { timerKick.trySend(Unit) }
             it.onUsage = sync.rules::count
+            it.onAppOpened = sync::checkOpened // A blocked app that gets to the front is logged as tamper.
             it.start()
         }
         scope.launch { runEnforceLoop() }
@@ -320,7 +321,7 @@ class GuardService : Service() {
             NotificationChannel(CHANNEL, getString(R.string.service_channel), NotificationManager.IMPORTANCE_MIN),
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+            .setSmallIcon(R.drawable.ic_stat_guard)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(R.string.service_text))
             .setOngoing(true)

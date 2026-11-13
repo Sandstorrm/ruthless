@@ -28,7 +28,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # gitignored
 
 ## Logging
 
-`EventLog` (`EventLog.kt`) is the Guard's one log: a SQLite queue in device-protected storage, written through `LogWriter` in core (hash chain, schema/LOGS.md). `EventCollectors` writes boot, heartbeats, screen, charging, installs, network, app usage and the tamper signs the Guard can detect on its own (clock jumps, extra users, boots without the Guard, a gap in heartbeats, USB debugging switched on against policy, the device admin being disabled). Each sync uploads the queue and drops what the server confirms. The queue holds about two months of heartbeats offline.
+`EventLog` (`EventLog.kt`) is the Guard's one log: a SQLite queue in device-protected storage, written through `LogWriter` in core (hash chain, schema/LOGS.md). `EventCollectors` writes boot, heartbeats, screen, charging, installs, network, app usage and the tamper signs the Guard can detect on its own (clock jumps, extra users, boots without the Guard, a gap in heartbeats, USB debugging switched on against policy, the device admin being disabled, a blocked app reaching the foreground). Each sync uploads the queue and drops what the server confirms. The queue holds about two months of heartbeats offline.
 
 - **App usage needs one adb command.** A Device Owner can't grant `PACKAGE_USAGE_STATS` (`setPermissionGrantState` returns false), and only the shell can set the app-op. Without it the Guard logs everything else and skips `app_usage`. The dock will do this during setup (plan step 15); until then:
 

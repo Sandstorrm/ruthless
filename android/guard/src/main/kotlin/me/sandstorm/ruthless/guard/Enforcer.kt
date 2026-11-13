@@ -48,6 +48,12 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
         Log.i(TAG, "Enforced ${desired.size} apps, ${desired.count { it.value != Desired.ALLOWED }} blocked")
     }
 
+    /** The state [pkg] should be in right now, or null when the policy does not manage it (the Guard, the home app, keyboards, system apps with no icon). Null too when the Guard is not Device Owner, which enforces nothing. */
+    fun desiredFor(pkg: String, policy: EffectivePolicy, rules: RuleView?, docked: Boolean): Desired? {
+        if (!owner.isOwner) return null
+        return desiredStates(policy, installed.list().filter { it.packageName == pkg }, protectedPackages(), rules, docked)[pkg]
+    }
+
     /** The PIN screen lifted "Block installs" for a few minutes and they have not passed yet. A restart ends it. */
     private fun installsOverridden(): Boolean = overrideActive(
         store.installsOverrideUntil, store.installsOverrideBoot, SystemClock.elapsedRealtime(),

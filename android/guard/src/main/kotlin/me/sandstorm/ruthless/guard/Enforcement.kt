@@ -58,6 +58,25 @@ fun desiredStates(policy: EffectivePolicy, candidates: Collection<Candidate>, pr
 }
 
 /**
+ * Why [pkg] is blocked, for the log: `play_store`, `policy` (the app lists), or what the rules say (`daily_limit`, `schedule`,
+ * `restricted_day`). Only meaningful for an app [desiredStates] does not allow, and follows its order of precedence.
+ */
+fun blockReasonOf(policy: EffectivePolicy, pkg: String, rules: RuleView?, docked: Boolean = false): String = when {
+    pkg == PLAY_STORE && !(policy.playStoreEnabled || docked) -> "play_store"
+    pkg != PLAY_STORE && appAccess(policy, pkg) == AppAccess.BLOCKED -> "policy"
+    else -> rules?.verdict?.reasonFor(pkg)?.name?.lowercase() ?: "policy"
+}
+
+/**
+ * Whether an app that came to the front at [openedAt] counts as a blocked app showing up, when the block was last
+ * (re)applied at [enforcedAt] (both wall clock ms). An app that opened before the block took hold, or while it was
+ * still being applied ([graceMs]), is not a sign of anything: the next enforcement closes it.
+ */
+fun openedAfterBlock(openedAt: Long, enforcedAt: Long, graceMs: Long = ENFORCE_GRACE_MS): Boolean = openedAt > enforcedAt + graceMs
+
+const val ENFORCE_GRACE_MS = 2_000L
+
+/**
  * Apps we blocked earlier that should go back to normal: the tablet lists them, but the policy no longer manages them.
  * An app the tablet does not list right now is left alone, so a query that comes back short (early in boot, say)
  * can never undo a block.

@@ -22,6 +22,8 @@ import me.sandstorm.ruthless.core.policy.mergePolicy
 
 private const val TAG = "GuardSync"
 private const val DEFAULT_HEARTBEAT_MS = 5 * 60 * 1000
+/** The same blocked app showing up again within this long is one entry, not a stream. */
+private const val FLAG_COOLDOWN_MS = 30_000L
 
 sealed interface SyncOutcome {
     data object NotPaired : SyncOutcome
@@ -204,6 +206,36 @@ class GuardSync(private val context: Context) {
         volume.enforce()
         noteDocked(docked)
         lastEnforced = view?.signature
+        enforcedAt = System.currentTimeMillis()
+    }
+
+    /** When the last enforcement finished (wall clock ms), or 0. An app that opened before it is not checked against it. */
+    @Volatile private var enforcedAt = 0L
+    private val lastFlagged = HashMap<String, Long>()
+    /** Not the lock `sync` holds while it waits on the network: the timer loop calls [checkOpened] and must not wait on a slow sync. */
+    private val flagLock = Any()
+
+    /**
+     * An app came to the front at [openedAt]. If the policy or the rules say it must be blocked, it should have been hidden
+     * or suspended and never able to open, so it is logged as tamper (`blocked_app_foreground`). An app that opened before the
+     * block took hold is skipped ([openedAfterBlock]), and one app is logged at most once every [FLAG_COOLDOWN_MS].
+     */
+    fun checkOpened(pkg: String, openedAt: Long) = synchronized(flagLock) {
+        val bundle = store.loadBundle() ?: return@synchronized
+        // Nothing has been enforced yet (the service just started): events from before that say nothing.
+        if (enforcedAt == 0L || !openedAfterBlock(openedAt, enforcedAt)) return@synchronized
+        val last = lastFlagged[pkg]
+        if (last != null && openedAt - last in 0 until FLAG_COOLDOWN_MS) return@synchronized
+        val policy = mergePolicy(bundle.shared, bundle.user)
+        val view = rules.view()
+        val docked = isDocked(bundle)
+        val state = enforcer.desiredFor(pkg, policy, view, docked) ?: return@synchronized
+        if (state == Desired.ALLOWED) return@synchronized
+        lastFlagged[pkg] = openedAt
+        EventLog.record(
+            context, "tamper", "kind" to "blocked_app_foreground", "package" to pkg,
+            "reason" to blockReasonOf(policy, pkg, view, docked), "state" to state.name.lowercase(),
+        )
     }
 
     /**

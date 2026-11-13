@@ -60,12 +60,15 @@ export function duration(ms: number): string {
 
 const RULE_REASONS: Record<string, string> = { daily_limit: "its daily limit", schedule: "its schedule", restricted_day: "a restricted day" };
 
-const TAMPER: Record<string, (d: Data) => string> = {
+const BLOCKED_WHY: Record<string, string> = { ...RULE_REASONS, policy: "the app lists", play_store: "the Play Store setting" };
+
+const TAMPER: Record<string, (d: Data, app: (pkg: string) => string) => string> = {
   time_changed: (d) => `The clock was moved ${num(d.deltaMs) !== undefined && num(d.deltaMs)! < 0 ? "back" : "forward"} by ${duration(Math.abs(num(d.deltaMs) ?? 0))}.`,
   usb_debugging_changed: (d) => `USB debugging was turned ${d.enabled ? "on" : "off"}.`,
   user_count_changed: (d) => `Android users changed from ${d.previous} to ${d.count}.`,
   boots_without_guard: (d) => `The tablet restarted ${d.missed} ${d.missed === 1 ? "time" : "times"} without the Guard noticing (safe mode, or the Guard was stopped).`,
   guard_gap: (d) => `The Guard stopped logging for ${duration(num(d.gapMs) ?? 0)}.`,
+  blocked_app_foreground: (d, app) => `${app(str(d.package) ?? "An app")} came to the front although ${BLOCKED_WHY[str(d.reason) ?? ""] ?? "a rule"} blocks it.`,
   admin_disabled: () => "The Guard's device admin was turned off.",
 };
 
@@ -171,7 +174,7 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return info(`Block installs lifted from the PIN screen for ${duration(num(data.durationMs) ?? 0)}`);
     case "tamper": {
       const kind = str(data.kind) ?? "";
-      return { label, summary: TAMPER[kind]?.(data) ?? pairs(data), tone: "bad" };
+      return { label, summary: TAMPER[kind]?.(data, app) ?? pairs(data), tone: "bad" };
     }
   }
   return { label, summary: pairs(data), tone: "quiet" };

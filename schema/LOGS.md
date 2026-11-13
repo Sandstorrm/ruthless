@@ -75,5 +75,6 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `usb_debugging_changed` | USB debugging changed while the policy forbids it. | `enabled` |
 | `user_count_changed` | A user was added or removed. | `count`, `previous` |
 | `boots_without_guard` | The tablet booted more than once since the last entry. Safe mode or a dead Guard. | `missed` |
+| `blocked_app_foreground` | An app the policy or the rules block came to the front. It should have been hidden or suspended and unable to open. Checked on every app that opens, apart from ones that opened before the block took hold; the same app is logged at most once every 30 seconds. | `package`, `reason` (`policy`, `play_store`, `daily_limit`, `schedule`, `restricted_day`), `state` (`hidden` or `suspended`) |
 | `guard_gap` | The Guard stopped logging for longer than three maintenance checks (15 minutes) within one boot. | `gapMs` |
 | `admin_disabled` | The Guard's device admin was disabled. | none |

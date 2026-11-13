@@ -50,6 +50,8 @@ describe("describeEvent", () => {
   it("explains tamper kinds in words and marks them bad", () => {
     expect(describeEvent("tamper", { kind: "time_changed", deltaMs: -3_600_000 }, app)).toMatchObject({ tone: "bad", summary: "The clock was moved back by 1 h." });
     expect(describeEvent("tamper", { kind: "usb_debugging_changed", enabled: true }, app).summary).toBe("USB debugging was turned on.");
+    expect(describeEvent("tamper", { kind: "blocked_app_foreground", package: "com.example.game", reason: "daily_limit", state: "suspended" }, app))
+      .toMatchObject({ tone: "bad", summary: expect.stringMatching(/came to the front although its daily limit blocks it\.$/) });
   });
 
   it("describes battery, charging and network events", () => {

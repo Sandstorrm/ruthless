@@ -56,6 +56,8 @@ class EventCollectors(private val context: Context) {
 
     /** Called with every batch of foreground usage that [pollUsage] reads, before the poll position moves on. The timers count from it. */
     var onUsage: (UsageSnapshot) -> Unit = {}
+    /** An app came to the front (not another screen of the one already there): package and event time, wall clock ms. Read from the same usage events as the log, so it is a few seconds late at most. */
+    var onAppOpened: (String, Long) -> Unit = { _, _ -> }
     /** Plugged in or unplugged: the docked state may have changed. */
     var onPowerChanged: () -> Unit = {}
 
@@ -251,6 +253,7 @@ class EventCollectors(private val context: Context) {
         val from = store.usageCursor.takeIf { it >= 0 } ?: now
         val tracker = SessionTracker(store.openUsage)
         val sessions = ArrayList<UsageSession>()
+        val opened = ArrayList<Pair<String, Long>>()
         val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(from, now)
         val e = UsageEvents.Event()
         var newest = from
@@ -264,7 +267,9 @@ class EventCollectors(private val context: Context) {
                 else -> null
             } ?: continue
             if (e.timeStamp > newest) newest = e.timeStamp
-            sessions += tracker.feed(UsageEvent(e.packageName ?: "", kind, e.timeStamp))
+            val pkg = e.packageName ?: ""
+            if (kind == UsageKind.RESUMED && pkg.isNotEmpty() && tracker.open?.pkg != pkg) opened += pkg to e.timeStamp
+            sessions += tracker.feed(UsageEvent(pkg, kind, e.timeStamp))
         }
         sessions += tracker.settle(now)
         for (s in sessions) {
@@ -278,6 +283,13 @@ class EventCollectors(private val context: Context) {
         }
         store.openUsage = tracker.open
         store.usageCursor = newest + 1
+        for ((pkg, at) in opened) {
+            try {
+                onAppOpened(pkg, at)
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Checking $pkg failed", e)
+            }
+        }
     }
 
     private class BatteryState(val percent: Int, val charging: Boolean, val plugged: String)

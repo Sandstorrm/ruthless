@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification and status bar icon: the keyhole filling a 24dp canvas. Android uses only its shape, in white. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M9.16,13.35 L6.49,21.70 Q6.39,22.01 6.72,22.01 L17.28,22.01 Q17.61,22.01 17.51,21.70 L14.84,13.35 A6.01,6.01 0 1 0 9.16,13.35 Z" />
+</vector>
