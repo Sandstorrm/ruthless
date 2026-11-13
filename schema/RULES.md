@@ -10,7 +10,7 @@ How the Guard evaluates the rules in a policy (`rules`, merged as in `MERGE.md`)
 
 ## daily_limit
 
-`{app, minutes}`. The app is suspended once it has been in the foreground `minutes` in the current day, counting this device plus what the User's other devices last reported for the same day (shared limits). If several rules name one app, the smallest wins. A penalty that subtracts time lowers the limit for the day (never below zero). Screen-off time does not count.
+`{app, minutes}`. The app is suspended once it has been in the foreground `minutes` in the current day, counting this device plus what the User's other devices last reported for the same day (shared limits). If several rules name one app, the smallest wins. A penalty that subtracts time lowers the limit for the day (never below zero; see Penalties). Screen-off time does not count.
 
 ## schedule
 
@@ -21,6 +21,28 @@ For one app, all its schedules combine: the app is blocked when any `block` wind
 ## volume_cap
 
 `{maxPercent, headphoneMaxPercent?}`, percents of the media stream's range. The Guard keeps the media volume (`STREAM_MUSIC`) at or under the cap: it checks on every volume change, when an output is added or removed, when a policy is applied and in the timer loop as a backstop, and sets the volume back down when it is over. Other streams (ringer, alarm, notifications, calls) are not touched. The index allowed is the nearest step to the percent (a half rounds up, so 50% of 15 steps is step 8). While the media sound goes to headphones (wired, USB, Bluetooth, LE audio, hearing aid; Android cannot tell a Bluetooth speaker from headphones, so that counts too) the cap is `headphoneMaxPercent`, never above `maxPercent`, and `maxPercent` when there is none. With several rules, the smallest of each field wins. The panel writes one rule with the id `volume`, so a User's own rule replaces the shared one (and `enabled: false` switches it off for that User). A clamp is logged as `volume_clamped`, at most once every 30 s with the others counted in it.
+
+## docking
+
+`{deadline, durationMinutes?, penalty}`. Not evaluated by the Guard: the **Server** decides, because only a Dock can tell a tablet is on the dock rather than on any charger (the Guard cannot). The tablet has to be docked, meaning an online Dock sees it charging, at `deadline` (a time of day in the Server's time zone setting) and, when `durationMinutes` is set, to have stayed docked for that long after it. The Server tracks how long each tablet has been docked without a break (a gap of under 2 minutes, a USB hiccup, does not end the stay) and checks each rule once per device and deadline, as soon as the deadline plus the stay has passed. It is judged within 2 hours of being due; later (the Server was down) it is skipped.
+
+- **Docked**: an online Dock sees the tablet charging now, and has seen it docked since the deadline or before. Nothing happens.
+- **Missed**: a Dock is online but the tablet is not docked, or only got docked after the deadline. The rule's `penalty` is given to that device for the **next counting day**: the day after the one the deadline fell in (with the reset at 04:00, a deadline at 21:00 on Monday or at 02:00 on Tuesday both fall in Monday's day, so the penalty is for Tuesday's day, which starts at 04:00 on Tuesday).
+- **Not checked**: no Dock was online, or the device was not set up or paired through a Dock (so the Server has no serial to look for). Never a penalty. Both are written to the device's log as `docking_checked`.
+
+A device paired after the deadline is not judged for it. Docking can be switched off per device (`devices.docking_enabled`, the Docking card on a User's page). Like any rule, a User's rule with the same id replaces the shared one and `enabled: false` switches it off. The penalty applies to that device only, even though daily limits are shared across a User's devices.
+
+## Penalties
+
+The Server hands the Guard the recent penalties of its device in the policy bundle (`penalties`: `id`, `day`, `type`, `minutes?`). The Guard applies the ones whose `day` is the counting day it is in, with no clock of its own to consult: `subtract_time` takes `minutes` off every daily limit that day (the engine's `penaltyMs`, never below zero; amounts add up), and `restricted_day` suspends every app that is not always-on until the daily reset (`restrictedDay`). Always-on apps bypass both, and a running grant beats both. An admin can take a penalty back from the panel; the cancellation is logged.
+
+## Play Store
+
+The Play Store (`com.android.vending`) answers to docking and to `playStoreEnabled`, not to the app lists. It is hidden unless `playStoreEnabled` is true or the tablet is **docked**, and then it is accessible, though a restricted day still suspends it. Docked, for the Guard, is the Server saying so in the bundle (`docked`: an online Dock sees this tablet charging) and the tablet charging right now, so a stale answer cannot outlive the charger. While docked, Block installs is also lifted (the restriction is cleared), so installs and updates happen overnight; it returns when the tablet leaves the dock. The Guard logs each change as `docked`. When a policy switch or the charger changes, the Guard re-enforces within a second.
+
+## Token rotation
+
+Once a night, for each tablet an online Dock (version 33 or newer) sees docked, the Server makes a new device token and queues `rotate_token` for that Dock: `{serial, serverUrl, deviceToken}`, where `serverUrl` is the Server URL setting, the address tablets should use. The Dock gives it to the Guard with a broadcast over ADB. The Guard tries it against the Server and keeps token and address only if the Server accepts, so a wrong address locks nobody out. The old token is revoked when the new one is first used. A tablet that is not docked at 03:00 (the rotation is due from then, in the Server's time zone) rotates the next time it is docked, and then not again until the next night. Nothing rotates until a Server URL is set.
 
 ## Timed grants
 

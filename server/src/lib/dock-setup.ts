@@ -125,10 +125,11 @@ export function startPair(
   return command ? { command } : { error: "dock_offline" };
 }
 
-/** Takes the plain pairing token out of finished setup commands, so it is not kept. Returns how many were cleaned. */
+/** Takes the plain tokens out of finished setup, pair and rotate commands, so they are not kept. Returns how many were cleaned. */
 export function scrubSetupTokens(db: Db): number {
-  return db.update(commands).set({ params: sql`json_remove(${commands.params}, '$.pairingToken')` })
-    .where(and(inArray(commands.type, ["setup_tablet", "pair_tablet"]), ne(commands.status, "pending"), sql`json_extract(${commands.params}, '$.pairingToken') is not null`)).run().changes;
+  const clean = (key: "pairingToken" | "deviceToken", types: string[]) => db.update(commands).set({ params: sql`json_remove(${commands.params}, ${"$." + key})` })
+    .where(and(inArray(commands.type, types), ne(commands.status, "pending"), sql`json_extract(${commands.params}, ${"$." + key}) is not null`)).run().changes;
+  return clean("pairingToken", ["setup_tablet", "pair_tablet"]) + clean("deviceToken", ["rotate_token"]);
 }
 
 /**
@@ -137,7 +138,7 @@ export function scrubSetupTokens(db: Db): number {
  * docked one can have its Guard uninstalled.
  */
 export function onDockAck(db: Db, _dockId: string, acked: (Command & { status: CommandAck["status"] }) | null, removed: (deviceId: string) => void = () => {}): void {
-  if (!acked || (acked.type !== "setup_tablet" && acked.type !== "pair_tablet")) return;
+  if (!acked || (acked.type !== "setup_tablet" && acked.type !== "pair_tablet" && acked.type !== "rotate_token")) return;
   scrubSetupTokens(db);
   if (acked.type !== "setup_tablet" || acked.status !== "done") return;
   const ids = (acked.params as { replaceDeviceIds?: unknown } | undefined)?.replaceDeviceIds;

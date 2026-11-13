@@ -12,7 +12,9 @@ import { savePrefs } from "@/lib/prefs";
 import { appAccess, mergePolicy, type SharedPolicy, type UserPolicy } from "@/lib/merge";
 import { POLICY_SAVED, quickGrantsOf, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, withQuickGrants, type AppTimers, type UserAppTimers } from "@/lib/timer-rules";
 import { rulesWithVolume, userRulesWithVolume, userVolumeFromRules, volumeFromRules, type UserVolume, type VolumeCap } from "@/lib/volume-rules";
+import { dockingFromRules, rulesWithDocking, userDockingFromRules, userRulesWithDocking, type DockingConfig, type UserDocking } from "@/lib/docking-rules";
 import { AppTimersDialog, summaryOf } from "./app-timers-dialog";
+import { SharedDocking, UserDockingSetting } from "./docking-settings";
 import { SharedVolume, UserVolumeSetting } from "./volume-settings";
 import { sharedLevelOf, userDocFrom, userLevelsFrom, withSharedLevel, type SharedLevel, type UserLevel } from "@/lib/policy-levels";
 
@@ -74,6 +76,13 @@ export function PolicyEditor(props: Props) {
   // The volume cap is one `volume_cap` rule, kept next to the timers in `rules`.
   const [sharedVolume, setSharedVolume] = useState<VolumeCap | undefined>(() => volumeFromRules(initialSharedRules));
   const [userVolume, setUserVolume] = useState<UserVolume>(() => userVolumeFromRules(initialUserRules, initialSharedRules));
+  // The docking rule is one `docking` rule, kept in `rules` as well.
+  const [sharedDocking, setSharedDocking] = useState<DockingConfig | undefined>(() => dockingFromRules(initialSharedRules));
+  const [userDocking, setUserDocking] = useState<UserDocking>(() => userDockingFromRules(initialUserRules, initialSharedRules));
+  // The Play Store is hidden unless this is on or the tablet is docked.
+  const [sharedPlayStore, setSharedPlayStore] = useState(initialShared.playStoreEnabled ?? false);
+  const initialPlayStore: Tri = initialUser.playStoreEnabled === undefined ? "inherit" : initialUser.playStoreEnabled ? "on" : "off";
+  const [userPlayStore, setUserPlayStore] = useState(initialPlayStore);
 
   // Display preference, kept in a cookie so the Logs page follows it too.
   const [showPackages, setShowPackages] = useState(props.showPackages);
@@ -90,18 +99,18 @@ export function PolicyEditor(props: Props) {
   const supports = (cap: string) => props.features.length === 0 || props.features.includes(cap);
   const unsupported = (cap: string) => (supports(cap) ? undefined : "No device of this User reports this capability.");
 
-  const sharedRules = rulesWithVolume(rulesFromTimers(timers, initialSharedRules), sharedVolume);
+  const sharedRules = rulesWithDocking(rulesWithVolume(rulesFromTimers(timers, initialSharedRules), sharedVolume), sharedDocking);
   const timerFields = isShared
     ? { rules: orUndefined(sharedRules), appSettings: withQuickGrants(initialShared.appSettings, sharedQuick), dailyResetTime: sharedReset === (initialShared.dailyResetTime ?? "04:00") ? initialShared.dailyResetTime : sharedReset }
-    : { rules: orUndefined(userRulesWithVolume(userRulesFromTimers(userTimers, initialUserRules, initialSharedRules), userVolume, initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, userQuick), dailyResetTime: userReset };
+    : { rules: orUndefined(userRulesWithDocking(userRulesWithVolume(userRulesFromTimers(userTimers, initialUserRules, initialSharedRules), userVolume, initialSharedRules), userDocking, initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, userQuick), dailyResetTime: userReset };
   const draftShared: SharedPolicy = {
-    ...initialShared, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn,
+    ...initialShared, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, playStoreEnabled: sharedPlayStore,
     restrictions: withBlockInstalls(initialShared.restrictions, sharedInstalls),
     ...(isShared ? timerFields : {}),
   };
   const userDoc = userDocFrom(levels, sharedAlways);
   const draftUser: UserPolicy = {
-    ...initialUser, ...userDoc, showSystemApps: userSystem === "inherit" ? undefined : userSystem === "on",
+    ...initialUser, ...userDoc, showSystemApps: userSystem === "inherit" ? undefined : userSystem === "on", playStoreEnabled: userPlayStore === "inherit" ? undefined : userPlayStore === "on",
     restrictions: withBlockInstalls(initialUser.restrictions, userInstalls === "inherit" ? undefined : userInstalls === "on"),
     ...(isShared ? {} : timerFields),
   };
@@ -114,13 +123,13 @@ export function PolicyEditor(props: Props) {
   const savedUserDoc = userDocFrom(initialLevels, sharedAlways);
   // The saved timers go through the same conversion as the draft, so only a real difference counts.
   const savedTimerFields = isShared
-    ? { rules: orUndefined(rulesWithVolume(rulesFromTimers(timersFromRules(initialSharedRules), initialSharedRules), volumeFromRules(initialSharedRules))), appSettings: withQuickGrants(initialShared.appSettings, quickGrantsOf(initialShared.appSettings)), dailyResetTime: initialShared.dailyResetTime }
-    : { rules: orUndefined(userRulesWithVolume(userRulesFromTimers(userTimersFromRules(initialUserRules, initialSharedRules), initialUserRules, initialSharedRules), userVolumeFromRules(initialUserRules, initialSharedRules), initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, quickGrantsOf(initialUser.appSettings)), dailyResetTime: initialUser.dailyResetTime };
+    ? { rules: orUndefined(rulesWithDocking(rulesWithVolume(rulesFromTimers(timersFromRules(initialSharedRules), initialSharedRules), volumeFromRules(initialSharedRules)), dockingFromRules(initialSharedRules))), appSettings: withQuickGrants(initialShared.appSettings, quickGrantsOf(initialShared.appSettings)), dailyResetTime: initialShared.dailyResetTime }
+    : { rules: orUndefined(userRulesWithDocking(userRulesWithVolume(userRulesFromTimers(userTimersFromRules(initialUserRules, initialSharedRules), initialUserRules, initialSharedRules), userVolumeFromRules(initialUserRules, initialSharedRules), initialSharedRules), userDockingFromRules(initialUserRules, initialSharedRules), initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, quickGrantsOf(initialUser.appSettings)), dailyResetTime: initialUser.dailyResetTime };
   const timersChanged = JSON.stringify(timerFields) !== JSON.stringify(savedTimerFields);
   const changed = timersChanged || (isShared
-    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls
+    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls || sharedPlayStore !== (initialShared.playStoreEnabled ?? false)
       || !sameSet(listed, initialShared.apps ?? []) || !sameSet(sharedAlwaysOn, sharedAlways)
-    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || userSystem !== initialSystem || userInstalls !== initialUserInstalls);
+    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || userSystem !== initialSystem || userInstalls !== initialUserInstalls || userPlayStore !== initialPlayStore);
   const dirty = changed && state !== "saved";
 
   useEffect(() => {
@@ -144,6 +153,10 @@ export function PolicyEditor(props: Props) {
     setUserTimers(userTimersFromRules(initialUserRules, initialSharedRules));
     setSharedVolume(volumeFromRules(initialSharedRules));
     setUserVolume(userVolumeFromRules(initialUserRules, initialSharedRules));
+    setSharedDocking(dockingFromRules(initialSharedRules));
+    setUserDocking(userDockingFromRules(initialUserRules, initialSharedRules));
+    setSharedPlayStore(initialShared.playStoreEnabled ?? false);
+    setUserPlayStore(initialPlayStore);
     setSharedQuick(quickGrantsOf(initialShared.appSettings));
     setUserQuick(quickGrantsOf(initialUser.appSettings));
     setSharedReset(initialShared.dailyResetTime ?? "04:00");
@@ -179,8 +192,8 @@ export function PolicyEditor(props: Props) {
     const { version: _v, ...doc } = isShared ? { ...initialShared } : { ...initialUser };
     void _v;
     const body: Record<string, unknown> = isShared
-      ? { ...doc, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, restrictions: draftShared.restrictions, ...timerFields }
-      : { ...doc, ...userDoc, showSystemApps: draftUser.showSystemApps, restrictions: draftUser.restrictions, ...timerFields };
+      ? { ...doc, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, playStoreEnabled: sharedPlayStore, restrictions: draftShared.restrictions, ...timerFields }
+      : { ...doc, ...userDoc, showSystemApps: draftUser.showSystemApps, playStoreEnabled: draftUser.playStoreEnabled, restrictions: draftUser.restrictions, ...timerFields };
     for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
     const url = isShared ? "/api/admin/policy/shared" : `/api/admin/policy/users/${(props as { userId: string }).userId}`;
     const res = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -197,6 +210,7 @@ export function PolicyEditor(props: Props) {
   const alwaysDisabled = !supports("always_on_apps");
   const timersDisabled = !supports("rules_engine");
   const volumeDisabled = !supports("volume_caps");
+  const dockingDisabled = !supports("docking");
   const sharedResetSaved = initialShared.dailyResetTime ?? "04:00";
   const effectiveTimers = timersFromRules(effective.rules);
   const emptyTimers: AppTimers = { windows: [] };
@@ -229,6 +243,8 @@ export function PolicyEditor(props: Props) {
               <input type="time" aria-label="Daily reset time" value={sharedReset} disabled={timersDisabled} onChange={(e) => e.target.value && edit(setSharedReset)(e.target.value)} />
             </div>
             <SharedVolume value={sharedVolume} disabled={volumeDisabled} title={unsupported("volume_caps")} onChange={edit(setSharedVolume)} />
+            <SwitchRow label="Enable Play Store" hint="Off: the Play Store is hidden, and only shows while the tablet is docked so apps update overnight. On: it is always there." title={unsupported("play_store_toggle")} checked={sharedPlayStore} disabled={!supports("play_store_toggle")} onChange={edit(setSharedPlayStore)} />
+            <SharedDocking value={sharedDocking} disabled={dockingDisabled} title={unsupported("docking")} onChange={edit(setSharedDocking)} />
           </>
         ) : (
           <>
@@ -262,6 +278,15 @@ export function PolicyEditor(props: Props) {
               </div>
             </div>
             <UserVolumeSetting value={userVolume} shared={volumeFromRules(initialSharedRules)} disabled={volumeDisabled} title={unsupported("volume_caps")} onChange={edit(setUserVolume)} />
+            <div className="setting" title={unsupported("play_store_toggle")}>
+              <div><strong>Enable Play Store</strong><small>Off: hidden, except while docked. On: always there. Default follows the shared policy.</small></div>
+              <Segmented name="user-play-store" label="Enable Play Store" value={userPlayStore} onChange={edit(setUserPlayStore)} options={[
+                { value: "inherit", label: `Default ${initialShared.playStoreEnabled ? "On" : "Off"}`, disabled: !supports("play_store_toggle") },
+                { value: "on", label: "On", disabled: !supports("play_store_toggle") },
+                { value: "off", label: "Off", disabled: !supports("play_store_toggle") },
+              ]} />
+            </div>
+            <UserDockingSetting value={userDocking} shared={dockingFromRules(initialSharedRules)} disabled={dockingDisabled} title={unsupported("docking")} onChange={edit(setUserDocking)} />
           </>
         )}
         <PinRow scope={props.pin.scope} label={props.pin.label} pin={props.pin.value} hint={props.pin.hint} inherited={props.pin.inherited} />

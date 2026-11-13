@@ -93,4 +93,24 @@ class EnforcementTest {
         assertEquals(a.signature, a.copy(nextChangeAt = 99, now = 50).signature)
         assertFalse(a.signature == view(blocked = mapOf("a" to BlockReason.DAILY_LIMIT), granted = setOf("a")).signature)
     }
+
+    private val store = Candidate(PLAY_STORE, hasLauncherIcon = true, isSystem = true)
+
+    @Test fun thePlayStoreIsHiddenByDayWhateverTheAppLists() {
+        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST)) // Nothing blocked by the lists.
+        assertEquals(Desired.HIDDEN, desiredStates(p, listOf(store), emptySet())[PLAY_STORE])
+    }
+
+    @Test fun thePlayStoreShowsWhileDockedOrWhenSwitchedOn() {
+        val p = policy(SharedPolicy(version = 1, apps = emptySet())) // Whitelist, empty: the lists would block it.
+        assertEquals(Desired.ALLOWED, desiredStates(p, listOf(store), emptySet(), docked = true)[PLAY_STORE])
+        val on = policy(SharedPolicy(version = 1, apps = emptySet(), playStoreEnabled = true))
+        assertEquals(Desired.ALLOWED, desiredStates(on, listOf(store), emptySet())[PLAY_STORE])
+    }
+
+    @Test fun anOpenPlayStoreStillObeysARestrictedDay() {
+        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST))
+        val d = desiredStates(p, listOf(store), emptySet(), view(restricted = true), docked = true)
+        assertEquals(Desired.SUSPENDED, d[PLAY_STORE])
+    }
 }

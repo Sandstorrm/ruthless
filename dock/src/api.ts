@@ -10,6 +10,7 @@ export type SetupTabletParams = S["SetupTabletParams"];
 export type InstallGuardParams = S["InstallGuardParams"];
 export type PairTabletParams = S["PairTabletParams"];
 export type UninstallGuardParams = S["UninstallGuardParams"];
+export type RotateTokenParams = S["RotateTokenParams"];
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {

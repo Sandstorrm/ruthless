@@ -19,19 +19,21 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
     private val installed = InstalledApps(context)
 
     /**
-     * Brings every manageable app in line with [policy] and the [rules] (limits, schedules, grants). Only changes what
+     * Brings every manageable app in line with [policy] and the [rules] (limits, schedules, grants), and [docked]
+     * (the Play Store shows and installs are allowed while docked). Only changes what
      * differs, so it is cheap to call often.
      * Returns without doing anything when the Guard is not Device Owner.
      */
     @Synchronized
-    fun enforce(policy: EffectivePolicy, rules: RuleView? = null) {
+    fun enforce(policy: EffectivePolicy, rules: RuleView? = null, docked: Boolean = false) {
         if (!owner.isOwner) {
             Log.w(TAG, "Not Device Owner, nothing enforced")
             return
         }
-        applyInstallRestriction(policy.restrictions.blockInstalls && !installsOverridden())
+        // Docked tablets may install and update (the Play Store runs overnight), see schema/RULES.md.
+        applyInstallRestriction(policy.restrictions.blockInstalls && !installsOverridden() && !docked)
         val apps = installed.list()
-        val desired = desiredStates(policy, apps, protectedPackages(), rules)
+        val desired = desiredStates(policy, apps, protectedPackages(), rules, docked)
         val touched = HashSet(store.touchedPackages)
 
         // Apps we changed before that the policy no longer manages go back to normal.

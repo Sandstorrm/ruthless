@@ -7,6 +7,7 @@ import me.sandstorm.ruthless.core.policy.EffectivePolicy
 import me.sandstorm.ruthless.core.policy.mergePolicy
 import me.sandstorm.ruthless.core.rules.GrantWindows
 import me.sandstorm.ruthless.core.rules.Grants
+import me.sandstorm.ruthless.core.rules.Penalties
 import me.sandstorm.ruthless.core.rules.RuleContext
 import me.sandstorm.ruthless.core.rules.RuleEngine
 import me.sandstorm.ruthless.core.rules.Segment
@@ -51,7 +52,8 @@ class RuleRuntime(private val context: Context, private val store: GuardStore = 
         val now = now()
         val usage = store.usage.rolled(now, zone(), policy.dailyResetTime)
         val others = store.othersUsage?.takeIf { it.day == usage.day }?.othersMs ?: emptyMap()
-        val verdict = RuleEngine.evaluate(RuleContext(policy, now, zone(), usage.countable(grantsCount()), others, foreground))
+        val penalty = Penalties.forDay(store.loadBundle()?.penalties, usage.day)
+        val verdict = RuleEngine.evaluate(RuleContext(policy, now, zone(), usage.countable(grantsCount()), others, foreground, penalty.subtractMs, penalty.restrictedDay))
         val grants = Grants.running(store.grants, now)
         val next = (listOfNotNull(verdict.nextChangeAt) + grants.map { it.endsAt }).min()
         return RuleView(verdict, grants.mapTo(HashSet()) { it.app }, next, now)

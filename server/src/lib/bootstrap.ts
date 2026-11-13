@@ -1,7 +1,9 @@
 import { getDb } from "@/db";
 import { deleteOldCommands, expireCommands } from "./commands";
 import { applyEnvReset, ensureSetupCode } from "./admin-auth";
-import { installDockLive } from "./dock-live";
+import { dispatchDockCommand, installDockLive } from "./dock-live";
+import { checkDocking, deleteOldDocking, syncDocked } from "./docking";
+import { revokeStaleRotations, rotateTokensDue } from "./token-rotation";
 import { scrubSetupTokens } from "./dock-setup";
 import { installLive } from "./live";
 import { forgetExpiredRemovals } from "./remove-device";
@@ -29,6 +31,8 @@ function scheduleLogCleanup(db: ReturnType<typeof getDb>): void {
       if (n > 0) console.log(`[ruthless] Log retention removed ${n} entries.`);
       const c = deleteOldCommands(db);
       if (c > 0) console.log(`[ruthless] Removed ${c} old commands.`);
+      const k = deleteOldDocking(db);
+      if (k > 0) console.log(`[ruthless] Removed ${k} old docking checks and penalties.`);
     } catch (e) {
       console.error("[ruthless] Log retention failed", e);
     }
@@ -51,12 +55,16 @@ function scheduleRemovalSweep(db: ReturnType<typeof getDb>): void {
   setInterval(run, 60 * 60 * 1000).unref();
 }
 
-/** Queued commands whose time ran out are marked expired. Checked every minute. */
+/** Every minute: queued commands that ran out are marked expired, docked tablets are tracked, docking deadlines checked and nightly token rotations queued. */
 function scheduleCommandSweep(db: ReturnType<typeof getDb>): void {
   const run = () => {
     try {
       expireCommands(db);
       scrubSetupTokens(db);
+      syncDocked(db);
+      checkDocking(db);
+      rotateTokensDue(db, (dockId, input) => dispatchDockCommand(db, dockId, input));
+      revokeStaleRotations(db);
     } catch (e) {
       console.error("[ruthless] Command sweep failed", e);
     }

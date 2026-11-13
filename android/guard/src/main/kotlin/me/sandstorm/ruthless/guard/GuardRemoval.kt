@@ -16,7 +16,6 @@ import kotlin.concurrent.thread
 import me.sandstorm.ruthless.core.api.GuardApi
 
 private const val TAG = "GuardRemoval"
-private const val PLAY_STORE = "com.android.vending"
 
 /** How far the server got. [Failed] carries what went wrong, for the screen. */
 sealed interface ServerNotice {

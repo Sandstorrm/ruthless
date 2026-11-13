@@ -53,6 +53,8 @@ class EventCollectors(private val context: Context) {
 
     /** Called with every batch of foreground usage that [pollUsage] reads, before the poll position moves on. The timers count from it. */
     var onUsage: (UsageSnapshot) -> Unit = {}
+    /** Plugged in or unplugged: the docked state may have changed. */
+    var onPowerChanged: () -> Unit = {}
 
     private fun record(type: String, vararg data: Pair<String, Any?>) = EventLog.record(context, type, *data)
     private fun bootCount(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -69,6 +71,7 @@ class EventCollectors(private val context: Context) {
                 if (intent.action == Intent.ACTION_POWER_CONNECTED) "charging_start" else "charging_stop",
                 "batteryPercent" to battery.percent, "plugged" to battery.plugged,
             )
+            onPowerChanged()
         }
         register(Intent.ACTION_TIME_CHANGED) { checkClock() }
         registerPackages()

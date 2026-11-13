@@ -16,16 +16,20 @@ private const val TAG = "GuardProvision"
  *
  * Add `--ez force true` to pair again on a tablet that is already paired. The manifest requires the DUMP
  * permission, which adb's shell has and normal apps do not. The result text is printed by `am broadcast`.
+ *
+ * The Dock's nightly rotation sends `me.sandstorm.ruthless.guard.ROTATE` with `--es server` and `--es token` (the new device
+ * token), see [GuardSync.rotate].
  */
 class ProvisionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val server = intent.getStringExtra("server")
         val token = intent.getStringExtra("token")
         val force = intent.getBooleanExtra("force", false)
+        val rotate = intent.action == ACTION_ROTATE
         val result = goAsync()
         thread {
             val message = try {
-                provision(context.applicationContext, server, token, force)
+                if (rotate) rotate(context.applicationContext, server, token) else provision(context.applicationContext, server, token, force)
             } catch (e: Exception) {
                 Log.w(TAG, "Pairing failed", e)
                 "FAILED: ${e.message ?: e.javaClass.simpleName}"
@@ -37,6 +41,17 @@ class ProvisionReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val ACTION_ROTATE = "me.sandstorm.ruthless.guard.ROTATE"
+
+        /** Blocking. Swaps the device token and Server address after the Server accepted them. Starts with "OK" or "FAILED". */
+        fun rotate(context: Context, server: String?, token: String?): String {
+            if (server.isNullOrBlank() || token.isNullOrBlank()) return "FAILED: pass --es server URL and --es token DEVICE_TOKEN"
+            val sync = GuardSync(context)
+            val message = sync.rotate(server, token)
+            if (message.startsWith("OK")) GuardService.paired(context) // Reconnect the live channel with the new token.
+            return message
+        }
+
         /** Blocking. Pairs with the Server and starts the service. Also used by the QR scanner. Starts with "OK" or "FAILED". */
         fun provision(context: Context, server: String?, token: String?, force: Boolean): String {
             if (server.isNullOrBlank() || token.isNullOrBlank()) return "FAILED: pass --es server URL and --es token PAIRING_TOKEN"

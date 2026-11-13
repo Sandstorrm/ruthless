@@ -93,7 +93,12 @@ describe("validation", () => {
     expect(rules({ id: "a", type: "volume_cap", params: { maxPercent: 60, headphoneMaxPercent: 40 } })).toBe(true);
     expect(rules({ id: "a", type: "volume_cap", params: { maxPercent: 101 } })).toBe(false);
     expect(rules({ id: "a", type: "volume_cap", params: { headphoneMaxPercent: 40 } })).toBe(false);
-    expect(rules({ id: "a", type: "docking", params: { whatever: true } })).toBe(true);
+    expect(rules({ id: "a", type: "docking", params: { deadline: "21:00", penalty: { type: "restricted_day" } } })).toBe(true);
+    expect(rules({ id: "a", type: "docking", params: { deadline: "21:00", durationMinutes: 30, penalty: { type: "subtract_time", params: { minutes: 20 } } } })).toBe(true);
+    expect(rules({ id: "a", type: "docking", params: { deadline: "late", penalty: { type: "restricted_day" } } })).toBe(false);
+    expect(rules({ id: "a", type: "docking", params: { deadline: "21:00", penalty: { type: "subtract_time" } } })).toBe(false);
+    expect(rules({ id: "a", type: "docking", params: { deadline: "21:00" } })).toBe(false);
+    expect(rules({ id: "a", type: "future_rule", params: { whatever: true } })).toBe(true); // Unknown types are kept.
   });
 
   it("requires an app and minutes on grant commands", () => {

@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { DockTablet, InstallGuardParams, PairTabletParams, SetupTabletParams, UninstallGuardParams } from "./api";
+import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, UninstallGuardParams } from "./api";
 import { parseDeviceOwner } from "./adb/parse";
 import type { Adb } from "./adb/types";
 import type { TabletScanner } from "./tablets";
@@ -142,6 +142,25 @@ export function installGuard(deps: ProvisionDeps, p: InstallGuardParams): Promis
   return withProgress(deps, p.serial, async (step) => {
     await install(deps, p, step);
     return "Guard installed and Device Owner.";
+  });
+}
+
+/**
+ * The nightly rotation: hands the Guard a new device token and the Server's current address over ADB. The Guard tries
+ * them against the Server first and keeps them only if the Server accepts, so a bad hand-over changes nothing.
+ * Returns the Guard's own answer.
+ */
+export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<string> {
+  return withProgress(deps, p.serial, async (step) => {
+    const tablet = await freshTablet(deps, p.serial, step);
+    if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this tablet.");
+    step("Giving the Guard a new token");
+    const sent = await deps.adb.shell(tablet.adbSerial,
+      `am broadcast -n ${GUARD_PACKAGE}/.ProvisionReceiver -a ${GUARD_PACKAGE}.ROTATE --es server ${q(p.serverUrl)} --es token ${q(p.deviceToken)}`,
+      { timeoutMs: 90_000 });
+    const result = /data="([^"]*)"/.exec(sent.out)?.[1] ?? "";
+    if (!result.startsWith("OK")) throw new SetupFailed(`The Guard did not take the new token: ${result || firstLine(sent.out) || "no answer"}`);
+    return result;
   });
 }
 

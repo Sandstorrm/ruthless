@@ -115,6 +115,11 @@ class GuardStore(context: Context) {
         get() = prefs.getInt("installs_override_boot", -1)
         set(v) { prefs.edit().putInt("installs_override_boot", v).apply() }
 
+    /** Whether the Guard counted the tablet as docked at the last enforcement, so a change is logged once. */
+    var lastDocked: Boolean
+        get() = prefs.getBoolean("last_docked", false)
+        set(v) { prefs.edit().putBoolean("last_docked", v).apply() }
+
     /** Hash of the app list last sent to the server, so it is only sent again when it changes. */
     var reportedAppsHash: Int
         get() = prefs.getInt("reported_apps_hash", 0)

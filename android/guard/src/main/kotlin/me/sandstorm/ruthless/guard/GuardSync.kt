@@ -1,6 +1,9 @@
 package me.sandstorm.ruthless.guard
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Build
 import android.util.Log
 import java.io.IOException
@@ -12,6 +15,7 @@ import me.sandstorm.ruthless.core.model.Capabilities
 import me.sandstorm.ruthless.core.model.Heartbeat
 import me.sandstorm.ruthless.core.model.InstalledApp
 import me.sandstorm.ruthless.core.model.Platform
+import me.sandstorm.ruthless.core.model.PolicyBundle
 import me.sandstorm.ruthless.core.model.TimersReport
 import me.sandstorm.ruthless.core.policy.mergePolicy
 
@@ -29,7 +33,7 @@ sealed interface SyncOutcome {
 }
 
 /** What this Guard can enforce. Only list what is implemented: the panel greys out the rest. */
-val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants", "volume_caps")
+val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants", "volume_caps", "docking", "play_store_toggle")
 
 /**
  * Pairing, policy sync and enforcement. The server wins: whatever bundle it sends replaces the cached one.
@@ -191,9 +195,50 @@ class GuardSync(private val context: Context) {
     fun enforceCached() = synchronized(enforceLock) {
         val bundle = store.loadBundle() ?: return@synchronized
         val view = rules.view()
-        enforcer.enforce(mergePolicy(bundle.shared, bundle.user), view)
+        val docked = isDocked(bundle)
+        enforcer.enforce(mergePolicy(bundle.shared, bundle.user), view, docked)
         volume.enforce()
+        noteDocked(docked)
         lastEnforced = view?.signature
+    }
+
+    /**
+     * Docked means the Server says an online Dock sees this tablet charging (`docked` in the bundle) and the tablet is charging
+     * right now. The second part keeps a stale answer (a Server that cannot be reached) from outliving the charger.
+     */
+    private fun isDocked(bundle: PolicyBundle): Boolean = bundle.docked == true && charging()
+
+    private fun charging(): Boolean {
+        val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        return (i?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+    }
+
+    /** Writes a `docked` entry when the state changed since the last enforcement, so the log shows when the tablet counted as docked. */
+    private fun noteDocked(docked: Boolean) {
+        if (store.lastDocked == docked) return
+        store.lastDocked = docked
+        EventLog.record(context, "docked", "docked" to docked)
+    }
+
+    /**
+     * The nightly rotation (spec: Docks, Dock authentication). The Dock hands over a new device token and the Server's
+     * current address. They are tried against the Server first and only kept if it accepts them, so a wrong address can't
+     * lock the Guard out. Blocking. Starts with "OK" or "FAILED".
+     */
+    @Synchronized
+    fun rotate(serverUrl: String, deviceToken: String): String {
+        val old = store.pairing ?: return "FAILED: not paired"
+        val url = serverUrl.trim().trimEnd('/')
+        try {
+            GuardApi(url, deviceToken).pullPolicy(null)
+        } catch (e: ApiException) {
+            return "FAILED: the Server answered ${e.status} to the new token"
+        } catch (e: IOException) {
+            return "FAILED: could not reach the Server at $url (${e.message})"
+        }
+        store.pairing = old.copy(serverUrl = url, deviceToken = deviceToken)
+        EventLog.record(context, "token_rotated", "serverChanged" to (url != old.serverUrl))
+        return "OK: token rotated"
     }
 
     /** Not the lock `sync` holds while it waits on the network: a limit that runs out must be enforced at once, even during a slow sync. */

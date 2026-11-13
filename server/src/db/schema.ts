@@ -33,6 +33,14 @@ export const devices = sqliteTable("devices", {
   removalRequestedAt: integer("removal_requested_at"),
   /** The tablet's hardware serial, when a Dock set it up. Lets the panel tell which attached tablet is which device. */
   serial: text("serial"),
+  /** Since when an online Dock has seen this device's tablet charging without a break. Null when it is not docked (spec: Docking). */
+  dockedSince: integer("docked_since"),
+  /** Since when the Dock has not seen it docked, while `dockedSince` is still set: a short gap (a USB hiccup) does not end the stay. */
+  undockedSince: integer("undocked_since"),
+  /** Docking rules apply to this device. Off for a phone or a device that is travelling. */
+  dockingEnabled: integer("docking_enabled", { mode: "boolean" }).notNull().default(true),
+  /** When the Server last tried to rotate this device's token (the nightly rotation through a Dock). */
+  tokenRotatedAt: integer("token_rotated_at"),
 });
 
 /** A paired Dock (`/v1/dock/*`). Its token lives in `tokens` (kind "dock"). */
@@ -203,3 +211,35 @@ export const deviceTimers = sqliteTable("device_timers", {
   granted: text("granted").notNull().default("{}"),
   updatedAt: integer("updated_at").notNull(),
 });
+
+/** A penalty a device earned for missing a docking deadline. The policy answer hands the Guard the recent ones. */
+export const penalties = sqliteTable(
+  "penalties",
+  {
+    id: text("id").primaryKey(),
+    deviceId: text("device_id").notNull().references(() => devices.id, { onDelete: "cascade" }),
+    /** The counting day it applies to (`YYYY-MM-DD`, the date the day starts on). */
+    day: text("day").notNull(),
+    type: text("type", { enum: ["subtract_time", "restricted_day"] }).notNull(),
+    minutes: integer("minutes"),
+    /** The docking rule that gave it, and the deadline moment that was missed. */
+    ruleId: text("rule_id"),
+    deadlineAt: integer("deadline_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("penalties_device_day_idx").on(t.deviceId, t.day)],
+);
+
+/** Each docking deadline is checked once per device and rule. The row says what the check found. */
+export const dockingChecks = sqliteTable(
+  "docking_checks",
+  {
+    deviceId: text("device_id").notNull().references(() => devices.id, { onDelete: "cascade" }),
+    ruleId: text("rule_id").notNull(),
+    /** The deadline moment (epoch ms) that was checked. */
+    deadlineAt: integer("deadline_at").notNull(),
+    result: text("result", { enum: ["docked", "missed", "not_checked"] }).notNull(),
+    checkedAt: integer("checked_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.deviceId, t.ruleId, t.deadlineAt] })],
+);

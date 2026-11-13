@@ -68,6 +68,7 @@ class GuardService : Service() {
     private lateinit var runner: CommandRunner
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var started = false
+    @Volatile private var capabilitiesDue = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -78,7 +79,10 @@ class GuardService : Service() {
         if (intent?.action == ACTION_INSTALLS_OVERRIDE) overrideChanged.trySend(Unit)
         if (started) {
             // Paired again: the open connection still carries the old device's token, so reconnect with the new one.
-            if (intent?.action == ACTION_PAIRED) live.drop()
+            if (intent?.action == ACTION_PAIRED) {
+                live.drop()
+                capabilitiesDue = true // The new device has not heard what this Guard can do.
+            }
             syncNow.trySend(Unit) // e.g. just provisioned
             return START_STICKY
         }
@@ -96,6 +100,7 @@ class GuardService : Service() {
         watchNetwork()
         collectors = EventCollectors(this).also {
             it.onPackagesChanged = { enforceNow.trySend(Unit) }
+            it.onPowerChanged = { enforceNow.trySend(Unit) } // Docking: the Play Store and installs follow the charger.
             it.onScreenOn = { timerKick.trySend(Unit) }
             it.onUsage = sync.rules::count
             it.start()
@@ -199,6 +204,7 @@ class GuardService : Service() {
         var reportCapabilities = true
         while (scope.isActive) {
             collectors.tick() // Heartbeat first, so it goes up with this sync.
+            if (capabilitiesDue) { capabilitiesDue = false; reportCapabilities = true }
             val outcome = sync.sync(reportCapabilities)
             Log.i(TAG, "Sync: $outcome")
             // Capabilities go up on connect, so send them again until a sync gets through.

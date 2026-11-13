@@ -30,6 +30,13 @@ export function bumpAllBundles(db: Db): void {
   });
 }
 
+/** Gives one User a new bundle version, for something only their devices' bundles carry (a penalty, the docked state). */
+export function bumpUserBundle(db: Db, userId: string): void {
+  db.transaction((tx) => {
+    tx.update(users).set({ bundleVersion: nextCounter(tx) }).where(eq(users.id, userId)).run();
+  });
+}
+
 export function ensureSharedPolicy(db: Db): void {
   db.insert(policies).values({ scope: SHARED, doc: "{}", version: 1 }).onConflictDoNothing().run();
 }

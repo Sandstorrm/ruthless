@@ -53,6 +53,11 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `removal_requested` | `online` (bool). Written by the server, not the Guard, when the admin asks for the device to be removed. Outside the hash chain: its `seq` is negative. |
 | `flags_dismissed` | `count`, `kinds`. Written by the server when an admin dismisses the open chain problems of a device. Outside the hash chain, like the server's other entries. |
 | `device_forgotten` | `reason` (`no_reconnect`, or `admin` when the admin used Remove now). Written by the server when a device asked to remove itself did not reconnect within 24 hours, or the admin stopped waiting. Same negative `seq`. |
+| `docked` | `docked` (bool). The Guard counted the tablet as docked (the Server says an online Dock sees it, and it is charging) or stopped doing so. |
+| `docking_checked` | `ruleId`, `result` (`docked`, `missed`, `not_checked`), `deadlineAt`, `stayMinutes`?, `reason`? (for `not_checked`). Written by the server at a docking deadline. Outside the hash chain, negative `seq`. |
+| `penalty_given` | `penaltyId`, `type`, `minutes`?, `day`, `ruleId`. Written by the server when a missed deadline gives a penalty. Negative `seq`. |
+| `penalty_cancelled` | `penaltyId`, `type`, `day`. Written by the server when an admin takes a penalty back. Negative `seq`. |
+| `token_rotated` | `serverChanged` (bool). The Guard took a new device token (and Server address) from the Dock's nightly rotation. |
 | `installs_override` | `durationMs`: the PIN screen lifted Block installs for that long |
 | `grant` | `action` (`start`, `extend`, `revoke`), `package`, `minutes` (0 for a revoke), `endsAt` (trusted epoch ms; 0 for a revoke). A timed grant changed, from a command. |
 | `rule_blocked` | `package`, `reason` (`daily_limit`, `schedule`, `restricted_day`). A rule just began blocking the app. |

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeAdb } from "./adb/fake";
 import type { SetupTabletParams } from "./api";
-import { fetchApk, installGuard, pairTablet, q, setupTablet, SetupFailed, uninstallGuard, type ProvisionDeps } from "./provision";
+import { fetchApk, installGuard, pairTablet, q, rotateToken, setupTablet, SetupFailed, uninstallGuard, type ProvisionDeps } from "./provision";
 import { TabletScanner } from "./tablets";
 
 const fixture = (name: string) => readFileSync(new URL(`./adb/fixtures/${name}`, import.meta.url), "utf8");
@@ -152,6 +152,29 @@ describe("installGuard and pairTablet", () => {
   it("will not pair a tablet that does not have the Guard as Device Owner", async () => {
     cleanTablet();
     await expect(pairTablet(deps, { serial: "RZ2Y700FRESH", serverUrl: "http://s", pairingToken: "t" })).rejects.toThrow(/not Device Owner/);
+    expect(commands().some((c) => c.startsWith("am broadcast"))).toBe(false);
+  });
+});
+
+describe("rotateToken", () => {
+  const p = { serial: "RZ2Y700TEST", serverUrl: "http://192.168.1.10:3010", deviceToken: "new-tok_1" };
+
+  it("gives the Guard the new token and address, and returns its answer", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: token rotated"' } });
+    expect(await rotateToken(deps, p)).toBe("OK: token rotated");
+    expect(commands().find((c) => c.startsWith("am broadcast"))).toBe(
+      "am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver -a me.sandstorm.ruthless.guard.ROTATE --es server 'http://192.168.1.10:3010' --es token 'new-tok_1'",
+    );
+  });
+
+  it("fails with the Guard's reason when it refuses the token", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="FAILED: the Server answered 401 to the new token"' } });
+    await expect(rotateToken(deps, p)).rejects.toThrow(/answered 401/);
+  });
+
+  it("will not run on a tablet without the Guard as Device Owner", async () => {
+    cleanTablet();
+    await expect(rotateToken(deps, { ...p, serial: "RZ2Y700FRESH" })).rejects.toThrow(/not Device Owner/);
     expect(commands().some((c) => c.startsWith("am broadcast"))).toBe(false);
   });
 });

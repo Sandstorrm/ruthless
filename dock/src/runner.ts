@@ -2,7 +2,7 @@
 // command until it has an ack, so a repeat gets the ack it got before; the ledger is on disk so that holds across restarts.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Command, CommandAck, InstallGuardParams, PairTabletParams, SetupTabletParams, UninstallGuardParams } from "./api";
+import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, UninstallGuardParams } from "./api";
 
 const KEEP = 200;
 
@@ -83,6 +83,13 @@ export function readPairParams(p: Record<string, unknown>): PairTabletParams {
   const serial = str(p.serial), serverUrl = str(p.serverUrl), pairingToken = str(p.pairingToken);
   if (!serial || !serverUrl || !pairingToken) throw new BadParams("pair_tablet needs serial, serverUrl and pairingToken.");
   return { serial, serverUrl, pairingToken, force: p.force === true };
+}
+
+/** Checks the parameters of `rotate_token`. */
+export function readRotateParams(p: Record<string, unknown>): RotateTokenParams {
+  const serial = str(p.serial), serverUrl = str(p.serverUrl), deviceToken = str(p.deviceToken);
+  if (!serial || !serverUrl || !deviceToken) throw new BadParams("rotate_token needs serial, serverUrl and deviceToken.");
+  return { serial, serverUrl, deviceToken };
 }
 
 /** Checks the parameters of `uninstall_guard`. */

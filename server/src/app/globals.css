@@ -457,8 +457,13 @@ input, textarea { caret-color: var(--md-primary); }
 .slider input[type=range] { flex: 1; min-width: 0; accent-color: var(--md-primary); }
 .slider output { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .inline-fields { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.unit-field { display: inline-flex; align-items: center; gap: 0.5rem; }
+.unit-field input[type=number] { width: 6rem; }
 .timers-card { gap: 1.5rem; overflow-anchor: none; } /* Its rows come and go on their own; the browser must not pick them to hold the scroll position. */
 .timers-section { display: grid; gap: 0.5rem; }
+.docking-card { gap: 0.5rem; overflow-anchor: none; }
+.docking-device { display: grid; gap: 0.25rem; }
+.docking-device + .docking-device { border-top: 1px solid var(--md-outline-variant); padding-top: 0.75rem; margin-top: 0.25rem; }
 .timers-section h3 { margin: 0; }
 .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 0; }
 .timer-row > div:first-child { display: grid; }

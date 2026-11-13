@@ -32,6 +32,11 @@ const LABELS: Record<string, string> = {
   removal_requested: "Removal requested",
   device_forgotten: "Device forgotten",
   flags_dismissed: "Flags dismissed",
+  docked: "Docked",
+  docking_checked: "Docking check",
+  penalty_given: "Penalty",
+  penalty_cancelled: "Penalty cancelled",
+  token_rotated: "Token rotated",
   command_ack: "Command done",
   tamper: "Tamper",
 };
@@ -106,6 +111,22 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return { label, summary: data.online ? "Removal requested from the panel. The device was online and is removing its Guard." : "Removal requested from the panel. The device was offline: it has 24 hours to reconnect and remove its Guard.", tone: "bad" };
     case "device_forgotten":
       return { label, summary: str(data.reason) === "admin" ? "The admin stopped waiting for the device to remove itself, so the server forgot it." : "The device did not reconnect within 24 hours of the removal request, so the server forgot it.", tone: "bad" };
+    case "docked":
+      return info(data.docked === true ? "Counted as docked: the Play Store shows and installs are allowed" : "No longer counted as docked");
+    case "docking_checked": {
+      const result = str(data.result);
+      const stay = num(data.stayMinutes);
+      const when = stay ? ` (docked at the deadline and for ${stay} min after it)` : " (docked at the deadline)";
+      if (result === "docked") return info(`Docked in time${when}`);
+      if (result === "missed") return { label, summary: `Not docked in time${when}`, tone: "bad" };
+      return { label, summary: `Docking not checked: ${str(data.reason) ?? "nothing to judge it by"}`, tone: "quiet" };
+    }
+    case "penalty_given":
+      return { label, summary: str(data.type) === "restricted_day" ? `Restricted day for ${str(data.day) ?? "the next day"}: only always-on apps work` : `${num(data.minutes) ?? "?"} min taken off every daily limit on ${str(data.day) ?? "the next day"}`, tone: "bad" };
+    case "penalty_cancelled":
+      return info(`An admin took back the ${str(data.type) === "restricted_day" ? "restricted day" : "time penalty"} for ${str(data.day) ?? "that day"}`);
+    case "token_rotated":
+      return info(data.serverChanged === true ? "The nightly token rotation ran, and the Server's address changed" : "The nightly token rotation ran");
     case "flags_dismissed": {
       const kinds = Array.isArray(data.kinds) ? data.kinds.filter((k): k is string => typeof k === "string").map((k) => k.replace(/_/g, " ")).join(", ") : "";
       return { label, summary: `An admin dismissed ${num(data.count) ?? "some"} log chain problem${num(data.count) === 1 ? "" : "s"}${kinds ? ` (${kinds})` : ""}. The entries and the flags are kept.`, tone: "info" };

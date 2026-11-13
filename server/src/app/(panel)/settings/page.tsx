@@ -4,6 +4,7 @@ import { getHeartbeatMs } from "@/lib/heartbeat";
 import { dockCards, readPrefs, requirePanel } from "@/lib/panel";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
+import { getTimeZone } from "@/lib/zone-time";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { LogoutButton } from "../logout-button";
 import { PageHero } from "../page-hero";
@@ -13,6 +14,7 @@ import { DocksSettings } from "./docks-settings";
 import { GrantSettings } from "./grant-settings";
 import { HeartbeatSettings } from "./heartbeat-settings";
 import { ServerUrlSettings } from "./server-url-settings";
+import { TimeZoneSettings } from "./time-zone-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +30,7 @@ export default async function SettingsPage() {
       <DisplaySettings showDockNames={showDockNames} />
       <h2 id="server-url">Server</h2>
       <ServerUrlSettings saved={getSetting(db, SERVER_URL_KEY)} />
+      <TimeZoneSettings saved={getTimeZone(db)} />
       <h2>Devices</h2>
       <HeartbeatSettings savedMs={getHeartbeatMs(db)} />
       <GrantSettings count={getGrantsCount(db)} />

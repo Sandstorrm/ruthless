@@ -7,8 +7,8 @@ import { LiveChannel } from "./live";
 import { RealAdb } from "./adb/real";
 import type { Adb } from "./adb/types";
 import { log, warn } from "./log";
-import { installGuard, pairTablet, setupTablet, uninstallGuard } from "./provision";
-import { BadParams, CommandRunner, readInstallParams, readPairParams, readSetupParams, readUninstallParams } from "./runner";
+import { installGuard, pairTablet, rotateToken, setupTablet, uninstallGuard } from "./provision";
+import { BadParams, CommandRunner, readInstallParams, readPairParams, readRotateParams, readSetupParams, readUninstallParams } from "./runner";
 import { TabletScanner } from "./tablets";
 import { probeUsb, type UsbProbe } from "./usb";
 import { VERSION } from "./version";
@@ -91,6 +91,12 @@ export function runDock(opts: ServiceOptions): DockHandle {
       const p = readPairParams(params);
       ours(p.serverUrl);
       return pairTablet(deps, p);
+    },
+    // The address in this command is the Server's current one, which may differ from the one this Dock was paired with: that is the point.
+    rotate_token: async (params) => {
+      const p = readRotateParams(params);
+      ours();
+      return rotateToken(deps, p);
     },
     uninstall_guard: async (params) => {
       const p = readUninstallParams(params);

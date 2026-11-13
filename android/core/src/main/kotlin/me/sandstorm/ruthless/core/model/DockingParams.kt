@@ -22,20 +22,26 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * 
+ * The tablet has to be docked (an online Dock sees it charging) at `deadline`, and, when `durationMinutes` is set, stay docked for that long after it. The Server checks, not the Guard (RULES.md, \"docking\"); a miss gives the device `penalty` for the next counting day. 
  *
- * @param deadline 
+ * @param deadline Time of day in the Server's time zone setting.
  * @param penalty 
+ * @param durationMinutes Stay docked this long after the deadline. Default 0: docked at the deadline is enough.
  */
 @Serializable
 
 data class DockingParams (
 
+    /* Time of day in the Server's time zone setting. */
     @SerialName(value = "deadline")
     val deadline: kotlin.String,
 
     @SerialName(value = "penalty")
-    val penalty: Action
+    val penalty: Action,
+
+    /* Stay docked this long after the deadline. Default 0: docked at the deadline is enough. */
+    @SerialName(value = "durationMinutes")
+    val durationMinutes: kotlin.Int? = null
 
 ) {
 

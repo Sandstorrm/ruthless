@@ -462,6 +462,14 @@ export interface components {
              *     extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md).
              *      */
             grantsCountTowardsLimits?: boolean;
+            /** @description True while an online Dock sees this device's tablet charging. The Guard trusts it only while the tablet is
+             *     charging itself: then the Play Store is unhidden and Block installs is lifted (spec: Updates). Absent means false.
+             *      */
+            docked?: boolean;
+            /** @description Penalties the Server gave this device for missing a docking deadline. The Guard applies the ones whose `day` is
+             *     the counting day it is in (RULES.md, "Penalties"). Only this device's, and only recent days.
+             *      */
+            penalties?: components["schemas"]["Penalty"][];
             /** @description Hash of the effective PIN (User override, else shared). The tablet never gets the PIN itself. */
             pinHash?: components["schemas"]["PinHash"] | null;
         };
@@ -590,9 +598,25 @@ export interface components {
             from: string;
             to: string;
         };
+        /** @description The tablet has to be docked (an online Dock sees it charging) at `deadline`, and, when `durationMinutes` is set,
+         *     stay docked for that long after it. The Server checks, not the Guard (RULES.md, "docking"); a miss gives the
+         *     device `penalty` for the next counting day.
+         *      */
         DockingParams: {
+            /** @description Time of day in the Server's time zone setting. */
             deadline: string;
+            /** @description Stay docked this long after the deadline. Default 0: docked at the deadline is enough. */
+            durationMinutes?: number;
             penalty: components["schemas"]["Action"];
+        };
+        /** @description A penalty the Server gave a device. It applies to the counting day named by `day` (`YYYY-MM-DD`, the date the day starts on). */
+        Penalty: {
+            id: string;
+            day: string;
+            /** @enum {string} */
+            type: "subtract_time" | "restricted_day";
+            /** @description For subtract_time: taken off every daily limit that day. */
+            minutes?: number;
         };
         VolumeCapParams: {
             maxPercent: number;
@@ -650,7 +674,7 @@ export interface components {
         /** @description A live action sent to a device. The device acknowledges each one by id.
          *     Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
          *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
-         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams).
+         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams).
          *     `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
          *     `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
          *     (done even if there is none).
@@ -802,6 +826,17 @@ export interface components {
             serverUrl: string;
             pairingToken: string;
             force?: boolean;
+        };
+        /** @description Params of the `rotate_token` Dock command (the nightly rotation, which also hands the tablet the Server's current
+         *     address). The Dock sends the Guard `deviceToken` and `serverUrl`; the Guard tries them against the Server and only
+         *     keeps them if the Server accepts. The Server revokes the old token when the new one is first used. Acked `done`
+         *     with the Guard's answer in `detail`, `failed` when the Guard refused.
+         *      */
+        RotateTokenParams: {
+            /** @description The tablet's `DockTablet.serial`. */
+            serial: string;
+            serverUrl: string;
+            deviceToken: string;
         };
         LogEntry: {
             /**
