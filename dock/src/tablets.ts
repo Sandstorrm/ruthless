@@ -19,7 +19,7 @@ export class TabletScanner {
 
   /**
    * `onBusyChange` runs when a tablet's busy text changes, so the Server can hear about progress at once. `usb` finds
-   * Android devices that adb cannot list because USB debugging is off.
+   * Android devices on USB that adb does not list: USB debugging off, or another program holding the tablet.
    */
   constructor(
     private readonly adb: Adb,
@@ -85,10 +85,10 @@ export class TabletScanner {
       out.push(withBusy(tablet, this.busy.get(serial) ?? null));
     }
     for (const k of this.seen.keys()) if (!live.has(k)) this.seen.delete(k);
-    // A device adb already lists (by either serial) is not one without debugging.
+    // A device adb already lists (by either serial) is not one it is missing.
     const known = new Set(out.flatMap((t) => [t.serial, t.adbSerial]));
     for (const u of await this.usb().catch(() => [])) {
-      if (!known.has(u.serial)) out.push({ serial: u.serial, adbSerial: u.serial, state: "no_debugging" });
+      if (!known.has(u.serial)) out.push({ serial: u.serial, adbSerial: u.serial, state: u.adb ? "adb_blocked" : "no_debugging" });
     }
     this.latest = out;
     return out;

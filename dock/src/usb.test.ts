@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { androidWithoutAdb } from "./usb";
+import { androidOnUsb } from "./usb";
 
 interface Iface { cls: string; sub: string; proto: string; name?: string }
 const MTP: Iface = { cls: "06", sub: "01", proto: "01", name: "MTP" };
@@ -30,15 +30,19 @@ function device(id: string, o: { vendor: string; serial?: string; product?: stri
   });
 }
 
-describe("androidWithoutAdb", () => {
+describe("androidOnUsb", () => {
   it("finds a tablet that only offers file transfer, as the SM-X610 does with USB debugging off", () => {
     device("1-1", { vendor: "04e8", serial: "RZ2Y700USB1", product: "SAMSUNG_Android", ifaces: [MTP, { cls: "02", sub: "02", proto: "01", name: "CDC Abstract Control Model (ACM)" }] });
-    expect(androidWithoutAdb(root)).toEqual([{ serial: "RZ2Y700USB1", name: "SAMSUNG_Android" }]);
+    expect(androidOnUsb(root)).toEqual([{ serial: "RZ2Y700USB1", name: "SAMSUNG_Android", adb: false }]);
   });
 
-  it("skips a device that offers adb, so adb lists it instead", () => {
-    device("1-1", { vendor: "04e8", serial: "RZ2Y700USB1", ifaces: [MTP, ADB] });
-    expect(androidWithoutAdb(root)).toEqual([]);
+  it("says when a device offers adb, which is how the tablet looks once debugging is on (charging mode has no file transfer)", () => {
+    device("1-1", { vendor: "04e8", serial: "RZ2Y700USB1", product: "SAMSUNG_Android", ifaces: [ADB] });
+    device("1-2", { vendor: "04e8", serial: "RZ2Y700TWO", product: "SAMSUNG_Android", ifaces: [MTP, ADB] });
+    expect(androidOnUsb(root)).toEqual([
+      { serial: "RZ2Y700USB1", name: "SAMSUNG_Android", adb: true },
+      { serial: "RZ2Y700TWO", name: "SAMSUNG_Android", adb: true },
+    ]);
   });
 
   it("skips other USB devices: storage from the same maker, hubs, a camera, and anything with no serial", () => {
@@ -46,15 +50,15 @@ describe("androidWithoutAdb", () => {
     device("1-2", { vendor: "1d6b", ifaces: [{ cls: "09", sub: "00", proto: "00" }] });
     device("1-3", { vendor: "04a9", serial: "CAM1", product: "Canon Camera", ifaces: [{ cls: "06", sub: "01", proto: "01", name: "PTP" }] });
     device("1-4", { vendor: "04e8", ifaces: [MTP] });
-    expect(androidWithoutAdb(root)).toEqual([]);
+    expect(androidOnUsb(root)).toEqual([]);
   });
 
   it("takes a device from an unlisted maker when it calls itself Android, and finds ones behind a hub", () => {
     device("1-1.4", { vendor: "1234", serial: "ODD1", product: "Generic_Android", ifaces: [MTP] });
-    expect(androidWithoutAdb(root)).toEqual([{ serial: "ODD1", name: "Generic_Android" }]);
+    expect(androidOnUsb(root)).toEqual([{ serial: "ODD1", name: "Generic_Android", adb: false }]);
   });
 
   it("finds nothing when there is no USB tree", () => {
-    expect(androidWithoutAdb(join(root, "missing"))).toEqual([]);
+    expect(androidOnUsb(join(root, "missing"))).toEqual([]);
   });
 });

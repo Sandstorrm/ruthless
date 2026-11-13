@@ -188,8 +188,13 @@ export function runDock(opts: ServiceOptions): DockHandle {
   };
 }
 
+const STATE_TEXT: Record<string, string> = {
+  no_debugging: "USB debugging is off",
+  adb_blocked: "adb cannot see it, is another adb server running?",
+};
+
 /** One line for the terminal. */
 export function describe(tablets: { serial: string; state: string; model?: string }[]): string {
   if (tablets.length === 0) return "No tablets attached.";
-  return `Tablets: ${tablets.map((t) => `${t.model ?? t.serial} (${t.state === "no_debugging" ? "USB debugging is off" : t.state})`).join(", ")}`;
+  return `Tablets: ${tablets.map((t) => `${t.model ?? t.serial} (${STATE_TEXT[t.state] ?? t.state})`).join(", ")}`;
 }

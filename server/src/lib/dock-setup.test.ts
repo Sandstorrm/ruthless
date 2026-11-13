@@ -4,7 +4,7 @@ import { devices } from "@/db/schema";
 import { type Command, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
 import { onDockAck, startInstall, startPair, startSetup, type SetupRequest } from "./dock-setup";
 import { deviceCards, dockedSerials } from "./panel";
-import { canSetUp, tabletNeed } from "./dock-need";
+import { canSetUp, showOnHome, tabletNeed } from "./dock-need";
 import { tabletCards } from "./dock-tablets";
 import { createDockCode, pairDock, reportDockStatus } from "./docks";
 import { pairDevice } from "./pairing";
@@ -33,6 +33,8 @@ describe("tabletNeed", () => {
     expect(tabletNeed({ ...base, state: "unauthorized" })).toBe("allow");
     expect(tabletNeed({ ...base, state: "no_debugging" })).toBe("no_debugging");
     expect(canSetUp("no_debugging")).toBe(false);
+    expect(tabletNeed({ ...base, state: "adb_blocked" })).toBe("adb_blocked");
+    expect(canSetUp("adb_blocked")).toBe(false);
     expect(tabletNeed({ ...base, state: "offline" })).toBe("offline");
     expect(tabletNeed({ ...base, busy: "Installing" })).toBe("busy");
     expect(tabletNeed({ ...base, deviceOwner: GUARD })).toBe("set_up");
@@ -41,6 +43,18 @@ describe("tabletNeed", () => {
     expect(tabletNeed({ ...base, known: { id: "d", name: "n", userId: "u" } })).toBe("reprovision");
     expect(tabletNeed(base)).toBe("new");
     expect(tabletNeed({ ...base, accounts: null })).toBe("new");
+  });
+});
+
+describe("showOnHome", () => {
+  it("keeps every detected tablet on Home until it is paired with a User", () => {
+    const known = { id: "d", name: "n", userId: "u" };
+    for (const need of ["allow", "no_debugging", "adb_blocked", "offline", "busy", "foreign_owner", "accounts", "reprovision", "new"] as const) {
+      expect(showOnHome({ need, known: null })).toBe(true);
+      expect(showOnHome({ need, known })).toBe(true);
+    }
+    expect(showOnHome({ need: "set_up", known: null })).toBe(true); // Guard installed, paired with nobody
+    expect(showOnHome({ need: "set_up", known })).toBe(false); // on its User's card
   });
 });
 

@@ -1,14 +1,18 @@
 "use client";
 import { useState } from "react";
 import { Icon } from "@/app/icons";
+import { showOnHome } from "@/lib/dock-need";
 import type { TabletCard } from "@/lib/dock-tablets";
 import { SetupDialog, TabletRow, useDocks, type DocksPayload, type UserChoice } from "./docks-ui";
 
-/** Tablets a Dock has found that still need something from you. Shows nothing when there are none. */
+/**
+ * Every tablet a Dock can see that is not yet a device of a User. A tablet never just disappears from Home: it is here
+ * until it is paired, and after that it is on its User's card. Shows nothing when there are none.
+ */
 export function HomeTablets({ initial, users, showDockNames }: { initial: DocksPayload; users: UserChoice[]; showDockNames: boolean }) {
   const { docks } = useDocks(initial);
   const [target, setTarget] = useState<TabletCard | null>(null);
-  const rows = docks.flatMap((d) => d.tablets.filter((t) => t.need !== "set_up").map((t) => ({ d, t })));
+  const rows = docks.flatMap((d) => d.tablets.filter(showOnHome).map((t) => ({ d, t })));
   if (rows.length === 0 && target === null) return null;
   return (
     <>

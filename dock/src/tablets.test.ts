@@ -25,17 +25,18 @@ describe("TabletScanner", () => {
     ]);
   });
 
-  it("reports an Android device that adb cannot see as having USB debugging off, unless adb lists it too", async () => {
+  it("reports an Android device that adb cannot see: debugging off, or held by another adb server, unless adb lists it too", async () => {
     const adb = new FakeAdb();
-    const usb = async () => [{ serial: "RZ2Y700TEST" }, { serial: "RZ2Y700NODEBUG" }];
+    const usb = async () => [{ serial: "RZ2Y700TEST", adb: false }, { serial: "RZ2Y700NODEBUG", adb: false }, { serial: "RZ2Y700HELD", adb: true }];
     expect(await new TabletScanner(adb, Date.now, () => {}, usb).scan()).toEqual([
       { serial: "RZ2Y700TEST", adbSerial: "RZ2Y700TEST", state: "no_debugging" },
       { serial: "RZ2Y700NODEBUG", adbSerial: "RZ2Y700NODEBUG", state: "no_debugging" },
+      { serial: "RZ2Y700HELD", adbSerial: "RZ2Y700HELD", state: "adb_blocked" },
     ]);
     // Over wireless debugging adb names it host:port, but its facts carry the hardware serial.
     adb.tablets.push({ adbSerial: "10.0.0.25:43183", state: "device", facts: fixture("tablet-with-guard.txt") });
     const scanned = await new TabletScanner(adb, Date.now, () => {}, usb).scan();
-    expect(scanned.map((t) => [t.serial, t.state])).toEqual([["RZ2Y700TEST", "device"], ["RZ2Y700NODEBUG", "no_debugging"]]);
+    expect(scanned.map((t) => [t.serial, t.state])).toEqual([["RZ2Y700TEST", "device"], ["RZ2Y700NODEBUG", "no_debugging"], ["RZ2Y700HELD", "adb_blocked"]]);
   });
 
   it("carries on when the USB probe fails", async () => {

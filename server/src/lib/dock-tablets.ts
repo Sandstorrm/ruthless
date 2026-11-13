@@ -8,7 +8,7 @@ export interface TabletCard {
   dockId: string;
   serial: string;
   adbSerial: string;
-  state: "device" | "unauthorized" | "offline" | "no_debugging";
+  state: "device" | "unauthorized" | "offline" | "no_debugging" | "adb_blocked";
   model: string | null;
   androidVersion: string | null;
   batteryPercent: number | null;

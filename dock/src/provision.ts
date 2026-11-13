@@ -81,6 +81,7 @@ async function freshTablet(deps: ProvisionDeps, serial: string, step: Step): Pro
   if (!tablet) throw new SetupFailed("The tablet is not attached to this Dock any more.");
   if (tablet.state === "unauthorized") throw new SetupFailed("The tablet is waiting for you to allow USB debugging on its screen.");
   if (tablet.state === "no_debugging") throw new SetupFailed("USB debugging is off on the tablet. Turn it on in Developer options.");
+  if (tablet.state === "adb_blocked") throw new SetupFailed("This Dock's adb cannot see the tablet. Another adb server on this computer may hold it: run adb kill-server, then unplug and plug in the tablet again.");
   if (tablet.state !== "device") throw new SetupFailed("The tablet is not answering. Unplug it and plug it in again.");
   return tablet;
 }

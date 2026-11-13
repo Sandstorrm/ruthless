@@ -58,7 +58,7 @@ export const dockTablets = sqliteTable(
     dockId: text("dock_id").notNull().references(() => docks.id, { onDelete: "cascade" }),
     serial: text("serial").notNull(),
     adbSerial: text("adb_serial").notNull(),
-    state: text("state", { enum: ["device", "unauthorized", "offline", "no_debugging"] }).notNull(),
+    state: text("state", { enum: ["device", "unauthorized", "offline", "no_debugging", "adb_blocked"] }).notNull(),
     model: text("model"),
     androidVersion: text("android_version"),
     batteryPercent: integer("battery_percent"),

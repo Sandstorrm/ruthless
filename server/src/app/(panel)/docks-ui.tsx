@@ -44,6 +44,7 @@ const CHIP: Record<TabletNeed, { label: string; tone: string }> = {
   accounts: { label: "Accounts to clear", tone: "warn" },
   foreign_owner: { label: "Factory reset needed", tone: "bad" },
   no_debugging: { label: "USB debugging off", tone: "warn" },
+  adb_blocked: { label: "adb can't see it", tone: "warn" },
   offline: { label: "Not answering", tone: "warn" },
   busy: { label: "Setting up", tone: "info" },
   set_up: { label: "Set up", tone: "ok" },
@@ -53,7 +54,9 @@ export const tabletName = (t: TabletCard) => t.model ?? t.serial;
 
 /** One tablet a Dock can see: what it is, what it needs, and the button when it can be set up. */
 export function TabletRow({ tablet: t, dockName, dockOnline, onSetup }: { tablet: TabletCard; dockName?: string; dockOnline: boolean; onSetup: (t: TabletCard) => void }) {
-  const chip = CHIP[t.need];
+  // A Guard that is Device Owner but paired with nobody is not "set up" yet from the Server's side.
+  const unpaired = t.need === "set_up" && !t.known;
+  const chip = unpaired ? { label: "Not paired", tone: "info" } : CHIP[t.need];
   const meta = [
     t.model ? t.serial : undefined,
     t.androidVersion ? `Android ${t.androidVersion}` : undefined,
@@ -68,12 +71,13 @@ export function TabletRow({ tablet: t, dockName, dockOnline, onSetup }: { tablet
         <div className="device-text">
           <strong>{tabletName(t)}</strong>
           {meta && <span className="meta">{meta}</span>}
-          <span className="meta">{t.need === "busy" ? t.busy : NEED_TEXT[t.need]}</span>
+          <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this tablet is not paired with a User." : NEED_TEXT[t.need]}</span>
         </div>
       </div>
       <div className="device-side">
         <span className={`chip ${chip.tone}`}>{t.need === "busy" && <span className="loader" />}{chip.label}</span>
         {canSetUp(t.need) && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={() => onSetup(t)}>Set up tablet</button>}
+        {unpaired && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={() => onSetup(t)}>Pair tablet</button>}
       </div>
     </div>
   );
@@ -96,6 +100,8 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
   const last = useRef<TabletCard | null>(null);
   if (target) last.current = target;
   const tablet = target ?? last.current;
+  // A tablet whose Guard is already Device Owner is only paired, not set up.
+  const pairing = tablet?.need === "set_up";
 
   // A fresh form for each tablet.
   const key = target ? `${target.dockId}/${target.serial}` : "";
@@ -106,12 +112,12 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
     setNewName("");
     setDeviceName(target.known?.name ?? target.model ?? "Tablet");
     setUserId(target.known?.userId ?? users[0]?.id ?? "");
-    setReplace(target.known ? "replace" : "add");
+    setReplace(target.known && target.need !== "set_up" ? "replace" : "add");
     // Only when a different tablet is chosen, not whenever the lists refresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const isNew = userId === "";
+  const isNew = userId === "" && !pairing;
   const user = users.find((u) => u.id === userId);
   const existing = user?.devices ?? [];
   const replaceIds = replace === "replace" ? (target?.known && existing.some((d) => d.id === target.known!.id) ? [target.known.id] : existing.map((d) => d.id)) : [];
@@ -138,7 +144,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
       if (!c || c.status === "pending") return;
       clearInterval(timer);
       if (c.status === "done") {
-        toast("Tablet set up. Its Guard is paired.");
+        toast(pairing ? "Tablet paired. The Guard is connecting." : "Tablet set up. Its Guard is paired.");
         onClose();
         router.refresh();
       } else {
@@ -153,14 +159,17 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
     e.preventDefault();
     if (!tablet) return;
     if (isNew && !newName.trim()) return setError("Give the new User a name.");
+    if (pairing && !userId) return setError("Add a User first, then pair the tablet with them.");
     setBusy(true);
     setError("");
-    const res = await fetch(`/api/admin/docks/${tablet.dockId}/tablets/${encodeURIComponent(tablet.serial)}/setup`, {
+    const res = await fetch(`/api/admin/docks/${tablet.dockId}/tablets/${encodeURIComponent(tablet.serial)}/${pairing ? "pair" : "setup"}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...(isNew ? { newUserName: newName.trim() } : { userId }), deviceName: deviceName.trim() || "Tablet", deviceIcon: "tablet",
-        ...(replaceIds.length > 0 && { replaceDeviceIds: replaceIds }),
-      }),
+      body: JSON.stringify(pairing
+        ? { userId, deviceName: deviceName.trim() || "Tablet", deviceIcon: "tablet" }
+        : {
+          ...(isNew ? { newUserName: newName.trim() } : { userId }), deviceName: deviceName.trim() || "Tablet", deviceIcon: "tablet",
+          ...(replaceIds.length > 0 && { replaceDeviceIds: replaceIds }),
+        }),
     }).catch(() => null);
     setBusy(false);
     if (res?.status === 202) {
@@ -173,19 +182,21 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
       : body.error === "server_url_required" ? "Set the Server URL in Settings first, so the tablet knows where to pair."
       : body.error === "apk_missing" ? "This Server has no Guard APK to install."
       : body.error === "dock_offline" ? "The Dock is offline."
+      : body.error === "already_paired" ? "This tablet is already paired with a device."
+      : body.error === "unknown_user" ? "That User no longer exists."
       : body.error === "not_ready" && body.need ? NEED_TEXT[body.need]
       : "Could not start the setup.",
     );
   }
 
-  const title = tablet ? `Set up ${tabletName(tablet)}` : "Set up tablet";
+  const title = tablet ? `${pairing ? "Pair" : "Set up"} ${tabletName(tablet)}` : "Set up tablet";
 
   return (
     <Modal open={target !== null} title={title} onClose={() => { if (phase.kind !== "working") onClose(); }}>
       {phase.kind === "working" && (
         <>
           <p className="waiting"><span className="loader" />{progress || "Waiting for the Dock..."}</p>
-          <p className="muted">The Dock installs the Guard, makes it Device Owner and pairs it. Keep the tablet plugged in. This takes a minute or two.</p>
+          <p className="muted">{pairing ? "The Dock pairs the Guard with the User. Keep the tablet plugged in." : "The Dock installs the Guard, makes it Device Owner and pairs it. Keep the tablet plugged in. This takes a minute or two."}</p>
         </>
       )}
       {phase.kind === "failed" && (
@@ -199,16 +210,16 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
       )}
       {phase.kind === "form" && (
         <form onSubmit={submit}>
-          <p className="muted">The Dock installs the Guard on this tablet, makes it Device Owner and pairs it with the User you choose, who then gets their policy.</p>
+          <p className="muted">{pairing ? "The Guard is already on this tablet. The Dock pairs it with the User you choose, who then gets their policy." : "The Dock installs the Guard on this tablet, makes it Device Owner and pairs it with the User you choose, who then gets their policy."}</p>
           <label className="field"><input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder=" " maxLength={100} required autoComplete="off" /><span>Device name</span></label>
           <label className="field">
             <select value={userId} onChange={(e) => { setUserId(e.target.value); setReplace("add"); }} aria-label="User">
               {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-              <option value="">New User...</option>
+              {!pairing && <option value="">New User...</option>}
             </select>
           </label>
           {isNew && <label className="field"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder=" " maxLength={100} autoFocus autoComplete="off" /><span>New User's name</span></label>}
-          {existing.length > 0 && (
+          {existing.length > 0 && !pairing && (
             <div className="setup-replace">
               <small className="muted">{user?.name} already has {existing.map((d) => d.name).join(", ")}.</small>
               <Segmented name="setup-replace" label="Existing devices" value={replace} onChange={setReplace} options={[
@@ -221,7 +232,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
           {error && <p className="error" role="alert">{error}</p>}
           <div className="card-actions">
             <button type="button" className="link" onClick={onClose}>Cancel</button>
-            <button disabled={busy}>{busy && <span className="loader" />}Set up tablet</button>
+            <button disabled={busy}>{busy && <span className="loader" />}{pairing ? "Pair tablet" : "Set up tablet"}</button>
           </div>
         </form>
       )}

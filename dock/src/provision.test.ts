@@ -67,8 +67,9 @@ describe("setupTablet", () => {
   });
 
   it("says when the tablet is plugged in but USB debugging is off", async () => {
-    deps.scanner = new TabletScanner(adb, Date.now, () => {}, async () => [{ serial: "NODEBUG" }]);
+    deps.scanner = new TabletScanner(adb, Date.now, () => {}, async () => [{ serial: "NODEBUG", adb: false }, { serial: "HELD", adb: true }]);
     await expect(setupTablet(deps, params({ serial: "NODEBUG" }))).rejects.toThrow(/USB debugging is off/);
+    await expect(setupTablet(deps, params({ serial: "HELD" }))).rejects.toThrow(/adb kill-server/);
   });
 
   it("says why Android refused Device Owner", async () => {

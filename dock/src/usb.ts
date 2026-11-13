@@ -1,14 +1,17 @@
-// Finds Android devices on this computer's USB ports that offer no adb interface: a tablet with USB debugging off shows
-// up only as file transfer (MTP). adb itself cannot list such a device, so on Linux the Dock reads the USB tree.
+// Finds Android devices on this computer's USB ports that the Dock's adb does not list. A tablet with USB debugging off
+// shows up only as file transfer (MTP), and one that another adb server holds is invisible to the Dock's own, so on Linux
+// the Dock reads the USB tree itself.
 import { readdirSync, readFileSync } from "node:fs";
 
 export interface UsbDevice {
   /** The USB serial, which for an Android device is also `ro.serialno`. */
   serial: string;
   name?: string;
+  /** Whether it offers an adb interface (USB debugging is on). */
+  adb: boolean;
 }
 
-/** Lists the Android devices that offer no adb interface. Resolves to an empty list where it cannot look. */
+/** Lists the Android devices on USB, with whether each offers adb. Resolves to an empty list where it cannot look. */
 export type UsbProbe = () => Promise<UsbDevice[]>;
 
 const USB_ROOT = "/sys/bus/usb/devices";
@@ -25,7 +28,7 @@ const read = (path: string): string | undefined => {
 };
 
 /** Reads the USB tree under `root` (the layout of /sys/bus/usb/devices). */
-export function androidWithoutAdb(root = USB_ROOT): UsbDevice[] {
+export function androidOnUsb(root = USB_ROOT): UsbDevice[] {
   let entries: string[];
   try {
     entries = readdirSync(root);
@@ -51,13 +54,13 @@ export function androidWithoutAdb(root = USB_ROOT): UsbDevice[] {
       // File transfer (MTP) or photo transfer (PTP): what an Android device offers when it shares files.
       if ((cls === "06" && sub === "01") || /^(MTP|PTP)\b/i.test(read(`${dir}/${name}/interface`) ?? "")) hasTransfer = true;
     }
-    if (hasAdb || !hasTransfer) continue;
+    if (!hasAdb && !hasTransfer) continue;
     const product = read(`${dir}/product`);
     if (!VENDORS.has(vendor) && !/android/i.test(product ?? "")) continue;
-    out.push({ serial, ...(product && { name: product }) });
+    out.push({ serial, ...(product && { name: product }), adb: hasAdb });
   }
   return out;
 }
 
 /** The probe the Dock uses: the USB tree on Linux, nothing elsewhere. */
-export const probeUsb: UsbProbe = async () => (process.platform === "linux" ? androidWithoutAdb() : []);
+export const probeUsb: UsbProbe = async () => (process.platform === "linux" ? androidOnUsb() : []);
