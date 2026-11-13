@@ -7,8 +7,8 @@ import { LiveChannel } from "./live";
 import { RealAdb } from "./adb/real";
 import type { Adb } from "./adb/types";
 import { log, warn } from "./log";
-import { installGuard, pairTablet, rotateToken, setupTablet, uninstallGuard } from "./provision";
-import { BadParams, CommandRunner, readInstallParams, readPairParams, readRotateParams, readSetupParams, readUninstallParams } from "./runner";
+import { installGuard, pairTablet, rotateToken, setupTablet, typePassword, uninstallGuard } from "./provision";
+import { BadParams, CommandRunner, readInstallParams, readPairParams, readRotateParams, readSetupParams, readTypePasswordParams, readUninstallParams } from "./runner";
 import { TabletScanner } from "./tablets";
 import { probeUsb, type UsbProbe } from "./usb";
 import { VERSION } from "./version";
@@ -97,6 +97,11 @@ export function runDock(opts: ServiceOptions): DockHandle {
       const p = readRotateParams(params);
       ours();
       return rotateToken(deps, p);
+    },
+    type_password: async (params) => {
+      const p = readTypePasswordParams(params);
+      ours();
+      return typePassword(deps, p);
     },
     uninstall_guard: async (params) => {
       const p = readUninstallParams(params);

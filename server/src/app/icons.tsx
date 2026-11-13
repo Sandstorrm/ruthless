@@ -16,6 +16,8 @@ const PATHS = {
   tablet: <><path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-12" /><path d="M9 17h6" /></>,
   // Tabler: unlink, for removing a device from a User.
   unlink: <><path d="M10 14a3.5 3.5 0 0 0 5 0l4 -4a3.5 3.5 0 0 0 -5 -5l-.5 .5" /><path d="M14 10a3.5 3.5 0 0 0 -5 0l-4 4a3.5 3.5 0 0 0 5 5l.5 -.5" /><path d="M16 21v-2" /><path d="M19 16h2" /><path d="M3 8h2" /><path d="M8 3v2" /></>,
+  // Tabler: keyboard, for typing a password into a tablet.
+  keyboard: <><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M10 14h4" /></>,
   trash: <path d="M5 7h14M9.5 7V5h5v2M7 7l.8 12h8.4L17 7" />,
   alert: <path d="M12 4 2.8 19.5h18.4L12 4Zm0 6v4.5m0 2.7v.1" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,

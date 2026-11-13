@@ -9,6 +9,12 @@ describe("describeEvent", () => {
     expect(d).toEqual({ label: "App used", summary: "Duolingo for 15 min", tone: "info" });
   });
 
+  it("says whether the Guard was exempt from battery optimization at setup", () => {
+    expect(describeEvent("setup", { version: 34, batteryExempt: true }, app).summary).toBe("Guard version 34 set up on this device, exempt from battery optimization");
+    expect(describeEvent("setup", { version: 34, batteryExempt: false }, app).summary).toMatch(/not exempt from battery optimization/);
+    expect(describeEvent("setup", { version: 33 }, app).summary).toBe("Guard version 33 set up on this device");
+  });
+
   it("describes PIN attempts and the install override", () => {
     expect(describeEvent("pin_attempt", { success: true }, app).summary).toBe("Correct PIN");
     expect(describeEvent("pin_attempt", { success: false, lockedMs: 60_000 }, app).summary).toBe("Wrong PIN, locked for 1 min");

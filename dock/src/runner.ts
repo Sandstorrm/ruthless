@@ -2,7 +2,7 @@
 // command until it has an ack, so a repeat gets the ack it got before; the ledger is on disk so that holds across restarts.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, UninstallGuardParams } from "./api";
+import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypePasswordParams, UninstallGuardParams } from "./api";
 
 const KEEP = 200;
 
@@ -104,4 +104,15 @@ export function readSetupParams(p: Record<string, unknown>): SetupTabletParams {
   const pair = readPairParams(p);
   const install = readInstallParams(p);
   return { ...install, serverUrl: pair.serverUrl, pairingToken: pair.pairingToken, ...(str(p.deviceName) && { deviceName: str(p.deviceName)! }) };
+}
+
+/** What `adb shell input text` can type: printable ASCII. */
+const TYPEABLE = /^[\x20-\x7e]+$/;
+
+/** Checks the parameters of `type_password`. The password is never put in the message. */
+export function readTypePasswordParams(p: Record<string, unknown>): TypePasswordParams {
+  const serial = str(p.serial), password = str(p.password);
+  if (!serial || !password) throw new BadParams("type_password needs serial and password.");
+  if (!TYPEABLE.test(password)) throw new BadParams("The password has a character that cannot be typed over ADB (only printable ASCII can be).");
+  return { serial, password };
 }

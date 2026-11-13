@@ -13,6 +13,7 @@ import { timersFromRules } from "@/lib/timer-rules";
 import { userTimers } from "@/lib/timers";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
+import { hasFamilyPassword } from "@/lib/family-password";
 import { Avatar } from "@/app/avatar";
 import { Icon } from "@/app/icons";
 import { DeleteUserButton } from "../../delete-user-button";
@@ -48,7 +49,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
       <section className="card">
         <div className="devices">
           {devices.length === 0 && <p className="muted">No devices yet.</p>}
-          {devices.map((d) => <DeviceRow key={d.id} device={d} detail="os" />)}
+          {devices.map((d) => <DeviceRow key={d.id} device={d} detail="os" familyPassword={hasFamilyPassword(db)} />)}
         </div>
         <div className="card-actions">
           <PairingButton userId={id} serverUrl={getSetting(db, SERVER_URL_KEY)} />

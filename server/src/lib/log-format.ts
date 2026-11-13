@@ -104,7 +104,10 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
     case "pin_attempt":
       return info(data.success ? "Correct PIN" : `Wrong PIN${num(data.lockedMs) ? `, locked for ${duration(num(data.lockedMs)!)}` : ""}`);
     case "setup":
-      return info(num(data.version) !== undefined ? `Guard version ${data.version} set up on this device` : "Guard set up on this device");
+      return info(
+        (num(data.version) !== undefined ? `Guard version ${data.version} set up on this device` : "Guard set up on this device")
+        + (data.batteryExempt === true ? ", exempt from battery optimization" : data.batteryExempt === false ? ", not exempt from battery optimization, so Android may stop it to save power" : ""),
+      );
     case "removal_started":
       return { label, summary: "The Guard is being removed from this device. It unregistered itself from the User.", tone: "bad" };
     case "removal_requested":

@@ -4,6 +4,7 @@ import { getHeartbeatMs } from "@/lib/heartbeat";
 import { dockCards, readPrefs, requirePanel } from "@/lib/panel";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
+import { hasFamilyPassword } from "@/lib/family-password";
 import { getTimeZone } from "@/lib/zone-time";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { LogoutButton } from "../logout-button";
@@ -11,6 +12,7 @@ import { PageHero } from "../page-hero";
 import { AppearanceSettings } from "./appearance-settings";
 import { DisplaySettings } from "./display-settings";
 import { DocksSettings } from "./docks-settings";
+import { FamilyPasswordSettings } from "./family-password-settings";
 import { GrantSettings } from "./grant-settings";
 import { HeartbeatSettings } from "./heartbeat-settings";
 import { ServerUrlSettings } from "./server-url-settings";
@@ -34,6 +36,7 @@ export default async function SettingsPage() {
       <h2>Devices</h2>
       <HeartbeatSettings savedMs={getHeartbeatMs(db)} />
       <GrantSettings count={getGrantsCount(db)} />
+      <FamilyPasswordSettings saved={hasFamilyPassword(db)} />
       <h2>Docks</h2>
       <DocksSettings initial={{ docks: dockCards(db), serverVersion: Number(process.env.RUTHLESS_VERSION) }} serverUrlSet={!!getSetting(db, SERVER_URL_KEY)} showDockNames={showDockNames} />
       <h2>Session</h2>

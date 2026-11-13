@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, UninstallGuardParams } from "./api";
+import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypePasswordParams, UninstallGuardParams } from "./api";
 import { parseDeviceOwner } from "./adb/parse";
 import type { Adb } from "./adb/types";
 import type { TabletScanner } from "./tablets";
@@ -104,7 +104,28 @@ async function freshTablet(deps: ProvisionDeps, serial: string, step: Step): Pro
 
 const isGuardOwner = (t: DockTablet) => !!t.deviceOwner?.startsWith(`${GUARD_PACKAGE}/`);
 
-async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): Promise<void> {
+/**
+ * Keeps the Guard out of Doze and background limits (spec: Staying alive on One UI). The Guard cannot do this to itself
+ * without a dialog on the tablet; the shell can. Three switches: the Doze whitelist, and the two appops that Android's
+ * "Unrestricted" battery mode sets. Returns a sentence when the Doze whitelist did not take (One UI's own
+ * "never sleeping apps" list has no command, so that stays a manual step), and nothing when it did.
+ */
+async function exemptFromBattery(deps: ProvisionDeps, serial: string, step: Step): Promise<string | null> {
+  step("Exempting the Guard from battery optimization");
+  const { adb } = deps;
+  await adb.shell(serial, `cmd deviceidle whitelist +${GUARD_PACKAGE}`);
+  await adb.shell(serial, `appops set ${GUARD_PACKAGE} RUN_ANY_IN_BACKGROUND allow`);
+  await adb.shell(serial, `appops set ${GUARD_PACKAGE} RUN_IN_BACKGROUND allow`);
+  const listed = await adb.shell(serial, "cmd deviceidle whitelist");
+  if (listed.out.includes(`,${GUARD_PACKAGE},`)) return null;
+  log(`Tablet ${serial}: the Guard is not on the Doze whitelist after asking.`);
+  return "The Guard is not on the tablet's battery whitelist; add it under battery settings.";
+}
+
+/** Joins the sentences a setup has to report after its main result. */
+const withNotes = (result: string, notes: (string | null)[]) => [result, ...notes.filter((n): n is string => !!n)].join(" ");
+
+async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): Promise<string | null> {
   const { adb } = deps;
   const tablet = await freshTablet(deps, p.serial, step);
   if (tablet.deviceOwner) throw new SetupFailed(isGuardOwner(tablet) ? "The Guard is already Device Owner on this tablet." : `Another app is already Device Owner (${tablet.deviceOwner}). A factory reset is needed.`);
@@ -123,6 +144,8 @@ async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): 
 
   step("Granting usage access");
   await adb.shell(serial, `appops set ${GUARD_PACKAGE} GET_USAGE_STATS allow`);
+
+  return exemptFromBattery(deps, serial, step);
 }
 
 async function pair(deps: ProvisionDeps, p: PairTabletParams, step: Step, checked?: DockTablet): Promise<string> {
@@ -140,8 +163,7 @@ async function pair(deps: ProvisionDeps, p: PairTabletParams, step: Step, checke
 /** Installs the Guard and makes it Device Owner, without pairing it. Returns the sentence the Server keeps as the result. */
 export function installGuard(deps: ProvisionDeps, p: InstallGuardParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
-    await install(deps, p, step);
-    return "Guard installed and Device Owner.";
+    return withNotes("Guard installed and Device Owner.", [await install(deps, p, step)]);
   });
 }
 
@@ -166,7 +188,12 @@ export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<
 
 /** Pairs a tablet that already has the Guard as Device Owner. Returns the Guard's own answer. */
 export function pairTablet(deps: ProvisionDeps, p: PairTabletParams): Promise<string> {
-  return withProgress(deps, p.serial, (step) => pair(deps, p, step));
+  return withProgress(deps, p.serial, async (step) => {
+    const result = await pair(deps, p, step);
+    // A Guard set up by hand, or by an older Dock, has no exemption yet; asking again is harmless.
+    const tablet = deps.scanner.find(p.serial);
+    return withNotes(result, [tablet ? await exemptFromBattery(deps, tablet.adbSerial, step) : null]);
+  });
 }
 
 /**
@@ -204,8 +231,51 @@ export function uninstallGuard(deps: ProvisionDeps, p: UninstallGuardParams): Pr
 /** Both: install, then pair. Returns the Guard's own answer. Throws SetupFailed with the reason otherwise. */
 export function setupTablet(deps: ProvisionDeps, p: SetupTabletParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
-    await install(deps, p, step);
-    return pair(deps, p, step, deps.scanner.find(p.serial));
+    const note = await install(deps, p, step);
+    return withNotes(await pair(deps, p, step, deps.scanner.find(p.serial)), [note]);
+  });
+}
+
+/**
+ * The longest run typed in one `input text` call. Short enough that a slow tablet does not drop keys, long enough that a
+ * password is a handful of calls.
+ */
+const TYPE_CHUNK = 16;
+
+/**
+ * Splits a password into the arguments of `adb shell input text`. `input text` turns `%s` into a space, so a space is
+ * written that way and a `%` is typed on its own, which also stops a `%` followed by an `s` from becoming a space.
+ */
+export function typeChunks(password: string): string[] {
+  const chunks: string[] = [];
+  let run = "";
+  const flush = () => { if (run) chunks.push(run); run = ""; };
+  for (const ch of password) {
+    if (ch === "%") {
+      flush();
+      chunks.push("%");
+    } else {
+      run += ch === " " ? "%s" : ch;
+      if (run.length >= TYPE_CHUNK) flush();
+    }
+  }
+  flush();
+  return chunks;
+}
+
+/**
+ * Types the family account password into whatever field has focus on the tablet (spec: Provisioning flow, step 6). It goes
+ * through `input text`, so it never touches the clipboard. The password is never logged or put in an error.
+ */
+export function typePassword(deps: ProvisionDeps, p: TypePasswordParams): Promise<string> {
+  return withProgress(deps, p.serial, async (step) => {
+    const tablet = await freshTablet(deps, p.serial, step);
+    step("Typing the password");
+    for (const chunk of typeChunks(p.password)) {
+      const r = await deps.adb.shell(tablet.adbSerial, `input text ${q(chunk)}`, { timeoutMs: 30_000 });
+      if (r.code !== 0) throw new SetupFailed(`The tablet would not take the typing: ${firstLine(r.out) || "no answer"}`);
+    }
+    return "Password typed.";
   });
 }
 

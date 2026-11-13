@@ -674,7 +674,7 @@ export interface components {
         /** @description A live action sent to a device. The device acknowledges each one by id.
          *     Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
          *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app.
-         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams).
+         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams).
          *     `grant_app` makes the app accessible for `minutes` from now, replacing a grant that is already running;
          *     `extend_grant` adds `minutes` to a running grant (failed if there is none); `revoke_grant` ends it at once
          *     (done even if there is none).
@@ -837,6 +837,17 @@ export interface components {
             serial: string;
             serverUrl: string;
             deviceToken: string;
+        };
+        /** @description Params of the `type_password` Dock command: types the family account password into whatever field has focus on
+         *     the tablet, with `adb shell input text`, so it never touches the clipboard. The password is plain text in the
+         *     command and the Server removes it as soon as the command is acked or expires. Acked `done` when it was typed,
+         *     `rejected` for a character `input text` cannot type (anything outside printable ASCII), `failed` when the tablet
+         *     did not answer.
+         *      */
+        TypePasswordParams: {
+            /** @description The tablet's `DockTablet.serial`. */
+            serial: string;
+            password: string;
         };
         LogEntry: {
             /**

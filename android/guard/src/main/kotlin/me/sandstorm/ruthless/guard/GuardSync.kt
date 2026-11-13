@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import java.io.IOException
 import me.sandstorm.ruthless.core.api.ApiException
@@ -72,6 +73,8 @@ class GuardSync(private val context: Context) {
         EventLog.record(
             context, "setup", "version" to BuildConfig.REPO_VERSION, "deviceId" to res.deviceId, "userId" to res.userId,
             "osVersion" to "Android ${Build.VERSION.RELEASE} (${Build.MANUFACTURER} ${Build.MODEL})",
+            // The Dock exempts the Guard from battery optimization over ADB while it sets the tablet up; this records whether Android agrees.
+            "batteryExempt" to (context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true),
         )
     }
 

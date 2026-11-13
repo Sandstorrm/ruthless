@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
+import { hasFamilyPassword } from "@/lib/family-password";
 import { Avatar } from "@/app/avatar";
 import { Icon } from "@/app/icons";
 import { dockCards, readPrefs, requirePanel, userCards } from "@/lib/panel";
@@ -62,7 +63,7 @@ export default async function Home() {
             </div>
             <div className="devices">
               {c.devices.length === 0 && <p className="muted">No devices yet.</p>}
-              {c.devices.map((d) => <DeviceRow key={d.id} device={d} />)}
+              {c.devices.map((d) => <DeviceRow key={d.id} device={d} familyPassword={hasFamilyPassword(db)} />)}
             </div>
           </section>
         ))}

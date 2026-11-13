@@ -5,11 +5,13 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeAdb } from "./adb/fake";
 import type { SetupTabletParams } from "./api";
-import { fetchApk, installGuard, pairTablet, q, rotateToken, setupTablet, SetupFailed, uninstallGuard, type ProvisionDeps } from "./provision";
+import { fetchApk, installGuard, pairTablet, q, rotateToken, setupTablet, SetupFailed, typeChunks, typePassword, uninstallGuard, type ProvisionDeps } from "./provision";
 import { TabletScanner } from "./tablets";
 
 const fixture = (name: string) => readFileSync(new URL(`./adb/fixtures/${name}`, import.meta.url), "utf8");
 const APK = Buffer.from("pretend this is an apk");
+/** What `cmd deviceidle whitelist` prints once the Guard is on the Doze whitelist. */
+const WHITELISTED = "system-excidle,com.android.shell,2000\nuser,me.sandstorm.ruthless.guard,10123";
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 let dir: string;
@@ -33,7 +35,7 @@ const params = (over: Partial<SetupTabletParams> = {}): SetupTabletParams => ({
 /** A fresh tablet with its accounts gone, which is what setup starts from. */
 const cleanTablet = (replies: Record<string, string> = {}) => adb.tablets.push({
   adbSerial: "usb-1", state: "device", facts: fixture("fresh-tablet.txt").replace("  Accounts: 1\n    Account {name=someone@example.com, type=com.google}\n", "  Accounts: 0\n"),
-  replies: { "dpm set-device-owner": "Success: Device owner set to package ComponentInfo{me.sandstorm.ruthless.guard/me.sandstorm.ruthless.guard.GuardAdminReceiver}", "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device dev-1"', ...replies },
+  replies: { "dpm set-device-owner": "Success: Device owner set to package ComponentInfo{me.sandstorm.ruthless.guard/me.sandstorm.ruthless.guard.GuardAdminReceiver}", "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device dev-1"', "cmd deviceidle whitelist": WHITELISTED, ...replies },
 });
 const commands = () => adb.calls.map((c) => c.replace(/^shell usb-1 /, ""));
 
@@ -45,7 +47,18 @@ describe("setupTablet", () => {
     expect(c[0]).toMatch(/^install usb-1 .*ruthless-guard-.*\.apk$/);
     expect(c[1]).toBe("dpm set-device-owner me.sandstorm.ruthless.guard/.GuardAdminReceiver");
     expect(c[2]).toBe("appops set me.sandstorm.ruthless.guard GET_USAGE_STATS allow");
-    expect(c[3]).toBe("am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver -a me.sandstorm.ruthless.guard.PROVISION --es server 'http://s:3010' --es token 'tok-en_123'");
+    expect(c.slice(3, 7)).toEqual([
+      "cmd deviceidle whitelist +me.sandstorm.ruthless.guard",
+      "appops set me.sandstorm.ruthless.guard RUN_ANY_IN_BACKGROUND allow",
+      "appops set me.sandstorm.ruthless.guard RUN_IN_BACKGROUND allow",
+      "cmd deviceidle whitelist",
+    ]);
+    expect(c[7]).toBe("am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver -a me.sandstorm.ruthless.guard.PROVISION --es server 'http://s:3010' --es token 'tok-en_123'");
+  });
+
+  it("carries on, and says so, when the tablet does not put the Guard on the Doze whitelist", async () => {
+    cleanTablet({ "cmd deviceidle whitelist": "system-excidle,com.android.shell,2000" });
+    expect(await setupTablet(deps, params())).toBe("OK: paired as device dev-1 The Guard is not on the tablet's battery whitelist; add it under battery settings.");
   });
 
   it("stops before touching a tablet that has accounts", async () => {
@@ -135,13 +148,13 @@ describe("quoting for the tablet's shell", () => {
 describe("installGuard and pairTablet", () => {
   it("installs without pairing", async () => {
     cleanTablet();
-    expect(await installGuard(deps, { serial: "RZ2Y700FRESH", apkUrl: "http://s/apk", apkSha256: sha(APK) })).toMatch(/installed/);
+    expect(await installGuard(deps, { serial: "RZ2Y700FRESH", apkUrl: "http://s/apk", apkSha256: sha(APK) })).toBe("Guard installed and Device Owner.");
     const c = commands().filter((x) => !x.includes("##serial"));
-    expect(c.map((x) => x.split(" ")[0])).toEqual(["install", "dpm", "appops"]);
+    expect(c.map((x) => x.split(" ")[0])).toEqual(["install", "dpm", "appops", "cmd", "appops", "appops", "cmd"]);
   });
 
   it("pairs a tablet that has the Guard, replacing an old pairing when asked", async () => {
-    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device d9"' } });
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device d9"', "cmd deviceidle whitelist": WHITELISTED } });
     const p = { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", pairingToken: "tok" };
     expect(await pairTablet(deps, { ...p, force: true })).toBe("OK: paired as device d9");
     expect(commands().find((c) => c.startsWith("am broadcast"))).toContain("--ez force true");
@@ -153,6 +166,68 @@ describe("installGuard and pairTablet", () => {
     cleanTablet();
     await expect(pairTablet(deps, { serial: "RZ2Y700FRESH", serverUrl: "http://s", pairingToken: "t" })).rejects.toThrow(/not Device Owner/);
     expect(commands().some((c) => c.startsWith("am broadcast"))).toBe(false);
+  });
+});
+
+describe("pairTablet battery exemption", () => {
+  it("also exempts a Guard that was set up by hand", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device d9"', "cmd deviceidle whitelist": WHITELISTED } });
+    await pairTablet(deps, { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", pairingToken: "tok" });
+    expect(commands()).toContain("cmd deviceidle whitelist +me.sandstorm.ruthless.guard");
+  });
+});
+
+describe("typeChunks", () => {
+  it("writes a space as %s and types a % on its own, so a % before an s cannot become a space", () => {
+    expect(typeChunks("abc")).toEqual(["abc"]);
+    expect(typeChunks("a b")).toEqual(["a%sb"]);
+    expect(typeChunks("50%sale")).toEqual(["50", "%", "sale"]);
+    expect(typeChunks("%%")).toEqual(["%", "%"]);
+  });
+
+  it("keeps each call short and loses nothing", () => {
+    const password = "Aa1!".repeat(20);
+    const chunks = typeChunks(password);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((c) => c.length <= 16)).toBe(true);
+    expect(chunks.join("")).toBe(password);
+  });
+});
+
+describe("typePassword", () => {
+  const typed = () => commands().filter((c) => c.startsWith("input text")).map((c) => c.slice("input text ".length));
+
+  it("types the password into the focused field with input text, quoted for the tablet's shell", async () => {
+    cleanTablet();
+    expect(await typePassword(deps, { serial: "RZ2Y700FRESH", password: "it's a $ecret & 100%sure" })).toBe("Password typed.");
+    expect(typed()).toEqual([`'it'\\''s%sa%s$ecret%s'`, `'&%s100'`, `'%'`, `'sure'`]);
+    // What the tablet's shell and `input text` make of each call, one at a time, is the password again.
+    const decoded = typed().map((c) => c.replaceAll("'\\''", "\u0000").replaceAll("'", "").replaceAll("\u0000", "'").replaceAll("%s", " ")).join("");
+    expect(decoded).toBe("it's a $ecret & 100%sure");
+  });
+
+  it("does not put the password in the log or the progress", async () => {
+    cleanTablet();
+    const seen: (string | undefined)[] = [];
+    const orig = adb.shell.bind(adb);
+    adb.shell = async (s, c) => { seen.push(deps.scanner.find("RZ2Y700FRESH")?.busy); return orig(s, c); };
+    await typePassword(deps, { serial: "RZ2Y700FRESH", password: "hunter2" });
+    expect(seen.some((b) => b?.includes("hunter2"))).toBe(false);
+  });
+
+  it("says so when the tablet would not take the typing, without repeating the password", async () => {
+    cleanTablet();
+    const orig = adb.shell.bind(adb);
+    adb.shell = async (s, c) => c.startsWith("input text") ? { code: 1, out: "Exception occurred while executing 'text'" } : orig(s, c);
+    const err = await typePassword(deps, { serial: "RZ2Y700FRESH", password: "hunter2" }).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(SetupFailed);
+    expect((err as Error).message).not.toContain("hunter2");
+  });
+
+  it("refuses a tablet that is not answering", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "unauthorized", facts: "" });
+    await expect(typePassword(deps, { serial: "usb-1", password: "x" })).rejects.toThrow(/allow USB debugging/);
+    expect(commands().some((c) => c.startsWith("input text"))).toBe(false);
   });
 });
 

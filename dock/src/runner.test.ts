@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Command } from "./api";
-import { BadParams, CommandRunner, readSetupParams } from "./runner";
+import { BadParams, CommandRunner, readSetupParams, readTypePasswordParams } from "./runner";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -55,5 +55,22 @@ describe("CommandRunner", () => {
     const r = new CommandRunner({ setup_tablet: async (p) => void readSetupParams(p) }, ledger());
     expect(await r.run(cmd({ params: { serial: "x" } }))).toMatchObject({ status: "rejected" });
     expect(() => readSetupParams({ serial: "s", serverUrl: "u", apkUrl: "a", apkSha256: "nothex", pairingToken: "t" })).toThrow(BadParams);
+  });
+});
+
+describe("readTypePasswordParams", () => {
+  it("takes a serial and a typeable password", () => {
+    expect(readTypePasswordParams({ serial: "T1", password: "p@ss w0rd %s" })).toEqual({ serial: "T1", password: "p@ss w0rd %s" });
+  });
+
+  it("rejects a missing field and a character adb cannot type, without repeating the password", () => {
+    expect(() => readTypePasswordParams({ serial: "T1" })).toThrow(BadParams);
+    expect(() => readTypePasswordParams({ password: "x" })).toThrow(BadParams);
+    expect(() => readTypePasswordParams({ serial: "T1", password: "pässword" })).toThrow(/cannot be typed/);
+    try {
+      readTypePasswordParams({ serial: "T1", password: "pässword" });
+    } catch (e) {
+      expect((e as Error).message).not.toContain("pässword");
+    }
   });
 });
