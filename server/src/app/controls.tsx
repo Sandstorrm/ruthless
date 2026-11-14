@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type FormHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { SLIDE_OUT_MS, Snackbar, useStickySlot } from "./toast";
 
@@ -50,12 +50,6 @@ export function SwitchRow({ id, label, hint, checked, disabled, title, onChange 
       <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
-}
-
-/** A form that submits itself whenever one of its fields changes, so filters apply at once. */
-export function AutoSubmitForm(props: FormHTMLAttributes<HTMLFormElement>) {
-  const ref = useRef<HTMLFormElement>(null);
-  return <form {...props} ref={ref} onChange={(e) => { if (e.target instanceof HTMLSelectElement) ref.current?.requestSubmit(); }} />;
 }
 
 interface SaveBarProps {

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Dropdown } from "@/app/dropdown";
 import { useToast } from "@/app/toast";
 import { POLICY_SAVED } from "@/lib/timer-rules";
 import type { UserTimers } from "@/lib/timers";
@@ -167,9 +168,7 @@ export function TimersCard({ userId, apps, limits, initial, canGrant, grantsCoun
           <p className="muted">No apps yet. They appear after a paired device syncs.</p>
         ) : (
           <form className="grant-form" onSubmit={give}>
-            <select aria-label="App to grant" value={app} onChange={(e) => setApp(e.target.value)}>
-              {apps.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </select>
+            <Dropdown variant="outlined" label="App to grant" value={app} onChange={setApp} options={apps.map((a) => ({ value: a.id, label: a.label }))} />
             <label className="field narrow"><input inputMode="numeric" value={minutesText} onChange={(e) => typeMinutes(e.target.value)} placeholder=" " autoComplete="off" aria-label="Minutes to give" /><span>Minutes</span></label>
             <button disabled={busy || !app || !validMinutes}>Give</button>
           </form>

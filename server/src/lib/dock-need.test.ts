@@ -13,7 +13,7 @@ describe("needText", () => {
     expect(needText("accounts", ["com.google"])).toBe("Google account is signed in. Remove it in Settings > Accounts, or factory reset, so the Guard can become Device Owner.");
     const hidden = needText("accounts", ["com.facebook.auth.login"]);
     expect(hidden).toContain("Facebook account is signed in");
-    expect(hidden).toContain("does not show in Settings");
+    expect(hidden).toContain("hides an account whose app is switched off");
     expect(needText("accounts", ["com.google", "com.google", "com.example.odd"])).toContain("Google, com.example.odd accounts are signed in");
   });
 });

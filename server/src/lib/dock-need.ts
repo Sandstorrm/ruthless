@@ -79,5 +79,5 @@ export function needText(need: TabletNeed, accountTypes?: string[] | null): stri
   const names = [...new Set(accountTypes.map((t) => ACCOUNT_NAMES[t] ?? t))];
   const hidden = accountTypes.some((t) => !LISTED_IN_SETTINGS.has(t));
   return `${names.join(", ")} ${names.length === 1 && accountTypes.length === 1 ? "account is" : "accounts are"} signed in. Remove ${accountTypes.length === 1 ? "it" : "them"} in Settings > Accounts, or factory reset, so the Guard can become Device Owner.`
-    + (hidden ? " An account an app keeps for itself does not show in Settings: uninstall or disable that app (Settings > Apps), then refresh." : "");
+    + (hidden ? " Settings hides an account whose app is switched off (some tablets leave Facebook that way). Switch that app on in Settings > Apps, remove the account, then refresh. A factory reset also clears it." : "");
 }

@@ -60,15 +60,13 @@ button:disabled { cursor: default; background: color-mix(in srgb, var(--md-on-su
 button.link:disabled, button.icon-btn:disabled { background: none; }
 
 /* Text fields: outlined with a floating label. */
-input:not([type=checkbox]):not([type=radio]), select {
+input:not([type=checkbox]):not([type=radio]) {
   font: 400 1rem/1.5 var(--font); color: inherit; min-width: 0; height: 3rem; padding: 0 1rem;
   border: 1px solid var(--md-outline); border-radius: var(--shape-lg); background: transparent;
   transition: border-color var(--t-effects), box-shadow var(--t-effects);
 }
-input:not([type=checkbox]):not([type=radio]):hover, select:hover { border-color: var(--md-on-surface); }
-input:not([type=checkbox]):not([type=radio]):focus, select:focus { outline: 0; border-color: var(--md-primary); box-shadow: 0 0 0 1px var(--md-primary); }
-select { appearance: none; padding-right: 2.5rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f9099' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 0.75rem center / 1.25rem no-repeat; }
-select option { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+input:not([type=checkbox]):not([type=radio]):hover { border-color: var(--md-on-surface); }
+input:not([type=checkbox]):not([type=radio]):focus { outline: 0; border-color: var(--md-primary); box-shadow: 0 0 0 1px var(--md-primary); }
 .field { position: relative; display: block; min-width: 0; }
 /* Needs the same :not() chain as the generic input rule, or that rule wins and the value runs into the label. */
 .field input:not([type=checkbox]):not([type=radio]) { width: 100%; height: 3.5rem; padding: 1.25rem 1rem 0.25rem; }
@@ -445,24 +443,6 @@ tr.tamper details.raw summary { color: inherit; }
 
 .device-kind input:disabled, .swatch input:disabled { opacity: 0; }
 
-/* Dropdowns. Chrome's customizable select (appearance: base-select) lets the menu itself follow the theme;
-   elsewhere the closed select is styled and the browser draws its own menu. */
-@supports (appearance: base-select) {
-  select, ::picker(select) { appearance: base-select; }
-  select { background: transparent; padding-right: 0.75rem; display: inline-flex; align-items: center; justify-content: space-between; gap: 0.5rem; cursor: pointer; }
-  select::picker-icon { content: ""; width: 1.25rem; height: 1.25rem; background: var(--md-on-surface-variant); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; transition: rotate var(--t-spatial); }
-  select:open::picker-icon { rotate: 180deg; }
-  select:open { border-color: var(--md-primary); box-shadow: 0 0 0 1px var(--md-primary); }
-  ::picker(select) { margin-top: 0.375rem; padding: 0.5rem; border: 0; border-radius: var(--shape-xl); background: var(--md-surface-container-high); color: var(--md-on-surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.3); min-width: anchor-size(width); max-height: min(24rem, 60dvh); opacity: 0; transform: translateY(-0.5rem) scale(0.96); transform-origin: top; transition: opacity var(--t-effects), transform var(--t-spatial), overlay 450ms allow-discrete, display 450ms allow-discrete; }
-  ::picker(select) { scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent; }
-  select:open::picker(select) { opacity: 1; transform: none; }
-  @starting-style { select:open::picker(select) { opacity: 0; transform: translateY(-0.5rem) scale(0.96); } }
-  select option { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: var(--shape-md); background: transparent; color: var(--md-on-surface); font-weight: 500; cursor: pointer; transition: background-color var(--t-effects), border-radius var(--t-spatial); }
-  select option::checkmark { order: 2; margin-left: auto; content: ""; width: 1.125rem; height: 1.125rem; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
-  select option:hover, select option:focus-visible { background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); outline: none; border-radius: var(--shape-lg); }
-  select option:checked { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 650; }
-  select option:disabled { opacity: 0.38; }
-}
 .inline-switch { display: inline-flex; align-items: center; gap: 0.625rem; font-weight: 600; font-size: 0.9375rem; cursor: pointer; color: var(--md-on-surface-variant); }
 input, textarea { caret-color: var(--md-primary); }
 
@@ -503,14 +483,9 @@ input, textarea { caret-color: var(--md-primary); }
 .meter .fill.avail { background: color-mix(in srgb, var(--md-secondary) 35%, transparent); border-radius: 0 0.25rem 0.25rem 0; }
 .usage-value { display: flex; align-items: center; gap: 0.5rem; }
 .grant-form { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.grant-form select { min-width: 12rem; flex: 0 1 18rem; }
 .token .waiting, dialog > .waiting { display: flex; align-items: center; gap: 0.5rem; }
 .token .waiting .loader, dialog > .waiting .loader { width: 0.875rem; height: 0.875rem; }
 .field.narrow { width: 9rem; }
-/* A dropdown in a form: the same box as a text field, with its label always lifted. */
-.field.select-field select { width: 100%; height: 3.5rem; padding: 1.25rem 1rem 0.25rem; }
-.field.select-field > span { transform: translateY(-0.6rem) scale(0.75); }
-.field.select-field:focus-within > span { color: var(--md-primary); }
 
 /* Docks: the Settings section, and the notice on Home for tablets a Dock has found. */
 .notice { display: flex; gap: 0.875rem; align-items: flex-start; padding: 1rem 1.25rem; margin-bottom: 1.25rem; border-radius: var(--shape-xl); background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
@@ -580,6 +555,16 @@ button.dd-trigger:hover:not(:disabled), button.dd-trigger:active:not(:disabled) 
 button.dd-trigger .icon { flex: none; width: 1.25rem; height: 1.25rem; color: var(--md-on-surface-variant); transition: rotate var(--t-spatial); }
 button.dd-trigger[aria-expanded=true] .icon { rotate: 180deg; }
 button.dd-trigger:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+/* Outlined: the box of a text field. Field: the same, taller, with its label above the value like a text field's. */
+button.dd-trigger.dd-outlined, button.dd-trigger.dd-box { height: 3rem; min-width: 12rem; padding: 0 0.75rem 0 1rem; border: 1px solid var(--md-outline); border-radius: var(--shape-lg); background: transparent; font-weight: 400; font-size: 1rem; text-align: left; transition: border-color var(--t-effects), box-shadow var(--t-effects); }
+button.dd-trigger.dd-outlined:hover:not(:disabled), button.dd-trigger.dd-box:hover:not(:disabled), button.dd-trigger.dd-outlined:active:not(:disabled), button.dd-trigger.dd-box:active:not(:disabled) { border-radius: var(--shape-lg); border-color: var(--md-on-surface); }
+button.dd-trigger.dd-outlined[aria-expanded=true], button.dd-trigger.dd-box[aria-expanded=true] { border-color: var(--md-primary); box-shadow: 0 0 0 1px var(--md-primary); }
+button.dd-trigger.dd-outlined:focus-visible, button.dd-trigger.dd-box:focus-visible { outline: 0; border-color: var(--md-primary); box-shadow: 0 0 0 1px var(--md-primary); }
+.dd-field { position: relative; display: block; min-width: 0; }
+.dd-field button.dd-trigger.dd-box { width: 100%; height: 3.5rem; padding-top: 1.25rem; padding-bottom: 0.25rem; }
+.dd-field-label { position: absolute; z-index: 1; left: 1.0625rem; top: 0.5rem; font-size: 0.75rem; line-height: 1; color: var(--md-on-surface-variant); pointer-events: none; transition: color var(--t-effects); }
+.dd-field:focus-within .dd-field-label, .dd-field:has([aria-expanded=true]) .dd-field-label { color: var(--md-primary); }
+.grant-form button.dd-trigger { flex: 0 1 18rem; }
 .dd-menu { position: fixed; inset: auto; margin: 0; padding: 0.5rem; border: 0; border-radius: var(--shape-xl); list-style: none; background: var(--md-surface-container-high); color: var(--md-on-surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.3); max-height: min(24rem, 60dvh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent;
   opacity: 0; transform: translateY(-0.5rem) scale(0.96); transition: opacity var(--t-effects), transform var(--t-spatial), overlay 450ms allow-discrete, display 450ms allow-discrete; }
 .dd-menu:popover-open { opacity: 1; transform: none; }

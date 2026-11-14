@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Modal } from "@/app/confirm-dialog";
+import { Dropdown } from "@/app/dropdown";
 import { Segmented } from "@/app/controls";
 import { Icon } from "@/app/icons";
 import { useToast } from "@/app/toast";
@@ -215,13 +216,10 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
         <form onSubmit={submit}>
           <p className="muted">{pairing ? "The Guard is already on this tablet. The Dock pairs it with the User you choose, who then gets their policy." : "The Dock installs the Guard on this tablet, makes it Device Owner and pairs it with the User you choose, who then gets their policy."}</p>
           <label className="field"><input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder=" " maxLength={100} required autoComplete="off" /><span>Device name</span></label>
-          <label className="field select-field">
-            <select value={userId} onChange={(e) => { setUserId(e.target.value); setReplace("add"); }}>
-              {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-              {!pairing && <option value="">New User...</option>}
-            </select>
-            <span>User</span>
-          </label>
+          <Dropdown
+            variant="field" label="User" value={userId} onChange={(v) => { setUserId(v); setReplace("add"); }}
+            options={[...users.map((u) => ({ value: u.id, label: u.name })), ...(pairing ? [] : [{ value: "", label: "New User..." }])]}
+          />
           {isNew && <label className="field"><input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder=" " maxLength={100} autoFocus autoComplete="off" /><span>New User's name</span></label>}
           {existing.length > 0 && !pairing && (
             <div className="setup-replace">

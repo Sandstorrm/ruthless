@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AutoSubmitForm } from "@/app/controls";
+import { Dropdown } from "@/app/dropdown";
 import { Icon } from "@/app/icons";
 import { users } from "@/db/schema";
 import { listFlags, listLogs } from "@/lib/logs";
@@ -52,23 +52,14 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHero title="Logs" tone="secondary" kind="logs">Everything the tablets report, newest first. Pick a User or an event type to narrow it down.</PageHero>
-      <AutoSubmitForm className="filters" method="GET">
-        <select name="userId" defaultValue={userId ?? ""}>
-          <option value="">All Users</option>
-          {allUsers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </select>
-        <select name="deviceId" defaultValue={deviceId ?? ""}>
-          <option value="">All devices</option>
-          {devices.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        <select name="type" defaultValue={type ?? ""}>
-          <option value="">All events</option>
-          {EVENT_TYPES.map((t) => <option key={t} value={t}>{eventLabel(t)}</option>)}
-        </select>
+      <form className="filters" method="GET">
+        <Dropdown variant="outlined" label="User" name="userId" defaultValue={userId ?? ""} submitOnChange options={[{ value: "", label: "All Users" }, ...allUsers.map((u) => ({ value: u.id, label: u.name }))]} />
+        <Dropdown variant="outlined" label="Device" name="deviceId" defaultValue={deviceId ?? ""} submitOnChange options={[{ value: "", label: "All devices" }, ...devices.map((d) => ({ value: d.id, label: d.name }))]} />
+        <Dropdown variant="outlined" label="Event type" name="type" defaultValue={type ?? ""} submitOnChange options={[{ value: "", label: "All events" }, ...EVENT_TYPES.map((t) => ({ value: t, label: eventLabel(t) }))]} />
         <label className="search"><Icon name="search" /><input type="search" name="q" defaultValue={text ?? ""} placeholder="Search events" aria-label="Search events" /></label>
         <button>Search</button>
         <Link href="/logs" className="secondary">Reset</Link>
-      </AutoSubmitForm>
+      </form>
 
       {flags.length > 0 && (
         <section className="alert" role="alert">
