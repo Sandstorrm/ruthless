@@ -59,11 +59,26 @@ function timersFromNew(t: NewAppsTimer | undefined): AppTimers {
   return { ...(t?.limitMinutes !== undefined && { limit: t.limitMinutes }), windows: (t?.windows ?? []).map((w) => ({ ...w, id: newWindowId("new") })) };
 }
 
+/** A timers template as stored, or undefined when it sets no limit and no window. */
+function timerDoc(timers: AppTimers): NewAppsTimer | undefined {
+  return timers.limit === undefined && timers.windows.length === 0 ? undefined
+    : { ...(timers.limit !== undefined && { limitMinutes: timers.limit }), ...(timers.windows.length > 0 && { windows: timers.windows.map(({ mode, days, from, to }) => ({ mode, days: [...days].sort((a, b) => a - b), from, to })) }) };
+}
+
 /** The `newApps` setting to store: nothing at all while it is Blocked with no timer, so an untouched policy stays as it was. */
 function newAppsDoc(access: NewAccess, timers: AppTimers): SharedPolicy["newApps"] {
-  const timer: NewAppsTimer | undefined = timers.limit === undefined && timers.windows.length === 0 ? undefined
-    : { ...(timers.limit !== undefined && { limitMinutes: timers.limit }), ...(timers.windows.length > 0 && { windows: timers.windows.map(({ mode, days, from, to }) => ({ mode, days: [...days].sort((a, b) => a - b), from, to })) }) };
+  const timer = timerDoc(timers);
   return access === "blocked" && !timer ? undefined : { access, ...(timer && { timer }) };
+}
+
+type UserNewLevel = "default" | "allow" | "block" | "always";
+const USER_NEW_LEVELS: Record<NewAccess, UserNewLevel> = { blocked: "block", allowed: "allow", always: "always" };
+const USER_NEW_ACCESS: Record<Exclude<UserNewLevel, "default">, NewAccess> = { block: "blocked", allow: "allowed", always: "always" };
+
+/** A User's own `newApps`: only what they changed. A custom timer with nothing set is stored as `{}` (no limits), which is not the same as following the shared one. */
+function userNewAppsDoc(level: UserNewLevel, timers: AppTimers | undefined): UserPolicy["newApps"] {
+  if (level === "default" && timers === undefined) return undefined;
+  return { ...(level !== "default" && { access: USER_NEW_ACCESS[level] }), ...(timers !== undefined && { timer: timerDoc(timers) ?? {} }) };
 }
 
 /** The app list's columns: App, Access (kept as wide as its buttons need), Timers. */
@@ -95,6 +110,10 @@ export function PolicyEditor(props: Props) {
   const [newAccess, setNewAccess] = useState<NewAccess>(initialShared.newApps?.access ?? "blocked");
   const [newTimers, setNewTimers] = useState<AppTimers>(() => timersFromNew(initialShared.newApps?.timer));
   const [newTimersOpen, setNewTimersOpen] = useState(false);
+  // A User's own choice for new apps: Default follows the shared policy, for the access and for the timer separately.
+  const initialUserNewLevel: UserNewLevel = initialUser.newApps?.access ? USER_NEW_LEVELS[initialUser.newApps.access] : "default";
+  const [userNewLevel, setUserNewLevel] = useState<UserNewLevel>(initialUserNewLevel);
+  const [userNewTimers, setUserNewTimers] = useState<AppTimers | undefined>(() => (initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined));
   // User fields: one choice per app, and Default (no entry) follows the shared policy.
   const initialLevels = userLevelsFrom(initialUser, sharedAlways);
   const [levels, setLevels] = useState(initialLevels);
@@ -162,7 +181,7 @@ export function PolicyEditor(props: Props) {
   };
   const userDoc = userDocFrom(levels, sharedAlways);
   const draftUser: UserPolicy = {
-    ...initialUser, ...userDoc, showSystemApps: userSystem === "inherit" ? undefined : userSystem === "on", playStoreEnabled: userPlayStore === "inherit" ? undefined : userPlayStore === "on",
+    ...initialUser, ...userDoc, newApps: userNewAppsDoc(userNewLevel, userNewTimers), showSystemApps: userSystem === "inherit" ? undefined : userSystem === "on", playStoreEnabled: userPlayStore === "inherit" ? undefined : userPlayStore === "on",
     restrictions: withBlockInstalls(initialUser.restrictions, userInstalls === "inherit" ? undefined : userInstalls === "on"),
     ...(isShared ? {} : timerFields),
   };
@@ -182,7 +201,7 @@ export function PolicyEditor(props: Props) {
   const policyChanged = timersChanged || newAppsChanged || (isShared
     ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls || sharedPlayStore !== (initialShared.playStoreEnabled ?? true)
       || !sameSet(listed, initialShared.apps ?? []) || !sameSet(sharedAlwaysOn, sharedAlways)
-    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || userSystem !== initialSystem || userInstalls !== initialUserInstalls || userPlayStore !== initialPlayStore);
+    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || JSON.stringify(userNewAppsDoc(userNewLevel, userNewTimers)) !== JSON.stringify(userNewAppsDoc(initialUserNewLevel, initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined)) || userSystem !== initialSystem || userInstalls !== initialUserInstalls || userPlayStore !== initialPlayStore);
   const pinChanged = pinMode !== savedPinMode || (pinMode === "on" && pinDigits !== savedPinDigits);
   const dirty = (policyChanged || pinChanged) && state !== "saved";
 
@@ -201,6 +220,8 @@ export function PolicyEditor(props: Props) {
     setSharedAlwaysOn(sharedAlways);
     setNewAccess(initialShared.newApps?.access ?? "blocked");
     setNewTimers(timersFromNew(initialShared.newApps?.timer));
+    setUserNewLevel(initialUserNewLevel);
+    setUserNewTimers(initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined);
     setLevels(initialLevels);
     setUserSystem(initialSystem);
     setPinMode(savedPinMode);
@@ -295,7 +316,7 @@ export function PolicyEditor(props: Props) {
     void _v;
     const body: Record<string, unknown> = isShared
       ? { ...doc, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, playStoreEnabled: sharedPlayStore, newApps: draftShared.newApps, restrictions: draftShared.restrictions, ...timerFields }
-      : { ...doc, ...userDoc, showSystemApps: draftUser.showSystemApps, playStoreEnabled: draftUser.playStoreEnabled, restrictions: draftUser.restrictions, ...timerFields };
+      : { ...doc, ...userDoc, newApps: draftUser.newApps, showSystemApps: draftUser.showSystemApps, playStoreEnabled: draftUser.playStoreEnabled, restrictions: draftUser.restrictions, ...timerFields };
     for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
     const url = isShared ? "/api/admin/policy/shared" : `/api/admin/policy/users/${(props as { userId: string }).userId}`;
     // The policy goes first: its document still holds the old PIN, which the PIN call then replaces.
@@ -428,19 +449,28 @@ export function PolicyEditor(props: Props) {
                       <span className="app-icon bulk-icon" style={{ "--shape": NEW_SHAPE.polygon, "--tilt": `${NEW_SHAPE.tilt}deg` } as CSSProperties}><Icon name="plus" /></span>
                       <span>
                         <strong>New apps</strong>
-                        <small className="muted">{isShared ? "What an app gets when it first turns up. System apps with no icon start as Always." : "Set in the shared policy; every User follows it."}</small>
+                        <small className="muted">What an app gets when it first turns up. System apps with no icon start as Always.</small>
                       </span>
                     </div>
                   </td>
                   <td className="c-choice">
-                    <Segmented compact name="level-new" label="Access for new apps" value={effective.newApps.access} onChange={edit(setNewAccess)} options={[
-                      { value: "blocked", label: "Blocked", disabled: !isShared || !supports("new_apps") },
-                      { value: "allowed", label: "Allowed", disabled: !isShared || !supports("new_apps") },
-                      { value: "always", label: "Always", disabled: !isShared || !supports("new_apps") || alwaysDisabled },
-                    ]} />
+{isShared ? (
+                      <Segmented compact name="level-new" label="Access for new apps" value={effective.newApps.access} onChange={edit(setNewAccess)} options={[
+                        { value: "blocked", label: "Blocked", disabled: !supports("new_apps") },
+                        { value: "allowed", label: "Allowed", disabled: !supports("new_apps") },
+                        { value: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
+                      ]} />
+                    ) : (
+                      <Segmented compact name="level-new" label="Access for new apps for this User" value={userNewLevel} onChange={edit(setUserNewLevel)} options={[
+                        { value: "default", label: `Default ${sharedNow.newApps.access === "blocked" ? "Block" : sharedNow.newApps.access === "allowed" ? "Allow" : "Always"}`, disabled: !supports("new_apps") },
+                        { value: "allow", label: "Allow", disabled: !supports("new_apps") },
+                        { value: "block", label: "Block", disabled: !supports("new_apps") },
+                        { value: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
+                      ]} />
+                    )}
                   </td>
                   <td className="c-timers">
-                    <button type="button" className="secondary" disabled={!isShared} title={unsupported("new_apps")} aria-label="Timers for new apps" onClick={() => setNewTimersOpen(true)}>{summaryOf(timersFromNew(effective.newApps.timer))}</button>
+                    <button type="button" className="secondary" title={unsupported("new_apps")} aria-label="Timers for new apps" onClick={() => setNewTimersOpen(true)}>{summaryOf(timersFromNew(effective.newApps.timer))}</button>
                   </td>
                 </tr>
                 {visible.length > 0 && (
@@ -524,10 +554,22 @@ export function PolicyEditor(props: Props) {
         <AppTimersDialog scope="user" open app={timersApp} label={timersLabel} disabled={timersDisabled} onClose={() => setTimersApp(null)}
           value={userTimers[timersApp] ?? emptyUserTimers} shared={timersFromRules(initialSharedRules)[timersApp] ?? emptyTimers} onChange={(v) => edit(setUserTimers)({ ...userTimers, [timersApp]: v })} />
       ))}
-      {newTimersOpen && (
+      {newTimersOpen && (isShared ? (
         <AppTimersDialog scope="shared" open app="new" label="Timers for new apps" disabled={timersDisabled} onClose={() => setNewTimersOpen(false)}
           value={newTimers} onChange={edit(setNewTimers)} />
-      )}
+      ) : (
+        <AppTimersDialog scope="shared" open app="new" label="Timers for new apps" disabled={timersDisabled || userNewTimers === undefined} onClose={() => setNewTimersOpen(false)}
+          header={
+            <div className="setting">
+              <div><strong>Limits for new apps</strong><small>Custom replaces the shared limit and windows as a whole.</small></div>
+              <Segmented compact name="user-new-timers" label="Limits for new apps" value={userNewTimers === undefined ? "default" : "custom"} onChange={(v) => edit(setUserNewTimers)(v === "default" ? undefined : timersFromNew(sharedNow.newApps.timer))} options={[
+                { value: "default", label: "Default", disabled: timersDisabled },
+                { value: "custom", label: "Custom", disabled: timersDisabled },
+              ]} />
+            </div>
+          }
+          value={userNewTimers ?? timersFromNew(sharedNow.newApps.timer)} onChange={(v) => edit(setUserNewTimers)(v)} />
+      ))}
       {bulkOpen && (isShared ? (
         <AppTimersDialog scope="shared" open app="bulk" label="Timers for all shown apps" disabled={timersDisabled} onClose={() => setBulkOpen(false)}
           value={bulkShared} onChange={setBulkShared} bulk={{ count: visible.length, onApply: applyBulkTimers }} />

@@ -12,7 +12,7 @@ export interface EffectivePolicy {
   mode: "whitelist" | "blacklist";
   apps: string[];
   blockedBehaviour: "hidden" | "greyed";
-  /** What a new app gets (see `new-apps.ts`). Shared only. */
+  /** What a new app gets (see `new-apps.ts`): the User's `access` and `timer` over the shared ones. */
   newApps: { access: "blocked" | "allowed" | "always"; timer?: S["NewAppsTimer"] };
   /** Apps already decided on. Absent: no app is new yet. Shared only. */
   knownApps?: string[];
@@ -54,7 +54,7 @@ export function mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePo
     mode: shared.mode ?? "whitelist",
     apps: shared.apps ?? [],
     blockedBehaviour: shared.blockedBehaviour ?? "hidden",
-    newApps: { access: shared.newApps?.access ?? "blocked", ...(shared.newApps?.timer && { timer: shared.newApps.timer }) },
+    newApps: { access: user.newApps?.access ?? shared.newApps?.access ?? "blocked", ...((user.newApps?.timer ?? shared.newApps?.timer) && { timer: (user.newApps?.timer ?? shared.newApps?.timer)! }) },
     knownApps: shared.knownApps,
     whitelist: user.whitelist ?? [],
     blacklist: user.blacklist ?? [],

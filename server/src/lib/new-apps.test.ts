@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/db";
 import { replaceDeviceApps } from "./apps";
-import { mergePolicy, type SharedPolicy } from "./merge";
+import { mergePolicy, type SharedPolicy, type UserPolicy } from "./merge";
 import { applyNewApps, findNewApps, newAppLevel, reconcileNewApps } from "./new-apps";
 import { createPairingToken, pairDevice } from "./pairing";
-import { createUser, ensureSharedPolicy, getSharedPolicy, setSharedPolicy } from "./policies";
+import { createUser, ensureSharedPolicy, getSharedPolicy, getUserPolicy, setSharedPolicy, setUserPolicy } from "./policies";
 
 const shared = (p: Partial<SharedPolicy> = {}): SharedPolicy => ({ version: 1, ...p });
 const app = (id: string, launchable = true, system = false) => ({ id, label: id, launchable, system });
@@ -123,5 +123,91 @@ describe("on the server", () => {
     reconcileNewApps(db);
     setSharedPolicy(db, old);
     expect(getSharedPolicy(db).knownApps).toEqual(["a", "b"]);
+  });
+});
+
+describe("Users who differ from the shared setting", () => {
+  let db: Db;
+  let device: string;
+  let ada: string;
+  beforeEach(() => {
+    db = openDb(":memory:");
+    ensureSharedPolicy(db);
+    ada = createUser(db, "Ada").id;
+    device = pairDevice(db, createPairingToken(db, ada).pairingToken)!.deviceId;
+    replaceDeviceApps(db, device, [app("a")]);
+    reconcileNewApps(db); // The first inventory: "a" is known.
+  });
+  /** A new app "n" turns up with this shared setting and this User policy. */
+  const appear = (sharedDoc: Partial<SharedPolicy>, userDoc: Partial<UserPolicy>, extra = [app("n")]) => {
+    const { version: _v, ...s } = getSharedPolicy(db);
+    void _v;
+    setSharedPolicy(db, { ...s, ...sharedDoc });
+    setUserPolicy(db, ada, userDoc);
+    replaceDeviceApps(db, device, [app("a"), ...extra]);
+    reconcileNewApps(db);
+    return { shared: getSharedPolicy(db), user: getUserPolicy(db, ada)! };
+  };
+
+  it("a User who allows what the shared policy blocks gets the app in their whitelist only", () => {
+    const { shared, user } = appear({ newApps: { access: "blocked" } }, { newApps: { access: "allowed" } });
+    expect(shared.apps).toEqual([]);
+    expect(user.whitelist).toEqual(["n"]);
+    const e = mergePolicy(shared, user);
+    expect(e.whitelist).toContain("n");
+  });
+
+  it("a User who blocks what the shared policy allows gets the app in their blacklist", () => {
+    const { shared, user } = appear({ newApps: { access: "allowed" } }, { newApps: { access: "blocked" } });
+    expect(shared.apps).toEqual(["n"]);
+    expect(user.blacklist).toEqual(["n"]);
+  });
+
+  it("a User who makes it Always gets it in their own whitelist and always-on list", () => {
+    const { user } = appear({ newApps: { access: "blocked" } }, { newApps: { access: "always" } });
+    expect(user.whitelist).toEqual(["n"]);
+    expect(user.alwaysOnApps).toEqual(["n"]);
+  });
+
+  it("a User who matches the shared setting, or has no override, is left alone", () => {
+    const same = appear({ newApps: { access: "allowed" } }, { newApps: { access: "allowed" } });
+    expect(same.user).toMatchObject({ newApps: { access: "allowed" } });
+    expect(same.user.whitelist).toBeUndefined();
+    expect(same.user.blacklist).toBeUndefined();
+  });
+
+  it("a User's own timer replaces the shared template: a changed limit, no limit, other windows", () => {
+    const shared = { newApps: { access: "allowed" as const, timer: { limitMinutes: 30, windows: [{ mode: "allow" as const, days: [1], from: "15:00", to: "18:00" }] } } };
+    const custom = appear(shared, { newApps: { timer: { limitMinutes: 10, windows: [{ mode: "block", days: [6], from: "08:00", to: "09:00" }] } } });
+    const eff = mergePolicy(custom.shared, custom.user).rules.filter((r) => (r.params as { app: string }).app === "n");
+    expect(eff.map((r) => [r.id, r.params])).toEqual([
+      ["limit:n", { app: "n", minutes: 10 }],
+      ["window:n:newu0", { app: "n", mode: "block", days: [6], from: "08:00", to: "09:00" }],
+    ]);
+  });
+
+  it("a User with no limit of their own switches the shared limit off", () => {
+    const { shared, user } = appear({ newApps: { access: "allowed", timer: { limitMinutes: 30 } } }, { newApps: { timer: {} } });
+    expect(shared.rules).toHaveLength(1);
+    expect(mergePolicy(shared, user).rules).toEqual([]);
+  });
+
+  it("a User with their own always-on list gets new system apps added to it", () => {
+    replaceDeviceApps(db, device, [app("a")]);
+    const { version: _v, ...s } = getSharedPolicy(db);
+    void _v;
+    setUserPolicy(db, ada, { alwaysOnApps: ["x"] });
+    replaceDeviceApps(db, device, [app("a"), app("sys", false, true)]);
+    reconcileNewApps(db);
+    expect(getUserPolicy(db, ada)!.alwaysOnApps).toEqual(["sys", "x"]);
+    void s;
+  });
+});
+
+describe("validation", () => {
+  it("accepts a User's own newApps, including an empty timer", async () => {
+    const { userPolicyInput } = await import("./validate");
+    expect(userPolicyInput.safeParse({ newApps: { access: "always", timer: {} } }).success).toBe(true);
+    expect(userPolicyInput.safeParse({ newApps: { access: "timer" } }).success).toBe(false);
   });
 });

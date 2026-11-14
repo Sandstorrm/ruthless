@@ -13,7 +13,8 @@ General rule: a setting that is present in the User policy wins over the shared 
 | `appSettings` | Merged per app id. A User entry replaces the shared entry for that app only. |
 | `restrictions` | Merged key by key. `blockInstalls` defaults to on. |
 | `rules` | Merged by rule `id`. A User rule replaces the shared rule with the same id. `enabled: false` switches a shared rule off for that User. The effective list keeps only enabled rules, in this order: shared rules (replaced in place), then User-only rules in their own order. |
-| `mode`, `apps`, `blockedBehaviour`, `newApps`, `knownApps` | Shared only. A User policy cannot change them. |
+| `newApps` | `access` and `timer` are merged separately: the User's value if present, else the shared one. A User's `timer` replaces the shared template as a whole (an empty `{}` means no limits). |
+| `mode`, `apps`, `blockedBehaviour`, `knownApps` | Shared only. A User policy cannot change them. |
 | `pin` | Never merged. The server picks the User's PIN if set, else the shared one, and sends only its hash as `pinHash`. A User with `pinOff` has none (`pinHash` null) whatever the shared policy says; `pinOff` itself is not sent to devices. |
 
 ## App access
@@ -32,7 +33,7 @@ Always-on apps bypass timers and penalties only. They do not bypass blocking.
 
 ## New apps
 
-`knownApps` is the list of apps the policy has already decided on, and `newApps` says what an app gets when it first turns up. Both are shared only (a User cannot change them; a User's own lists still override a new app like any other).
+`knownApps` (shared) is the list of apps the policy has already decided on, and the effective `newApps` (merged as above) says what an app gets when it first turns up. A User's own lists still override a new app like any other.
 
 An app is **new** when `knownApps` is present and the app is in neither `knownApps` nor the shared `apps`. With `knownApps` absent no app is new.
 
@@ -54,7 +55,7 @@ Separately, `newApps.timer` (a limit and time windows, independent of the access
 Two parties apply this and must agree:
 
 - **The Guard** applies it at once to every installed app that is new, in memory, even offline.
-- **The Server** applies it when a device first reports an app (and once, to the first inventory it ever receives: every app in it is known, except system apps with no icon, which start as always). It writes the result into the shared policy and adds the app to `knownApps`, so from then on it is an ordinary app with its own row. Apps that are in `apps` but not in `knownApps` are only added to `knownApps`.
+- **The Server** applies it when a device first reports an app (and once, to the first inventory it ever receives: every app in it is known, except system apps with no icon, which start as always). It writes the result into the shared policy using the shared `newApps` and adds the app to `knownApps`, so from then on it is an ordinary app with its own row. Apps that are in `apps` but not in `knownApps` are only added to `knownApps`. For a User whose own `newApps` gives a different level or timer, it also writes the difference into that User's own lists and rules (`whitelist`, `blacklist`, `alwaysOnApps`, and rules that replace or switch off the shared ones), so the User ends up with what the Guard would have given them. A User with their own `alwaysOnApps` list also gets the new system apps added to it.
 
 Changing `newApps` later does not touch apps that are already known.
 

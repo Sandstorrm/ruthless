@@ -558,8 +558,9 @@ components:
     NewApps:
       type: object
       description: |
-        What an app gets when it is new to the policy (shared policy only, like `mode`). System apps with no launcher
-        icon are the exception: they always start as `always`.
+        What an app gets when it is new to the policy. A User's `access` replaces the shared one for them, and a User's
+        `timer` replaces the shared template as a whole (an empty one means no limits); an absent field follows the shared
+        policy. System apps with no launcher icon are the exception: they always start as `always`.
       x-capability: new_apps
       properties:
         access:
@@ -594,6 +595,8 @@ components:
           required: [version]
           properties:
             version: { type: integer, format: int64, description: Increments on every edit. }
+            newApps:
+              $ref: "#/components/schemas/NewApps"
             pinOff:
               type: boolean
               description: |

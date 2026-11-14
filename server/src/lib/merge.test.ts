@@ -15,6 +15,12 @@ describe("mergePolicy", () => {
     expect(e.restrictions).toEqual(RESTRICTION_DEFAULTS);
   });
 
+  it("merges newApps by field, and a User's timer replaces the shared one as a whole", () => {
+    const e = mergePolicy(shared({ newApps: { access: "allowed", timer: { limitMinutes: 30 } } }), user({ newApps: { timer: {} } }));
+    expect(e.newApps).toEqual({ access: "allowed", timer: {} });
+    expect(mergePolicy(shared({ newApps: { access: "allowed" } }), user({ newApps: { access: "always" } })).newApps.access).toBe("always");
+  });
+
   it("lets User scalars win, including false", () => {
     const e = mergePolicy(shared({ showSystemApps: true, dailyResetTime: "05:00" }), user({ showSystemApps: false }));
     expect(e.showSystemApps).toBe(false);

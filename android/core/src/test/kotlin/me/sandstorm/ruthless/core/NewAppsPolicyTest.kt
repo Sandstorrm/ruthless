@@ -87,6 +87,18 @@ class NewAppsPolicyTest {
         assertTrue("sys" in p.alwaysOnApps)
     }
 
+    @Test fun `a User's own newApps wins field by field, and their timer replaces the shared one`() {
+        val shared = SharedPolicy(version = 1, knownApps = emptySet(), newApps = NewApps(NewApps.Access.ALLOWED, NewAppsTimer(30)))
+        val p = mergePolicy(shared, UserPolicy(version = 1, newApps = NewApps(timer = NewAppsTimer())))
+        assertEquals(NewApps.Access.ALLOWED, p.newApps.access)
+        assertEquals(NewAppsTimer(), p.newApps.timer)
+        val always = withNewApps(mergePolicy(shared, UserPolicy(version = 1, newApps = NewApps(NewApps.Access.ALWAYS))), listOf(app("n")))
+        assertTrue("n" in always.alwaysOnApps)
+        assertEquals(listOf("limit:n"), always.rules.map { it.id })
+        val noLimit = withNewApps(p, listOf(app("n")))
+        assertTrue(noLimit.rules.isEmpty())
+    }
+
     @Test fun `an unchanged policy comes back as it was`() {
         val p = policy(known = setOf("a"))
         assertSame(p, withNewApps(p, listOf(app("a"))))

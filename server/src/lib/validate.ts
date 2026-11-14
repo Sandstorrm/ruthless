@@ -107,6 +107,7 @@ export const userPolicyInput = z.strictObject({
   pinOff: z.boolean().optional(),
   whitelist: appIds.optional(),
   blacklist: appIds.optional(),
+  newApps: newApps.optional(),
 });
 export type UserPolicyInput = z.infer<typeof userPolicyInput>;
 

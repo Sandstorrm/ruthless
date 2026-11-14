@@ -36,7 +36,7 @@ data class EffectivePolicy(
     val restrictions: EffectiveRestrictions,
     /** Enabled rules only. Shared rules first (replaced in place by a User rule with the same id), then User-only rules. */
     val rules: List<Rule>,
-    /** What a new app gets (`NewAppsPolicy.kt`). Shared only. */
+    /** What a new app gets (`NewAppsPolicy.kt`): the User's `access` and `timer` over the shared ones. */
     val newApps: NewApps = NewApps(),
     /** Apps already decided on; null means no app is new yet. Shared only. */
     val knownApps: Set<String>? = null,
@@ -80,7 +80,7 @@ fun mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePolicy {
             allowUsbDebugging = u?.allowUsbDebugging ?: s?.allowUsbDebugging ?: d.allowUsbDebugging,
         ),
         rules = mergeRules(shared.rules ?: emptyList(), user.rules ?: emptyList()),
-        newApps = shared.newApps ?: NewApps(),
+        newApps = NewApps(access = user.newApps?.access ?: shared.newApps?.access, timer = user.newApps?.timer ?: shared.newApps?.timer),
         knownApps = shared.knownApps,
     )
 }

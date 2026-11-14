@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Segmented, SwitchRow } from "@/app/controls";
 import { Modal } from "@/app/confirm-dialog";
 import { describeTimers, describeWindow, newWindowId, type AppTimers, type UserAppTimers, type Window, type WindowMode } from "@/lib/timer-rules";
@@ -40,7 +40,7 @@ const newWindow = (app: string): Window => ({ id: newWindowId(app), mode: "allow
  * list). It replaces what they had, so a template with no limit and no windows clears them.
  */
 type Bulk = { count: number; onApply: () => void };
-type Common = { open: boolean; app: string; label: string; disabled?: boolean; onClose: () => void; bulk?: Bulk };
+type Common = { open: boolean; app: string; label: string; disabled?: boolean; onClose: () => void; bulk?: Bulk; /** Shown above the settings, outside what `disabled` switches off. */ header?: ReactNode };
 type SharedProps = Common & { scope: "shared"; value: AppTimers; onChange: (v: AppTimers) => void };
 type UserProps = Common & {
   scope: "user";
@@ -55,6 +55,7 @@ export function AppTimersDialog(props: SharedProps | UserProps) {
   const { open, app, label, onClose } = props;
   return (
     <Modal open={open} title={label} onClose={onClose} wide>
+      {open && props.header}
       {open && props.bulk && <p className="summary">This replaces the timers of the {props.bulk.count} {props.bulk.count === 1 ? "app" : "apps"} shown in the list. With no limit and no windows set here, it clears them.</p>}
       {open && (props.scope === "shared" ? <SharedBody key={app} {...props} /> : <UserBody key={app} {...props} />)}
       {props.bulk ? (

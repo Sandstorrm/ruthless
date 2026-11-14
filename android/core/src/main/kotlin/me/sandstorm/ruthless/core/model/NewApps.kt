@@ -22,7 +22,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * What an app gets when it is new to the policy (shared policy only, like `mode`). System apps with no launcher icon are the exception: they always start as `always`. 
+ * What an app gets when it is new to the policy. A User's `access` replaces the shared one for them, and a User's `timer` replaces the shared template as a whole (an empty one means no limits); an absent field follows the shared policy. System apps with no launcher icon are the exception: they always start as `always`. 
  *
  * @param access blocked: not allowed. allowed: allowed. always: allowed, and exempt from timers and penalties. Default blocked. 
  * @param timer 

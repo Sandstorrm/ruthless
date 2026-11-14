@@ -561,8 +561,9 @@ export interface components {
              *      */
             knownApps?: string[];
         };
-        /** @description What an app gets when it is new to the policy (shared policy only, like `mode`). System apps with no launcher
-         *     icon are the exception: they always start as `always`.
+        /** @description What an app gets when it is new to the policy. A User's `access` replaces the shared one for them, and a User's
+         *     `timer` replaces the shared template as a whole (an empty one means no limits); an absent field follows the shared
+         *     policy. System apps with no launcher icon are the exception: they always start as `always`.
          *      */
         NewApps: {
             /**
@@ -592,6 +593,7 @@ export interface components {
              * @description Increments on every edit.
              */
             version: number;
+            newApps?: components["schemas"]["NewApps"];
             /** @description Server side only. This User has no offline PIN, even when a shared PIN exists, so `pinHash` is null for
              *     their devices. Removed before a policy is sent to a device. Setting the User's own PIN clears it.
              *      */
