@@ -69,7 +69,7 @@ export function TabletRow({ tablet: t, dockName, dockOnline, onSetup, onRefreshe
   const open = () => onSetup(t);
   return (
     <DeviceTile
-      icon="tablet"
+      icon="phone"
       clickable={startable && dockOnline}
       name={startable && dockOnline ? <button type="button" className="device-open" onClick={open}>{tabletName(t)}</button> : tabletName(t)}
       meta={meta}
@@ -79,8 +79,8 @@ export function TabletRow({ tablet: t, dockName, dockOnline, onSetup, onRefreshe
       actions={
         <>
           {dockOnline && <RefreshTabletButton dockId={t.dockId} name={tabletName(t)} onDone={onRefreshed} />}
-          {canSetUp(t.need) && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={open}>Set up tablet</button>}
-          {unpaired && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={open}>Pair tablet</button>}
+          {canSetUp(t.need) && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={open}>Set up device</button>}
+          {unpaired && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={open}>Pair device</button>}
         </>
       }
     />
@@ -148,7 +148,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
       if (!c || c.status === "pending") return;
       clearInterval(timer);
       if (c.status === "done") {
-        toast(pairing ? "Tablet paired. The Guard is connecting." : "Tablet set up. Its Guard is paired.");
+        toast(pairing ? "Device paired. The Guard is connecting." : "Device set up. Its Guard is paired.");
         onClose();
         router.refresh();
       } else {
@@ -163,15 +163,15 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
     e.preventDefault();
     if (!tablet) return;
     if (isNew && !newName.trim()) return setError("Give the new User a name.");
-    if (pairing && !userId) return setError("Add a User first, then pair the tablet with them.");
+    if (pairing && !userId) return setError("Add a User first, then pair the device with them.");
     setBusy(true);
     setError("");
     const res = await fetch(`/api/admin/docks/${tablet.dockId}/tablets/${encodeURIComponent(tablet.serial)}/${pairing ? "pair" : "setup"}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(pairing
-        ? { userId, deviceName: deviceName.trim() || "Tablet", deviceIcon: "tablet" }
+        ? { userId, deviceName: deviceName.trim() || "Device", deviceIcon: "phone" }
         : {
-          ...(isNew ? { newUserName: newName.trim() } : { userId }), deviceName: deviceName.trim() || "Tablet", deviceIcon: "tablet",
+          ...(isNew ? { newUserName: newName.trim() } : { userId }), deviceName: deviceName.trim() || "Device", deviceIcon: "phone",
           ...(replaceIds.length > 0 && { replaceDeviceIds: replaceIds }),
         }),
     }).catch(() => null);
@@ -193,7 +193,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
     );
   }
 
-  const title = tablet ? `${pairing ? "Pair" : "Set up"} ${tabletName(tablet)}` : "Set up tablet";
+  const title = tablet ? `${pairing ? "Pair" : "Set up"} ${tabletName(tablet)}` : "Set up device";
 
   return (
     <Modal open={target !== null} title={title} onClose={() => { if (phase.kind !== "working") onClose(); }}>
@@ -234,7 +234,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
           {error && <p className="error" role="alert">{error}</p>}
           <div className="card-actions">
             <button type="button" className="link" onClick={onClose}>Cancel</button>
-            <button disabled={busy}>{busy && <span className="loader" />}{pairing ? "Pair tablet" : "Set up tablet"}</button>
+            <button disabled={busy}>{busy && <span className="loader" />}{pairing ? "Pair device" : "Set up device"}</button>
           </div>
         </form>
       )}

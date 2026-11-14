@@ -31,7 +31,7 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
   // The devices this User had when the token was made. A device that shows up after that is the one that paired.
   const [before, setBefore] = useState<Set<string> | null>(null);
   const [open, setOpen] = useState(false);
-  const [icon, setIcon] = useState<DeviceIcon>("tablet");
+  const [icon, setIcon] = useState<DeviceIcon>("phone");
   const [token, setToken] = useState<{ pairingToken: string; expiresAt: number } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -236,7 +236,7 @@ function UnpairedRow({ tablet: t, working, failure, onAsk, onRefreshed }: { tabl
   const text = mine || t.need === "busy" ? (t.busy ?? "Working...") : t.need === "set_up" ? "The Guard is installed. Ready to pair." : t.need === "new" ? "The Guard is not installed." : needText(t.need, t.accountTypes);
   return (
     <DeviceTile
-      icon="tablet"
+      icon="phone"
       name={tabletName(t)}
       meta={meta}
       notes={<><span className="meta">{text}</span>{failure && <span className="meta error" role="alert">{failure}</span>}</>}

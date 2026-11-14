@@ -17,10 +17,10 @@ export function HomeTablets({ initial, users, showDockNames }: { initial: DocksP
   return (
     <>
       {rows.length > 0 && (
-        <section className="notice" aria-label="Tablets found by a Dock">
-          <Icon name="tablet" />
+        <section className="notice" aria-label="Devices found by a Dock">
+          <Icon name="phone" />
           <div>
-            <strong>{rows.some((r) => r.t.need === "new") ? "New tablet detected via Dock" : "Tablets found by a Dock"}</strong>
+            <strong>{rows.some((r) => r.t.need === "new") ? "New device detected via Dock" : "Devices found by a Dock"}</strong>
             <div className="devices">
               {rows.map(({ d, t }) => <TabletRow key={`${d.id}/${t.serial}`} tablet={t} dockName={showDockNames ? d.name : undefined} dockOnline={d.online} onSetup={setTarget} onRefreshed={() => void reload()} />)}
             </div>
