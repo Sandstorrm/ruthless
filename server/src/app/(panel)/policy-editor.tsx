@@ -365,9 +365,7 @@ export function PolicyEditor(props: Props) {
               ]} />
             </div>
             <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store or any other source. Allowed while docked with the screen off, and over ADB." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
-            <div className="subsection">
-              <SwitchRow label="Disable Play Store" hint={storeHint} title={unsupported("play_store_toggle")} checked={!sharedPlayStore} disabled={!supports("play_store_toggle")} onChange={(disabled) => edit(setSharedPlayStore)(!disabled)} />
-            </div>
+            <SwitchRow label="Disable Play Store" hint={storeHint} title={unsupported("play_store_toggle")} checked={!sharedPlayStore} disabled={!supports("play_store_toggle")} onChange={(disabled) => edit(setSharedPlayStore)(!disabled)} />
             <div className="setting" title={unsupported("rules_engine")}>
               <div><strong>Daily reset</strong><small>When daily limits start counting again. It follows each device's own time zone.</small></div>
               <input type="time" aria-label="Daily reset time" value={sharedReset} disabled={timersDisabled} onChange={(e) => e.target.value && edit(setSharedReset)(e.target.value)} />
@@ -388,15 +386,13 @@ export function PolicyEditor(props: Props) {
                 { value: "off", label: "Off", disabled: !supports("block_installs") },
               ]} />
             </div>
-            <div className="subsection">
-              <div className="setting" title={unsupported("play_store_toggle")}>
-                <div><strong>Disable Play Store</strong><small>{storeHint}</small></div>
-                <Segmented name="user-play-store" label="Disable Play Store" value={userPlayStore === "inherit" ? "inherit" : userPlayStore === "on" ? "off" : "on"} onChange={(v) => edit(setUserPlayStore)(v === "inherit" ? "inherit" : v === "on" ? "off" : "on")} options={[
-                  { value: "inherit", label: `Default ${(initialShared.playStoreEnabled ?? true) ? "Off" : "On"}`, disabled: !supports("play_store_toggle") },
-                  { value: "on", label: "On", disabled: !supports("play_store_toggle") },
-                  { value: "off", label: "Off", disabled: !supports("play_store_toggle") },
-                ]} />
-              </div>
+            <div className="setting" title={unsupported("play_store_toggle")}>
+              <div><strong>Disable Play Store</strong><small>{storeHint}</small></div>
+              <Segmented name="user-play-store" label="Disable Play Store" value={userPlayStore === "inherit" ? "inherit" : userPlayStore === "on" ? "off" : "on"} onChange={(v) => edit(setUserPlayStore)(v === "inherit" ? "inherit" : v === "on" ? "off" : "on")} options={[
+                { value: "inherit", label: `Default ${(initialShared.playStoreEnabled ?? true) ? "Off" : "On"}`, disabled: !supports("play_store_toggle") },
+                { value: "on", label: "On", disabled: !supports("play_store_toggle") },
+                { value: "off", label: "Off", disabled: !supports("play_store_toggle") },
+              ]} />
             </div>
             <div className="setting" title={unsupported("rules_engine")}>
               <div><strong>Daily reset</strong><small>When daily limits start counting again. Default follows the shared policy.</small></div>
