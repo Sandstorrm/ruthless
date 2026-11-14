@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/app/icons";
 import { Modal } from "@/app/confirm-dialog";
 import { SaveBar, Segmented } from "@/app/controls";
+import { Dropdown } from "@/app/dropdown";
 import { ToastProvider, useToast } from "@/app/toast";
 import { DEVICE_ICONS, type DeviceIcon } from "@/lib/device-icons";
 import { ago } from "@/lib/ago";
@@ -268,17 +269,13 @@ function DeviceSettings({ device: d, name, icon, userId, users, onEdit }: {
 
         <div className="dd-row">
           <div className="dd-label"><strong>Type</strong></div>
-          <select className="dd-select" aria-label="Device type" value={icon} onChange={(e) => onEdit({ icon: e.target.value as DeviceIcon })}>
-            {DEVICE_ICONS.map((k) => <option key={k} value={k}>{ICON_LABELS[k]}</option>)}
-          </select>
+          <Dropdown label="Device type" value={icon} onChange={(v) => onEdit({ icon: v })} options={DEVICE_ICONS.map((k) => ({ value: k, label: ICON_LABELS[k] }))} />
         </div>
 
         <div className="dd-row">
           <div className="dd-label"><strong>User</strong><small>Changing it moves the device and its logs.</small></div>
           {users === null ? <span className="loader" /> : (
-            <select className="dd-select" aria-label="User" value={userId} onChange={(e) => onEdit({ userId: e.target.value })}>
-              {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </select>
+            <Dropdown label="User" value={userId} onChange={(v) => onEdit({ userId: v })} options={users.map((u) => ({ value: u.id, label: u.name }))} />
           )}
         </div>
 

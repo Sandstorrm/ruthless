@@ -15,6 +15,7 @@ const PATHS = {
   desktop: <><path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10" /><path d="M7 20h10" /><path d="M9 16v4" /><path d="M15 16v4" /></>,
   tablet: <><path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-12" /><path d="M9 17h6" /></>,
   // Tabler: unlink, for removing a device from a User.
+  down: <path d="m6 9 6 6 6-6" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   refresh: <><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" /><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" /></>,
   swap: <><path d="M4 8h15m-4 -4l4 4l-4 4" /><path d="M20 16h-15m4 -4l-4 4l4 4" /></>,

@@ -574,19 +574,21 @@ dialog .dd-title h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
 .dd-name { flex-wrap: nowrap; }
 .dd-name .field { flex: 1; }
 .dd-name .field input:not([type=checkbox]):not([type=radio]) { background: var(--md-surface-container-highest); }
-/* The dropdowns of the device dialog. Chrome draws these itself (appearance: base-select, with its own picker icon and themed menu), so only the box is set here.
-   Where that is not supported, and always in Firefox (which may recognise base-select without drawing it the way Chrome does), the select is stripped to a plain box and gets its own arrow, which does not depend on the global select style: that one is a `background` shorthand that this rule's colour would otherwise fight. */
-.dd-select { height: 2.5rem; max-width: 100%; padding-block: 0; padding-inline: 1rem; border: 0; border-radius: 1.25rem; background-color: var(--md-surface-container-highest); color: var(--md-on-surface); font: inherit; font-size: 0.9375rem; cursor: pointer; }
-@supports (-moz-appearance: none) or (not (appearance: base-select)) {
-  .dd-select {
-    appearance: none; -moz-appearance: none; padding-inline-end: 2.5rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f9099' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 1.25rem;
-  }
-  .dd-select:hover { background-color: color-mix(in srgb, var(--md-on-surface) 8%, var(--md-surface-container-highest)); }
-  .dd-select:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
-  .dd-select option { background: var(--md-surface-container-high); color: var(--md-on-surface); }
-}
+/* The dropdowns of the device dialog (Dropdown in dropdown.tsx): a button, and a menu the page draws as a popover so it looks the same in every browser. */
+button.dd-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 0.5rem; height: 2.5rem; min-width: 7rem; max-width: 100%; padding: 0 0.625rem 0 1rem; border-radius: 1.25rem; background: var(--md-surface-container-highest); color: var(--md-on-surface); font: 600 0.9375rem/1 var(--font); letter-spacing: normal; }
+button.dd-trigger:hover:not(:disabled), button.dd-trigger:active:not(:disabled) { border-radius: 1.25rem; transform: none; }
+button.dd-trigger .icon { flex: none; width: 1.25rem; height: 1.25rem; color: var(--md-on-surface-variant); transition: rotate var(--t-spatial); }
+button.dd-trigger[aria-expanded=true] .icon { rotate: 180deg; }
+button.dd-trigger:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.dd-menu { position: fixed; inset: auto; margin: 0; padding: 0.5rem; border: 0; border-radius: var(--shape-xl); list-style: none; background: var(--md-surface-container-high); color: var(--md-on-surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.3); max-height: min(24rem, 60dvh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent;
+  opacity: 0; transform: translateY(-0.5rem) scale(0.96); transition: opacity var(--t-effects), transform var(--t-spatial), overlay 450ms allow-discrete, display 450ms allow-discrete; }
+.dd-menu:popover-open { opacity: 1; transform: none; }
+@starting-style { .dd-menu:popover-open { opacity: 0; transform: translateY(-0.5rem) scale(0.96); } }
+.dd-option { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 0.625rem 0.75rem; border-radius: var(--shape-md); cursor: pointer; font-weight: 600; font-size: 0.9375rem; white-space: nowrap; outline: none; transition: background-color var(--t-effects); }
+.dd-option .icon { width: 1.125rem; height: 1.125rem; visibility: hidden; }
+.dd-option:hover, .dd-option:focus { background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); }
+.dd-option[aria-selected=true] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.dd-option[aria-selected=true] .icon { visibility: visible; }
 .dd-note { padding: 0 1rem 0.75rem; margin: 0; font-size: 0.8125rem; color: var(--md-on-surface-variant); }
 .dd-note.live-error { color: var(--md-error); }
 .dd-note.live-ok { color: var(--md-primary); }
