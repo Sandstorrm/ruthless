@@ -14,7 +14,7 @@ General rule: a setting that is present in the User policy wins over the shared 
 | `restrictions` | Merged key by key. `blockInstalls` defaults to on. |
 | `rules` | Merged by rule `id`. A User rule replaces the shared rule with the same id. `enabled: false` switches a shared rule off for that User. The effective list keeps only enabled rules, in this order: shared rules (replaced in place), then User-only rules in their own order. |
 | `mode`, `apps`, `blockedBehaviour` | Shared only. A User policy cannot change them. |
-| `pin` | Never merged. The server picks the User's PIN if set, else the shared one, and sends only its hash as `pinHash`. |
+| `pin` | Never merged. The server picks the User's PIN if set, else the shared one, and sends only its hash as `pinHash`. A User with `pinOff` has none (`pinHash` null) whatever the shared policy says; `pinOff` itself is not sent to devices. |
 
 ## App access
 

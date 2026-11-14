@@ -1,7 +1,7 @@
 import { pbkdf2Sync } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/db";
-import { buildBundle, createUser, ensureSharedPolicy, getSharedPolicy, getUserPolicy, setPin, setSharedPolicy, setUserPolicy } from "./policies";
+import { buildBundle, createUser, ensureSharedPolicy, getSharedPolicy, getUserPolicy, setPin, setPinOff, setSharedPolicy, setUserPolicy } from "./policies";
 
 let db: Db;
 beforeEach(() => {
@@ -93,6 +93,33 @@ describe("bundle PIN handling", () => {
     setPin(db, "shared", null);
     expect(getSharedPolicy(db).pin).toBeUndefined();
     expect(buildBundle(db, u.id)!.pinHash).toBeNull();
+  });
+
+  it("a User switched off has no PIN whatever the shared one is, and the flag never reaches the device", () => {
+    const u = createUser(db, "Ada");
+    setPin(db, "shared", "1111");
+    setPin(db, u.id, "2222");
+    expect(setPinOff(db, u.id)).toBe(true);
+    expect(getUserPolicy(db, u.id)).toMatchObject({ pinOff: true });
+    expect(getUserPolicy(db, u.id)!.pin).toBeUndefined();
+    const b = buildBundle(db, u.id)!;
+    expect(b.pinHash).toBeNull();
+    expect(JSON.stringify(b)).not.toContain("pinOff");
+    expect(buildBundle(db, createUser(db, "Bo").id)!.pinHash).not.toBeNull(); // Others still follow the shared PIN.
+    expect(setPinOff(db, "nope")).toBe(false);
+  });
+
+  it("setting or clearing a PIN ends Off", () => {
+    const u = createUser(db, "Ada");
+    setPin(db, "shared", "1111");
+    setPinOff(db, u.id);
+    setPin(db, u.id, "2222");
+    expect(getUserPolicy(db, u.id)).toMatchObject({ pin: "2222" });
+    expect(getUserPolicy(db, u.id)!.pinOff).toBeUndefined();
+    setPinOff(db, u.id);
+    setPin(db, u.id, null);
+    expect(getUserPolicy(db, u.id)!.pinOff).toBeUndefined();
+    expect(buildBundle(db, u.id)!.pinHash).not.toBeNull(); // Back to the shared PIN.
   });
 
   it("a cleared shared PIN leaves a User's own PIN working", () => {

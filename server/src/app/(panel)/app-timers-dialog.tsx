@@ -35,7 +35,12 @@ function WindowEditor({ app, window: w, onChange, onRemove }: { app: string; win
 
 const newWindow = (app: string): Window => ({ id: newWindowId(app), mode: "allow", days: [1, 2, 3, 4, 5], from: "15:00", to: "18:00" });
 
-type Common = { open: boolean; app: string; label: string; disabled?: boolean; onClose: () => void };
+/**
+ * Bulk mode: the dialog edits a template that [onApply] then writes over the timers of `count` apps (those shown in the
+ * list). It replaces what they had, so a template with no limit and no windows clears them.
+ */
+type Bulk = { count: number; onApply: () => void };
+type Common = { open: boolean; app: string; label: string; disabled?: boolean; onClose: () => void; bulk?: Bulk };
 type SharedProps = Common & { scope: "shared"; value: AppTimers; onChange: (v: AppTimers) => void };
 type UserProps = Common & {
   scope: "user";
@@ -50,8 +55,16 @@ export function AppTimersDialog(props: SharedProps | UserProps) {
   const { open, app, label, onClose } = props;
   return (
     <Modal open={open} title={label} onClose={onClose} wide>
+      {open && props.bulk && <p className="summary">This replaces the timers of the {props.bulk.count} {props.bulk.count === 1 ? "app" : "apps"} shown in the list. With no limit and no windows set here, it clears them.</p>}
       {open && (props.scope === "shared" ? <SharedBody key={app} {...props} /> : <UserBody key={app} {...props} />)}
-      <div className="card-actions"><button type="button" onClick={onClose}>Done</button></div>
+      {props.bulk ? (
+        <div className="card-actions">
+          <button type="button" className="link" onClick={onClose}>Cancel</button>
+          <button type="button" disabled={props.bulk.count === 0} onClick={props.bulk.onApply}>Apply to {props.bulk.count} {props.bulk.count === 1 ? "app" : "apps"}</button>
+        </div>
+      ) : (
+        <div className="card-actions"><button type="button" onClick={onClose}>Done</button></div>
+      )}
     </Modal>
   );
 }
@@ -79,7 +92,7 @@ function SharedBody({ app, value, onChange, disabled }: SharedProps) {
   );
 }
 
-function UserBody({ app, value, shared, onChange, disabled }: UserProps) {
+function UserBody({ app, value, shared, onChange, disabled, bulk }: UserProps) {
   const sharedLimit = shared.limit;
   const kind = value.limit.kind;
   return (
@@ -87,8 +100,8 @@ function UserBody({ app, value, shared, onChange, disabled }: UserProps) {
       <div className="setting">
         <div><strong>Daily limit</strong><small>Total time in the app per day. Default follows the shared policy.</small></div>
         <Segmented compact name={`limit-${app}`} label="Daily limit" value={kind} onChange={(k) => onChange({ ...value, limit: k === "default" ? { kind: "default" } : k === "none" ? { kind: "none" } : { kind: "set", minutes: sharedLimit ?? 30 } })} options={[
-          { value: "default", label: `Default ${sharedLimit === undefined ? "none" : `${sharedLimit} min`}`, disabled },
-          { value: "none", label: "No limit", disabled: disabled || sharedLimit === undefined },
+          { value: "default", label: bulk ? "Default" : `Default ${sharedLimit === undefined ? "none" : `${sharedLimit} min`}`, disabled },
+          { value: "none", label: "No limit", disabled: disabled || (sharedLimit === undefined && !bulk) },
           { value: "set", label: "Custom", disabled },
         ]} />
       </div>

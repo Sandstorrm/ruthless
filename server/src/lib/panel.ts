@@ -46,6 +46,8 @@ export interface DeviceCard {
   removalRequestedAt: number | null;
   batteryPercent?: number;
   charging?: boolean;
+  /** The docking rule applies to this device (false: the admin exempted it, for a phone or a device that is travelling). */
+  dockingEnabled: boolean;
   /** Plugged into a Dock that is online and charging (spec: Docking). Needs the device to have been set up or paired by a Dock. */
   docked: boolean;
   /** The Guard on it is older than the APK the Server hosts. `latestVersion` is that APK's version. */
@@ -96,6 +98,7 @@ export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCa
       lastSeenAt: d.lastSeenAt, removalRequestedAt: d.removalRequestedAt, online: isLive(d.id),
       batteryPercent: d.batteryPercent ?? (typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined),
       charging: d.charging ?? (typeof beat?.charging === "boolean" ? beat.charging : undefined),
+      dockingEnabled: d.dockingEnabled,
       docked: d.serial !== null && docked.has(d.serial),
       outdated: isOutdated(d.version, latest), latestVersion: latest?.version ?? null,
     };

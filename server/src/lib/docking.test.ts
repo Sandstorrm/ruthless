@@ -170,6 +170,15 @@ describe("checkDocking", () => {
     expect(penaltiesFor(db, deviceId, utc("2026-11-13T02:05:00"))).toMatchObject([{ day: "2026-11-13" }]);
   });
 
+  it("logs a miss but gives no penalty when the rule says none", () => {
+    setRules(docking({}, { type: "none" }));
+    see(evening, { serial: "T1", charging: false });
+    expect(checkDocking(db, evening)).toEqual([{ deviceId, ruleId: "docking", result: "missed" }]);
+    expect(penaltiesFor(db, deviceId, evening)).toEqual([]);
+    expect(logTypes()).toContain("docking_checked");
+    expect(logTypes()).not.toContain("penalty_given");
+  });
+
   it("ignores a subtract_time penalty with no minutes and a rule with a bad time", () => {
     setRules(docking({}, { type: "subtract_time" }), { id: "bad", type: "docking", params: { deadline: "late", penalty: { type: "restricted_day" } } });
     see(evening, { serial: "T1", charging: false });

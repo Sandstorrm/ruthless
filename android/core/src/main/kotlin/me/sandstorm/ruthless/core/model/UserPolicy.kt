@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param restrictions 
  * @param rules Merged by `id`; a User rule replaces the shared rule with the same id.
  * @param pin Server side only. The plain PIN so the admin can view it. Removed before a policy is sent to a device; the device receives `pinHash` in the bundle instead. 
+ * @param pinOff Server side only. This User has no offline PIN, even when a shared PIN exists, so `pinHash` is null for their devices. Removed before a policy is sent to a device. Setting the User's own PIN clears it. 
  * @param whitelist Always allowed for this User, even if the shared policy blocks them.
  * @param blacklist Always blocked for this User. Wins over `whitelist` if an app is on both.
  */
@@ -76,6 +77,10 @@ data class UserPolicy (
     /* Server side only. The plain PIN so the admin can view it. Removed before a policy is sent to a device; the device receives `pinHash` in the bundle instead.  */
     @SerialName(value = "pin")
     val pin: kotlin.String? = null,
+
+    /* Server side only. This User has no offline PIN, even when a shared PIN exists, so `pinHash` is null for their devices. Removed before a policy is sent to a device. Setting the User's own PIN clears it.  */
+    @SerialName(value = "pinOff")
+    val pinOff: kotlin.Boolean? = null,
 
     /* Always allowed for this User, even if the shared policy blocks them. */
     @SerialName(value = "whitelist")

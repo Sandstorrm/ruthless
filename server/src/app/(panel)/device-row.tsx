@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ago } from "@/lib/ago";
 import type { DeviceCard } from "@/lib/panel";
 import { DeviceDialog, type SignInState } from "./device-dialog";
@@ -9,7 +9,7 @@ import { DeviceTile } from "./device-tile";
  * A device of a User, wherever one is listed. The whole card opens the device dialog (live tools, rename, move, remove).
  * `signIn`: whether Quick sign in is on and which of its email and password are saved, for the dialog of a docked device.
  */
-export function DeviceRow({ device: d, detail, signIn }: { device: DeviceCard; detail?: "os"; signIn?: SignInState }) {
+export function DeviceRow({ device: d, detail, signIn, actions, notes }: { device: DeviceCard; detail?: "os"; signIn?: SignInState; /** Controls shown beside the chips (the docking choice, in the docking subsection). */ actions?: ReactNode; /** An extra line under the facts. */ notes?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const meta = [
     d.online ? undefined : d.lastSeenAt === null ? "Not seen yet" : `Seen ${ago(d.lastSeenAt)}`,
@@ -31,6 +31,8 @@ export function DeviceRow({ device: d, detail, signIn }: { device: DeviceCard; d
           <span className={d.docked || d.online ? "chip ok" : "chip"}>{(d.docked || d.online) && <span className="dot" />}{d.docked ? "Docked" : d.online ? "Online" : "Offline"}</span>
         </>
       }
+      actions={actions}
+      notes={notes}
       dialog={<DeviceDialog device={d} signIn={signIn ?? { enabled: true, email: false, password: false }} open={open} onClose={() => setOpen(false)} />}
     />
   );

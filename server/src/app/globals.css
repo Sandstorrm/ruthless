@@ -264,6 +264,20 @@ tbody tr:hover { background: color-mix(in srgb, var(--md-on-surface) 5%, transpa
 tr.tamper td { background: var(--md-error-container); color: var(--md-on-error-container); border-top-color: transparent; }
 td .app { display: flex; align-items: center; gap: 0.75rem; }
 td .app > span:last-child { display: grid; min-width: 0; }
+.app-table td .app small, .app-table td .app strong { overflow-wrap: anywhere; }
+/* On the table layout the options keep one line; the App column gives way instead, as its text can wrap. */
+@media (min-width: 40.0625rem) { .app-table .c-choice .segmented { flex-wrap: nowrap; white-space: nowrap; } }
+@media (min-width: 40.0625rem) {
+  .app-table.sized { table-layout: fixed; }
+  /* The header stays at the top of the screen while the list scrolls. A scrolling wrapper would stop that, so it only clips here. */
+  .table-wrap:has(.app-table) { overflow: clip; }
+  .app-table th { position: sticky; top: 0; z-index: 2; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 0 var(--md-outline-variant); }
+  .app-table th:has(.col-grip) { overflow: visible; }
+}
+/* The tick at a header edge that resizes the columns beside it. */
+.col-grip { position: absolute; top: 0; right: -0.5rem; z-index: 1; width: 1rem; height: 100%; display: flex; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; outline: 0; }
+.col-grip::before { content: ""; width: 3px; height: 1.25rem; border-radius: 2px; background: var(--md-outline); opacity: 0.6; transition: opacity var(--t-effects), background-color var(--t-effects), height var(--t-effects); }
+.col-grip:hover::before, .col-grip:focus-visible::before, .col-grip:active::before { height: 1.75rem; background: var(--md-primary); opacity: 1; }
 .log-details { color: var(--md-on-surface-variant); }
 tr.tamper .log-details { color: inherit; }
 @media (max-width: 40rem) {
@@ -373,10 +387,8 @@ button.danger.solid { background: var(--md-error); color: var(--md-on-error); }
 .pin-controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .pin-setting { row-gap: 0.75rem; }
 .pin-controls .chip { height: 2.5rem; border-radius: 1.25rem; padding: 0 1rem; }
-.pin-form { display: grid; gap: 1rem; }
-.pin-form p { margin: 0; }
-.pin-input { width: 100%; height: 4.5rem; text-align: center; font: 700 2rem ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.5em; padding-left: 0.5em; }
-.pin-input::placeholder { opacity: 0.4; }
+.pin-field { width: 9rem; height: 2.5rem; padding: 0 1rem; text-align: center; font: 700 1.25rem ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.3em; }
+.pin-field::placeholder { opacity: 0.4; letter-spacing: 0.3em; }
 .pin-pill { display: inline-flex; align-items: center; height: 2.5rem; padding: 0 1.25rem; border-radius: 1.25rem; background: var(--md-surface-container-highest); font-size: 1.25rem; font-weight: 700; letter-spacing: 0.15em; }
 
 /* Device kinds. */
@@ -406,7 +418,8 @@ tr.tamper details.raw summary { color: inherit; }
 /* Policy rows become small cards on narrow screens, so nothing scrolls sideways. */
 @media (max-width: 40rem) {
   .app-table thead { display: none; }
-  .app-table tbody tr { display: grid; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-top: 1px solid var(--md-outline-variant); }
+  .app-table, .app-table tbody { display: block; }
+  .app-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-top: 1px solid var(--md-outline-variant); }
   .app-table td { display: block; padding: 0; border: 0; }
 }
 @media (max-width: 40rem) {
@@ -462,16 +475,34 @@ input, textarea { caret-color: var(--md-primary); }
 .days input:focus-visible + span { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 .app-table .c-timers button { max-width: 100%; height: auto; min-height: 2rem; padding: 0.25rem 0.75rem; font-size: 0.8125rem; text-align: left; white-space: normal; }
 .slider { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 12rem; max-width: 20rem; }
-.slider input[type=range] { flex: 1; min-width: 0; accent-color: var(--md-primary); }
 .slider output { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+/* Material 3 Expressive slider (Slider in slider.tsx). The real range input is spread over it and invisible; --fraction places the handle. */
+/* The slider box is taller than the track so the value bubble above the handle stays inside it: nothing around it needs to leave room, or clips it. */
+.m3-slider { position: relative; flex: 1; min-width: 0; height: 4.5rem; touch-action: none; }
+.m3-slider input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; appearance: none; -webkit-appearance: none; background: none; }
+.m3-slider input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 0.25rem; height: 2.75rem; }
+.m3-slider input[type=range]::-moz-range-thumb { width: 0.25rem; height: 2.75rem; border: 0; }
+.m3-track { position: absolute; inset: auto 0 0 0; height: 2.75rem; display: flex; align-items: center; gap: 0.375rem; pointer-events: none; }
+.m3-active, .m3-inactive { position: relative; height: 1rem; min-width: 0; transition: border-radius var(--t-spatial); }
+.m3-active { flex: var(--fraction) 1 0; background: var(--md-primary); border-radius: 0.5rem 0.125rem 0.125rem 0.5rem; }
+.m3-inactive { flex: calc(1 - var(--fraction)) 1 0; background: var(--md-secondary-container); border-radius: 0.125rem 0.5rem 0.5rem 0.125rem; }
+.m3-active::before, .m3-inactive::after { content: ""; position: absolute; top: 50%; width: 0.25rem; height: 0.25rem; margin-top: -0.125rem; border-radius: 50%; }
+.m3-active::before { left: 0.375rem; background: var(--md-on-primary); }
+.m3-inactive::after { right: 0.375rem; background: var(--md-primary); }
+.m3-handle { position: relative; flex: none; width: 0.25rem; height: 2.75rem; border-radius: 0.125rem; background: var(--md-primary); transition: width var(--t-spatial), border-radius var(--t-spatial); }
+.m3-slider:hover .m3-handle { width: 0.3125rem; }
+.m3-slider[data-held] .m3-handle { width: 0.125rem; }
+.m3-bubble { position: absolute; bottom: calc(100% + 0.25rem); left: 50%; translate: -50% 0.5rem; min-width: 2.75rem; padding: 0.375rem 0.75rem; border-radius: 1.25rem; background: var(--md-inverse-surface, var(--md-primary)); color: var(--md-inverse-on-surface, var(--md-on-primary)); font-size: 0.8125rem; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; opacity: 0; scale: 0.8; transition: opacity var(--t-effects), translate var(--t-spatial), scale var(--t-spatial); }
+.m3-slider[data-held] .m3-bubble, .m3-slider:has(input:focus-visible) .m3-bubble { opacity: 1; translate: -50% 0; scale: 1; }
+.m3-slider:has(input:focus-visible) .m3-handle { outline: 3px solid var(--md-primary); outline-offset: 3px; }
+.m3-slider[data-disabled] { opacity: 0.38; }
+.m3-slider[data-disabled] input { cursor: default; }
 .inline-fields { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .unit-field { display: inline-flex; align-items: center; gap: 0.5rem; }
 .unit-field input[type=number] { width: 6rem; }
 .timers-card { gap: 1.5rem; overflow-anchor: none; } /* Its rows come and go on their own; the browser must not pick them to hold the scroll position. */
 .timers-section { display: grid; gap: 0.5rem; }
 .docking-card { gap: 0.5rem; overflow-anchor: none; }
-.docking-device { display: grid; gap: 0.25rem; }
-.docking-device + .docking-device { border-top: 1px solid var(--md-outline-variant); padding-top: 0.75rem; margin-top: 0.25rem; }
 .timers-section h3 { margin: 0; }
 .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 0; }
 .timer-row > div:first-child { display: grid; }
@@ -585,3 +616,25 @@ button.dd-trigger.dd-outlined:focus-visible, button.dd-trigger.dd-box:focus-visi
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.01ms !important; } }
 /* The dialog's own dock sits at the bottom of the screen, not above the mobile nav that the dialog covers. */
 .device-dialog .dock { bottom: 1.5rem; }
+
+/* A group of settings that belong to the row above them (the docking rule's deadline, stay, penalty and devices), shown only while that row is on.
+   Material 3 Expressive's connected list: every setting is a container of its own, 2 px apart, with small corners where they meet; the group's
+   outer corners are large, which the group itself clips to. Hovering a container lays the primary state colour over it, and the group springs in. */
+.subsection { display: grid; gap: 2px; margin: 0.5rem 0 1rem 1rem; border-radius: var(--shape-xl); overflow: hidden; animation: subsection-in 650ms var(--spring-spatial) backwards; transform-origin: top; }
+@keyframes subsection-in { from { opacity: 0; transform: translateY(-0.75rem) scale(0.97); } }
+.subsection .docking-card { display: contents; }
+.subsection > .setting, .subsection .docking-card > .timer-row, .subsection .docking-card > p, .docking-item { padding: 0.875rem 1.25rem; border-radius: var(--shape-sm); background: var(--md-surface-container-high); transition: background-color var(--t-effects), border-radius var(--t-spatial); }
+.subsection > .setting:hover { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-high)); border-radius: var(--shape-md); }
+/* A device in the list: the usual device card, and its docking choice beside it, in one item. */
+.docking-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.625rem 0.75rem; }
+.docking-item > .device { flex: 1 1 20rem; min-width: 0; }
+.subsection .docking-card > p, .subsection .docking-card > .timer-row { margin: 0; }
+/* The first row of the app list sets every app that is shown. */
+.app-table tr.bulk-row td { transition: background-color var(--t-effects); }
+.app-table tr.bulk-row:hover td { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-high)); }
+.app-table tr.bulk-row td:first-child { border-radius: var(--shape-lg) 0 0 var(--shape-lg); }
+.app-table tr.bulk-row td:last-child { border-radius: 0 var(--shape-lg) var(--shape-lg) 0; }
+.app-table tr.bulk-row .bulk-icon { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+@media (max-width: 52rem) { .app-table tr.bulk-row { border-radius: var(--shape-lg); transition: background-color var(--t-effects); } .app-table tr.bulk-row:hover { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-high)); } .app-table tr.bulk-row td, .app-table tr.bulk-row:hover td { background: none; border-radius: 0; } }
+.docking-choice { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.5rem; }
+.docking-choice small { color: var(--md-on-surface-variant); font-weight: 600; font-size: 0.8125rem; }

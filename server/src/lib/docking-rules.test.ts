@@ -16,6 +16,12 @@ describe("shared docking rule", () => {
     expect(rule.params).toEqual({ deadline: "20:30", penalty: { type: "restricted_day" } });
     expect(dockingFromRules([rule])).toEqual({ deadline: "20:30", durationMinutes: 0, penalty: { type: "restricted_day" } });
   });
+  it("writes and reads a rule with no penalty, and describes it", () => {
+    const rule = rulesWithDocking([], { deadline: "20:30", durationMinutes: 0, penalty: { type: "none" } })[0];
+    expect(rule.params).toEqual({ deadline: "20:30", penalty: { type: "none" } });
+    expect(dockingFromRules([rule])).toEqual({ deadline: "20:30", durationMinutes: 0, penalty: { type: "none" } });
+    expect(describeDocking({ deadline: "20:30", durationMinutes: 0, penalty: { type: "none" } })).toBe("Docked at 20:30; no penalty");
+  });
   it("removes the rule and keeps the others, or keeps its place when changed", () => {
     expect(rulesWithDocking(rulesWithDocking([other], cfg), undefined)).toEqual([other]);
     const placed = rulesWithDocking([{ id: "docking", type: "docking", params: {} }, other], FIRST_DOCKING);
@@ -41,8 +47,13 @@ describe("User docking choice", () => {
     expect(userDockingFromRules(user, shared)).toEqual({ kind: "set", config: mine });
     expect(userRulesWithDocking([], { kind: "set", config: cfg }, shared)).toEqual([]);
   });
-  it("cannot switch off what is not there", () => {
-    expect(userRulesWithDocking([], { kind: "off" }, [])).toEqual([]);
+  it("switches off even when there is no shared rule: a disabled rule keeps the place, and reads back as Off", () => {
+    const user = userRulesWithDocking([], { kind: "off" }, []);
+    expect(user).toMatchObject([{ id: "docking", type: "docking", enabled: false }]);
+    expect(userDockingFromRules(user, [])).toEqual({ kind: "off" });
+    // A shared rule switched on afterwards does not reach this User.
+    expect(userDockingFromRules(user, shared)).toEqual({ kind: "off" });
+    expect(dockingFromRules(user)).toBeUndefined();
   });
 });
 

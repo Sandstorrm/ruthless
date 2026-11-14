@@ -21,7 +21,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * A reusable action that any rule can trigger. Known types: subtract_time (SubtractTimeParams), restricted_day (no params; only always-on apps work until the next daily reset). 
+ * A reusable action that any rule can trigger. Known types: subtract_time (SubtractTimeParams), restricted_day (no params; only always-on apps work until the next daily reset), none (no params; a docking rule's penalty that does nothing, so a miss is only logged). 
  *
  * @param type 
  * @param params Free-form object. Its shape depends on the sibling `type`.

@@ -66,7 +66,7 @@ export function deleteUser(db: Db, id: string): boolean {
 function readRow(db: Db, scope: string) {
   const row = db.select().from(policies).where(eq(policies.scope, scope)).get();
   if (!row) return undefined;
-  return { doc: JSON.parse(row.doc) as Record<string, unknown> & { pin?: string }, version: row.version, pinSalt: row.pinSalt };
+  return { doc: JSON.parse(row.doc) as Record<string, unknown> & { pin?: string; pinOff?: boolean }, version: row.version, pinSalt: row.pinSalt };
 }
 
 /** Policy documents including the plain PIN. For the admin side only. */
@@ -117,13 +117,28 @@ export function setUserPolicy(db: Db, userId: string, input: UserPolicyInput): U
  * Users who have their own. Returns false when the User does not exist. Online devices are told to sync.
  */
 export function setPin(db: Db, scope: string, pin: string | null): boolean {
+  // Either way the User is no longer switched off: a PIN of their own is On, none is Default.
   const row = readRow(db, scope);
   if (!row) return false;
-  const { pin: _old, ...rest } = row.doc;
+  const { pin: _old, pinOff: _off, ...rest } = row.doc;
   void _old;
+  void _off;
   const doc = pin === null ? rest : { ...rest, pin };
   if (scope === SHARED) setSharedPolicy(db, doc as SharedPolicyInput);
   else setUserPolicy(db, scope, doc as UserPolicyInput);
+  return true;
+}
+
+/**
+ * Gives a User no PIN at all, even when a shared one exists: their devices get `pinHash: null`. Their own PIN is dropped.
+ * Setting or clearing a PIN afterwards ends it. Returns false when the User does not exist.
+ */
+export function setPinOff(db: Db, userId: string): boolean {
+  const row = readRow(db, userId);
+  if (!row) return false;
+  const { pin: _old, ...rest } = row.doc;
+  void _old;
+  setUserPolicy(db, userId, { ...rest, pinOff: true } as UserPolicyInput);
   return true;
 }
 
@@ -135,12 +150,12 @@ export function buildBundle(db: Db, userId: string): PolicyBundle | undefined {
   const shared = rows.find((r) => r.scope === SHARED)!;
   const own = rows.find((r) => r.scope === userId)!;
   const parse = (r: typeof shared) => {
-    const { pin, ...doc } = JSON.parse(r.doc) as Record<string, unknown> & { pin?: string };
-    return { doc: { ...doc, version: r.version }, pin, salt: r.pinSalt };
+    const { pin, pinOff, ...doc } = JSON.parse(r.doc) as Record<string, unknown> & { pin?: string; pinOff?: boolean };
+    return { doc: { ...doc, version: r.version }, pin, off: pinOff === true, salt: r.pinSalt };
   };
   const s = parse(shared);
   const u = parse(own);
-  const pinSource = u.pin !== undefined ? u : s;
+  const pinSource = u.off ? { pin: undefined, salt: null } : u.pin !== undefined ? u : s;
   return {
     bundleVersion: user.bundleVersion,
     userId,

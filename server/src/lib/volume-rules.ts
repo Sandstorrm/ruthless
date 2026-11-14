@@ -1,6 +1,7 @@
 // How the policy editor's Volume card maps onto a `volume_cap` rule (schema/MERGE.md, RULES.md).
 //
-// Shared policy: at most one cap. A User: Default (follow the shared one), Off (switch it off) or a cap of their own.
+// Shared policy: at most one cap. A User: Default (follow the shared one), Off (switch it off, a disabled rule that also keeps a later
+// shared cap from reaching them) or a cap of their own.
 // Their own cap reuses the shared rule's id, because a User rule replaces the shared rule with the same id, whereas a
 // second rule would only add to it (the smallest value wins). Rules of any other type pass through untouched.
 import type { Rule } from "./merge";
@@ -57,9 +58,9 @@ export function userVolumeFromRules(user: Rule[], shared: Rule[]): UserVolume {
     if (r.type !== TYPE) continue;
     const cap = readCap(r);
     if (!cap) continue;
-    if (r.enabled === false) {
-      if (s) return { kind: "off" };
-    } else if (!sameCap(cap, s?.cap)) {
+    // A disabled cap rule is "Off", with or without a shared cap: with none it holds the place, so a shared cap set later does not reach this User.
+    if (r.enabled === false) return { kind: "off" };
+    else if (!sameCap(cap, s?.cap)) {
       return { kind: "set", cap };
     }
   }
@@ -70,7 +71,7 @@ export function userVolumeFromRules(user: Rule[], shared: Rule[]): UserVolume {
 export function userRulesWithVolume(user: Rule[], choice: UserVolume, shared: Rule[]): Rule[] {
   const s = firstCap(shared);
   const others = user.filter((r) => r.type !== TYPE);
-  if (choice.kind === "off" && s) return [...others, capRule(s.id, s.cap, false)];
+  if (choice.kind === "off") return [...others, capRule(s?.id ?? VOLUME_ID, s?.cap ?? { maxPercent: 60 }, false)];
   if (choice.kind === "set" && !sameCap(choice.cap, s?.cap)) return [...others, capRule(s?.id ?? VOLUME_ID, choice.cap)];
   return others;
 }

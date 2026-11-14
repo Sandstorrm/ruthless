@@ -39,7 +39,11 @@ describe("User volume", () => {
 
   it("writes Off as a disabled copy of the shared rule, and nothing without a shared cap", () => {
     expect(userRulesWithVolume([], { kind: "off" }, shared)).toEqual([cap(60, 40, "volume", false)]);
-    expect(userRulesWithVolume([], { kind: "off" }, [])).toEqual([]);
+    // With no shared cap, Off is still a disabled rule: it reads back as Off, and a cap set later does not reach this User.
+    const alone = userRulesWithVolume([], { kind: "off" }, []);
+    expect(alone).toMatchObject([{ id: "volume", type: "volume_cap", enabled: false }]);
+    expect(userVolumeFromRules(alone, [])).toEqual({ kind: "off" });
+    expect(userVolumeFromRules(alone, shared)).toEqual({ kind: "off" });
   });
 
   it("writes Set under the shared rule's id, and nothing when it matches", () => {

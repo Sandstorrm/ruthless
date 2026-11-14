@@ -561,6 +561,10 @@ export interface components {
              * @description Increments on every edit.
              */
             version: number;
+            /** @description Server side only. This User has no offline PIN, even when a shared PIN exists, so `pinHash` is null for
+             *     their devices. Removed before a policy is sent to a device. Setting the User's own PIN clears it.
+             *      */
+            pinOff?: boolean;
             /** @description Always allowed for this User, even if the shared policy blocks them. */
             whitelist?: string[];
             /** @description Always blocked for this User. Wins over `whitelist` if an app is on both. */
@@ -653,7 +657,8 @@ export interface components {
             headphoneMaxPercent?: number;
         };
         /** @description A reusable action that any rule can trigger. Known types: subtract_time (SubtractTimeParams),
-         *     restricted_day (no params; only always-on apps work until the next daily reset).
+         *     restricted_day (no params; only always-on apps work until the next daily reset), none (no params; a docking
+         *     rule's penalty that does nothing, so a miss is only logged).
          *      */
         Action: {
             type: string;

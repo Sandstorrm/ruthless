@@ -551,6 +551,11 @@ components:
           required: [version]
           properties:
             version: { type: integer, format: int64, description: Increments on every edit. }
+            pinOff:
+              type: boolean
+              description: |
+                Server side only. This User has no offline PIN, even when a shared PIN exists, so `pinHash` is null for
+                their devices. Removed before a policy is sent to a device. Setting the User's own PIN clears it.
             whitelist:
               type: array
               uniqueItems: true
@@ -666,7 +671,8 @@ components:
       type: object
       description: |
         A reusable action that any rule can trigger. Known types: subtract_time (SubtractTimeParams),
-        restricted_day (no params; only always-on apps work until the next daily reset).
+        restricted_day (no params; only always-on apps work until the next daily reset), none (no params; a docking
+        rule's penalty that does nothing, so a miss is only logged).
       required: [type]
       properties:
         type: { type: string }

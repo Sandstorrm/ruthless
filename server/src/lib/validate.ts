@@ -89,6 +89,7 @@ export type SharedPolicyInput = z.infer<typeof sharedPolicyInput>;
 
 export const userPolicyInput = z.strictObject({
   ...commonShape,
+  pinOff: z.boolean().optional(),
   whitelist: appIds.optional(),
   blacklist: appIds.optional(),
 });
