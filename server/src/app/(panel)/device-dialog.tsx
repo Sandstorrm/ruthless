@@ -1,15 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/app/icons";
 import { Modal } from "@/app/confirm-dialog";
+import { SaveBar, Segmented } from "@/app/controls";
+import { ToastProvider, useToast } from "@/app/toast";
 import { DEVICE_ICONS, type DeviceIcon } from "@/lib/device-icons";
 import { ago } from "@/lib/ago";
 import type { DeviceCard } from "@/lib/panel";
 import { ForgetDeviceButton } from "./forget-device-button";
 import { RemoveDeviceButton } from "./remove-device-button";
 import { TypeSignInButton } from "./type-sign-in-button";
+import { UpdateGuardButton } from "./update-guard-button";
 
 /** Whether Quick sign in is switched on, and which of its email and password are saved. */
 export type SignInState = { enabled: boolean; email: boolean; password: boolean };
@@ -29,20 +32,92 @@ const WATCH_PAUSE_MS = 1_500;
 const ICON_LABELS: Record<DeviceIcon, string> = { phone: "Phone", tablet: "Tablet", laptop: "Laptop", desktop: "Desktop" };
 
 /**
- * What opens when a device card is clicked: the live tools for an online device (the app in front, a screenshot, the
- * find-it sound, Quick sign in), and below them what can be changed about the device: its name and icon, which User it
- * belongs to, and removing it. The body is only mounted while the dialog is open, so nothing polls while it is closed.
+ * What opens when a device card is clicked. A header says which device it is and how it is doing. For an online device
+ * there are two tabs: Live (the app in front, a screenshot while watching, find it, Quick sign in) and Settings (name,
+ * type, which User it belongs to, the Guard, removal). An offline device only has Settings. The body is only mounted
+ * while the dialog is open, so nothing polls while it is closed.
+ *
+ * Name, type and User are edits like those of the policy screen: they change a draft, and the unsaved-changes snackbar
+ * saves or discards them together. Closing the dialog drops them. A modal covers the page, and so its snackbars: the dialog has a
+ * dock of its own (a nested ToastProvider), where the save bar and every status message of the dialog appear, as toasts.
  */
-export function DeviceDialog({ device, signIn, open, onClose }: { device: DeviceCard; signIn: SignInState; open: boolean; onClose: () => void }) {
-  const live = device.online && device.removalRequestedAt === null && device.features.includes("current_app");
+export function DeviceDialog({ device: d, signIn, open, onClose }: { device: DeviceCard; signIn: SignInState; open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const live = d.online && d.removalRequestedAt === null && d.features.includes("current_app");
+  const [tab, setTab] = useState<"live" | "settings">("live");
+  const shown = live ? tab : "settings";
+
+  // The draft holds only what was changed; anything missing is what the device has now.
+  const [draft, setDraft] = useState<{ name?: string; icon?: DeviceIcon; userId?: string }>({});
+  const [state, setState] = useState<"idle" | "saving" | "error" | "saved">("idle");
+  const [users, setUsers] = useState<{ id: string; name: string }[] | null>(null);
+  const name = draft.name ?? d.name;
+  const icon = draft.icon ?? d.icon;
+  const userId = draft.userId ?? d.userId;
+  const changed = name.trim() !== d.name || icon !== d.icon || userId !== d.userId;
+  const dirty = changed && state !== "saved";
+
+  const edit = (change: typeof draft) => { setDraft((x) => ({ ...x, ...change })); setState("idle"); };
+  const discard = () => { setDraft({}); setState("idle"); };
+
+  // Closing the dialog drops whatever was not saved; opening it reads the Users.
+  useEffect(() => {
+    if (!open) { setDraft({}); setState("idle"); setTab("live"); return; }
+    let alive = true;
+    void fetch("/api/admin/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((body: { users: { id: string; name: string }[] } | null) => {
+      if (alive) setUsers(body?.users ?? []);
+    });
+    return () => { alive = false; };
+  }, [open]);
+
+  async function save() {
+    if (!name.trim()) return setState("error");
+    setState("saving");
+    const body = { ...(name.trim() !== d.name && { name: name.trim() }), ...(icon !== d.icon && { icon }), ...(userId !== d.userId && { userId }) };
+    const res = await fetch(`/api/admin/devices/${d.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    if (!res?.ok) return setState("error");
+    setState("saved");
+    if (body.userId) {
+      onClose();
+      await flyToNewOwner(d.id, () => router.refresh());
+    } else router.refresh();
+  }
+
+  const facts = [d.osVersion ?? undefined, `Paired ${ago(d.pairedAt)}`, d.online || d.lastSeenAt === null ? undefined : `Seen ${ago(d.lastSeenAt)}`].filter(Boolean).join(" · ");
+  const header = (
+    <>
+      <header className="dd-head">
+        <span className="device-icon"><Icon name={d.icon} /></span>
+        <div className="dd-title">
+          <h2>{d.name}</h2>
+          {open && <span className="meta" suppressHydrationWarning>{facts}</span>}
+        </div>
+        <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+      </header>
+      <div className="dd-chips">
+        <span className={d.docked || d.online ? "chip ok" : "chip"}>{(d.docked || d.online) && <span className="dot" />}{d.docked ? "Docked" : d.online ? "Online" : "Offline"}</span>
+        {d.batteryPercent !== undefined && <span className="chip">{d.batteryPercent}%{d.charging ? " charging" : ""}</span>}
+        {d.outdated && <span className="chip warn">Out of date</span>}
+        {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}
+      </div>
+    </>
+  );
   return (
-    <Modal open={open} title={device.name} onClose={onClose} wide>
+    <Modal open={open} title={d.name} header={header} onClose={onClose} className="device-dialog">
       {open && (
-        <>
-          {live && <LiveSection deviceId={device.id} name={device.name} canScreenshot={device.features.includes("screenshot")} docked={device.docked} signIn={signIn} onClose={onClose} />}
-          <DeviceSettings device={device} onClose={onClose} />
-          <div className="card-actions"><button type="button" className="link" onClick={onClose}>Close</button></div>
-        </>
+        <ToastProvider>
+          {live && (
+            <div className="dd-tabs">
+              <Segmented name={`dd-tab-${d.id}`} label="Device view" value={shown} onChange={setTab} options={[{ value: "live", label: "Live" }, { value: "settings", label: "Settings" }]} />
+            </div>
+          )}
+          <div className="dd-body">
+            {shown === "live"
+              ? <LiveSection deviceId={d.id} name={d.name} canScreenshot={d.features.includes("screenshot")} docked={d.docked} signIn={signIn} onClose={onClose} />
+              : <DeviceSettings device={d} name={name} icon={icon} userId={userId} users={users} onEdit={edit} />}
+          </div>
+          <SaveBar visible={dirty || state === "saving" || state === "error"} status={state === "error" ? "error" : state === "saving" ? "saving" : "dirty"} onDiscard={discard} onSave={save} />
+        </ToastProvider>
       )}
     </Modal>
   );
@@ -53,12 +128,9 @@ function LiveSection({ deviceId, name, canScreenshot, docked, signIn, onClose }:
   /** undefined while the first answer is awaited, null when the tablet could not say. */
   const [current, setCurrent] = useState<Current | null | undefined>(undefined);
   const [shot, setShot] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const toast = useToast();
   const [watching, setWatching] = useState(false);
   const [finding, setFinding] = useState(false);
-  /** What the last Type email or Type password said. */
-  const [typed, setTyped] = useState<{ message: string; ok: boolean } | null>(null);
   const openRef = useRef(true);
   const watchRef = useRef(false);
   const shotRef = useRef<string | null>(null);
@@ -79,12 +151,11 @@ function LiveSection({ deviceId, name, canScreenshot, docked, signIn, onClose }:
   const takeShot = useCallback(async (): Promise<boolean> => {
     const res = await fetch(`/api/admin/devices/${deviceId}/screenshot`, { method: "POST" }).catch(() => null);
     if (!openRef.current) return false;
-    if (!res?.ok) { setError(await why(res, "Could not get a screenshot.")); return false; }
+    if (!res?.ok) { toast(await why(res, "Could not get a screenshot.")); return false; }
     const url = URL.createObjectURL(await res.blob());
     if (shotRef.current) URL.revokeObjectURL(shotRef.current);
     shotRef.current = url;
     setShot(url);
-    setError(null);
     return true;
   }, [deviceId]);
 
@@ -116,37 +187,27 @@ function LiveSection({ deviceId, name, canScreenshot, docked, signIn, onClose }:
     return () => { alive = false; };
   }, [watching, takeShot]);
 
-  async function once() {
-    setBusy(true);
-    await takeShot();
-    setBusy(false);
-  }
-
   async function findIt(stop: boolean) {
     const res = await fetch(`/api/admin/devices/${deviceId}/find-it${stop ? "?stop=1" : ""}`, { method: "POST" }).catch(() => null);
-    if (!res?.ok) return setError(await why(res, "Could not play the sound."));
-    setError(null);
+    if (!res?.ok) return toast(await why(res, "Could not play the sound."));
     findingRef.current = !stop;
     setFinding(!stop);
   }
 
-  const where = current === undefined ? undefined : current === null ? "Not known" : !current.screenOn && current.screenOn !== undefined ? "Screen off" : current.app === null ? "Home screen" : current.label ?? current.app;
+  /** What is in front, or nothing at all while it is loading or the tablet could not say. */
+  const where = !current ? null : !current.screenOn && current.screenOn !== undefined ? "Screen off" : current.app === null ? "Home screen" : current.label ?? current.app;
 
   return (
-    <section className="dialog-section">
-      <p className="live-app">
-        <span className="meta">In front</span>
-        {where === undefined ? <span className="loader" /> : <strong>{where}</strong>}
-        {current?.app && current.label && <span className="meta">{current.app}</span>}
-      </p>
-      <div className="live-shot" aria-live="polite">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {shot ? <img src={shot} alt={`Screenshot of ${name}`} /> : <span>{canScreenshot ? "No screenshot yet." : "Screenshots are not set up on this tablet yet."}</span>}
-      </div>
-      {error && <p className="live-error" role="alert">{error}</p>}
-      <div className="live-actions">
-        <button className="secondary" disabled={busy || watching || !canScreenshot} onClick={once}>{busy ? <span className="loader" /> : <Icon name="camera" />}Screenshot</button>
-        <button className={watching ? "secondary on" : "secondary"} disabled={!canScreenshot} onClick={() => setWatching((w) => !w)}>{watching ? "Stop watching" : "Watch"}</button>
+    <>
+      {where && <strong className="dd-front">{where}</strong>}
+      {shot && (
+        <div className="live-shot" aria-live="polite">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={shot} alt={`Screenshot of ${name}`} />
+        </div>
+      )}
+      <div className="dd-toolbar">
+        <button className={watching ? "secondary on" : "secondary"} disabled={!canScreenshot} title={canScreenshot ? "Show the tablet's screen, refreshed every second or two" : "Screenshots are not set up on this tablet yet"} onClick={() => setWatching((w) => !w)}><Icon name="eye" />{watching ? "Stop watching" : "Watch"}</button>
         <button className={finding ? "secondary on" : "secondary"} onClick={() => findIt(finding)}><Icon name="bell" />{finding ? "Stop sound" : "Find it"}</button>
         {!signIn.enabled && <Link className="secondary" href="/settings#quick-sign-in" onClick={onClose} title="Quick sign in is off. Open Settings to switch it on."><Icon name="keyboard" />Sign in</Link>}
       </div>
@@ -155,135 +216,87 @@ function LiveSection({ deviceId, name, canScreenshot, docked, signIn, onClose }:
           <strong>Quick sign in</strong>
           {docked ? (
             <>
-              <small>Tap into the field on the tablet, then press the button. Use Screenshot to see it first.</small>
-              <div className="live-actions">
-                {signIn.email && <TypeSignInButton deviceId={deviceId} name={name} kind="email" onResult={(message, ok) => setTyped({ message, ok })} />}
-                {signIn.password && <TypeSignInButton deviceId={deviceId} name={name} kind="password" onResult={(message, ok) => setTyped({ message, ok })} />}
+              <small>Tap into the field on the tablet, then press the button. Use Watch to see it first.</small>
+              <div className="dd-toolbar">
+                {signIn.email && <TypeSignInButton deviceId={deviceId} name={name} kind="email" />}
+                {signIn.password && <TypeSignInButton deviceId={deviceId} name={name} kind="password" />}
               </div>
-              {typed && <small className={typed.ok ? "live-ok" : "live-error"} role={typed.ok ? "status" : "alert"}>{typed.message}</small>}
             </>
           ) : (
             <small>Typing needs the tablet in a Dock that is online.</small>
           )}
         </div>
       )}
-    </section>
+    </>
   );
+}
+
+/** Reads the panel again inside a view transition, and holds it until the device's card has landed under its new User (or is gone from this page). */
+async function flyToNewOwner(deviceId: string, refresh: () => void): Promise<void> {
+  const start = (document as Document & { startViewTransition?: (update: () => Promise<void>) => unknown }).startViewTransition?.bind(document);
+  const cardOf = () => document.getElementById(`device-${deviceId}`);
+  const from = cardOf()?.parentElement;
+  const landed = async () => {
+    refresh();
+    for (let waited = 0; waited < 3000; waited += 50) {
+      await new Promise((r) => setTimeout(r, 50));
+      const now = cardOf();
+      if (!now || now.parentElement !== from) return;
+    }
+  };
+  if (!start) return void refresh();
+  // One frame for the dialog to close, so it is not in the picture that gets animated.
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  start(landed);
 }
 
 type Say = { message: string; ok: boolean } | null;
 
-/** Rename, icon, move to another User, the facts about the device, and removal. Messages show inside the dialog: a toast would sit behind it. */
-function DeviceSettings({ device: d, onClose }: { device: DeviceCard; onClose: () => void }) {
-  const router = useRouter();
-  const [name, setName] = useState(d.name);
-  const [icon, setIcon] = useState<DeviceIcon>(d.icon);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<Say>(null);
-  const [users, setUsers] = useState<{ id: string; name: string }[] | null>(null);
-  const [target, setTarget] = useState("");
-  const [moving, setMoving] = useState(false);
-  const [moved, setMoved] = useState<Say>(null);
-
-  useEffect(() => {
-    let alive = true;
-    void fetch("/api/admin/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((body: { users: { id: string; name: string }[] } | null) => {
-      if (alive) setUsers(body?.users ?? []);
-    });
-    return () => { alive = false; };
-  }, []);
-
-  const owner = users?.find((u) => u.id === d.userId);
-  const others = (users ?? []).filter((u) => u.id !== d.userId);
-  const changed = name.trim() !== d.name || icon !== d.icon;
-  const to = others.find((u) => u.id === target) ?? others[0];
-
-  const patch = async (body: Record<string, string>): Promise<Say> => {
-    const res = await fetch(`/api/admin/devices/${d.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-    if (res?.ok) return { message: "", ok: true };
-    const { error } = (await res?.json().catch(() => ({}))) as { error?: string };
-    return { message: error === "unknown_user" ? "That User no longer exists." : error === "not_found" ? "This device is gone." : "Could not save that.", ok: false };
-  };
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (!changed || !name.trim()) return;
-    setSaving(true);
-    const r = await patch({ ...(name.trim() !== d.name && { name: name.trim() }), ...(icon !== d.icon && { icon }) });
-    setSaving(false);
-    setSaved(r?.ok ? { message: "Saved.", ok: true } : r);
-    if (r?.ok) router.refresh();
-  }
-
-  async function move() {
-    if (!to) return;
-    setMoving(true);
-    const r = await patch({ userId: to.id });
-    setMoving(false);
-    if (r?.ok) {
-      router.refresh();
-      onClose();
-    } else setMoved(r);
-  }
-
-  const facts: [string, string][] = [
-    ["User", owner?.name ?? "..."],
-    ["Status", d.docked ? "Docked" : d.online ? "Online" : d.lastSeenAt === null ? "Not seen yet" : `Offline, seen ${ago(d.lastSeenAt)}`],
-    ...(d.batteryPercent !== undefined ? [["Battery", `${d.batteryPercent}%${d.charging ? ", charging" : ""}`] as [string, string]] : []),
-    ...(d.osVersion ? [["Android", d.osVersion] as [string, string]] : []),
-    ...(d.version !== null ? [["Guard", `v${d.version}${d.outdated && d.latestVersion !== null ? `, v${d.latestVersion} is available` : ""}`] as [string, string]] : []),
-    ["Paired", ago(d.pairedAt)],
-  ];
+/** The rows of the Settings tab. Name, type and User only edit the draft (see DeviceDialog); the Guard update and removal act at once. */
+function DeviceSettings({ device: d, name, icon, userId, users, onEdit }: {
+  device: DeviceCard; name: string; icon: DeviceIcon; userId: string; users: { id: string; name: string }[] | null;
+  onEdit: (change: { name?: string; icon?: DeviceIcon; userId?: string }) => void;
+}) {
+  const canUpdate = d.outdated && d.latestVersion !== null && d.removalRequestedAt === null;
 
   return (
-    <section className="dialog-section">
-      <h3>Device</h3>
-      <form className="device-edit" onSubmit={save}>
-        <label className="field"><input value={name} onChange={(e) => { setName(e.target.value); setSaved(null); }} placeholder=" " maxLength={100} required autoComplete="off" /><span>Name</span></label>
-        <div className="device-kinds" role="radiogroup" aria-label="Device kind">
-          {DEVICE_ICONS.map((k) => (
-            <label key={k} className="device-kind">
-              <input type="radio" name={`kind-${d.id}`} value={k} checked={icon === k} onChange={() => { setIcon(k); setSaved(null); }} />
-              <span><Icon name={k} />{ICON_LABELS[k]}</span>
-            </label>
-          ))}
+    <>
+      <div className="dd-rows">
+        <div className="dd-row dd-name">
+          <label className="field"><input value={name} onChange={(e) => onEdit({ name: e.target.value })} placeholder=" " maxLength={100} required autoComplete="off" /><span>Name</span></label>
         </div>
-        <div className="card-actions">
-          {saved && <small className={saved.ok ? "live-ok" : "live-error"} role={saved.ok ? "status" : "alert"}>{saved.message}</small>}
-          <button disabled={!changed || !name.trim() || saving}>{saving && <span className="loader" />}Save</button>
-        </div>
-      </form>
 
-      <div className="device-move">
-        <strong>Move to another User</strong>
-        {users === null ? <span className="loader" /> : others.length === 0 ? (
-          <small className="muted">There is no other User. Add one on Home first.</small>
-        ) : (
-          <>
-            <div className="move-row">
-              <label className="field select-field">
-                <select value={to?.id ?? ""} onChange={(e) => { setTarget(e.target.value); setMoved(null); }}>
-                  {others.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                </select>
-                <span>User</span>
-              </label>
-              <button type="button" className="secondary" disabled={moving} onClick={move}>{moving ? <span className="loader" /> : <Icon name="swap" />}Move</button>
-            </div>
-            <small className="muted">It follows {to?.name}&apos;s policy from now on, and its logs move with it. {d.online ? "It reconnects by itself." : "It picks that up when it reconnects."}</small>
-            {moved && <small className="live-error" role="alert">{moved.message}</small>}
-          </>
-        )}
+        <div className="dd-row">
+          <div className="dd-label"><strong>Type</strong></div>
+          <select className="dd-select" aria-label="Device type" value={icon} onChange={(e) => onEdit({ icon: e.target.value as DeviceIcon })}>
+            {DEVICE_ICONS.map((k) => <option key={k} value={k}>{ICON_LABELS[k]}</option>)}
+          </select>
+        </div>
+
+        <div className="dd-row">
+          <div className="dd-label"><strong>User</strong><small>Changing it moves the device and its logs.</small></div>
+          {users === null ? <span className="loader" /> : (
+            <select className="dd-select" aria-label="User" value={userId} onChange={(e) => onEdit({ userId: e.target.value })}>
+              {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          )}
+        </div>
+
+        <div className="dd-row">
+          <div className="dd-label"><strong>Guard</strong><small>{d.version !== null ? `v${d.version}${d.outdated && d.latestVersion !== null ? `, v${d.latestVersion} is available` : ", up to date"}` : "Version not known"}</small></div>
+          {canUpdate && <UpdateGuardButton deviceId={d.id} name={d.name} version={d.latestVersion!} />}
+        </div>
       </div>
 
-      <dl className="device-facts">
-        {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd suppressHydrationWarning>{v}</dd></div>)}
-      </dl>
-
-      <div className="device-danger">
+      <div className="dd-row dd-danger">
+        <div className="dd-label">
+          <strong>{d.removalRequestedAt !== null ? "Removal pending" : "Remove device"}</strong>
+          <small>{d.removalRequestedAt !== null ? "Waiting for it to remove its Guard." : "Its Guard uninstalls itself and the device leaves this User. Logs stay."}</small>
+        </div>
         {d.removalRequestedAt !== null
-          ? <><small className="muted">Waiting for this device to remove its Guard.</small><ForgetDeviceButton deviceId={d.id} name={d.name} /></>
-          : <RemoveDeviceButton deviceId={d.id} name={d.name} online={d.online} label="Remove device" />}
+          ? <ForgetDeviceButton deviceId={d.id} name={d.name} />
+          : <RemoveDeviceButton deviceId={d.id} name={d.name} online={d.online} label="Remove" />}
       </div>
-    </section>
+    </>
   );
 }

@@ -82,12 +82,12 @@ export function SaveBar(props: SaveBarProps) {
   }, [props.visible]);
   if (!slot || (!props.visible && !present)) return null;
   const { status, onDiscard, onSave } = last.current;
-  return createPortal(
+  const bar = (
     <Snackbar sticky leaving={!props.visible} role="region" aria-label="Unsaved changes">
       <span className="grow">{status === "error" ? <span className="error">Could not save.</span> : status === "saving" ? "Saving…" : "Unsaved changes"}</span>
       <button className="link" onClick={onDiscard} disabled={status === "saving"}>Discard</button>
       <button onClick={onSave} disabled={status === "saving"}>Save</button>
-    </Snackbar>,
-    slot,
+    </Snackbar>
   );
+  return createPortal(bar, slot);
 }

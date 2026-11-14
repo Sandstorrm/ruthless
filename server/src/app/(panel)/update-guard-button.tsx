@@ -9,9 +9,10 @@ const WHY: Record<string, string> = {
   no_apk: "The Server has no Guard APK to hand out.",
 };
 
-/** Pushes the hosted Guard APK to one online device now. The Server also does this by itself every minute. */
+/** Pushes the hosted Guard APK to one device now. The Server also does this by itself every minute. What happens is said in a toast, offline included. */
 export function UpdateGuardButton({ deviceId, name, version }: { deviceId: string; name: string; version: number }) {
   const toast = useToast();
+  const say = (message: string) => toast(message);
   const [busy, setBusy] = useState(false);
 
   async function update() {
@@ -20,7 +21,7 @@ export function UpdateGuardButton({ deviceId, name, version }: { deviceId: strin
     if (!res?.ok) {
       setBusy(false);
       const { error } = (await res?.json().catch(() => ({}))) as { error?: string };
-      return toast((error && WHY[error]) || "Could not ask the device to update.");
+      return say((error && WHY[error]) || "Could not ask the device to update.");
     }
     const { commandId } = (await res.json()) as { commandId: string };
     // The Guard acks as soon as the file is checked, then installs; follow that ack for a minute.
@@ -31,15 +32,15 @@ export function UpdateGuardButton({ deviceId, name, version }: { deviceId: strin
       const c = ((await list.json()) as { commands: { id: string; status: string; detail: string | null }[] }).commands.find((x) => x.id === commandId);
       if (!c || c.status === "pending") continue;
       setBusy(false);
-      return toast(c.status === "done" ? `${name} is installing Guard v${version}.` : c.detail ?? `${name} did not update.`);
+      return say(c.status === "done" ? `${name} is installing Guard v${version}.` : c.detail ?? `${name} did not update.`);
     }
     setBusy(false);
-    toast(`${name} did not answer in time.`);
+    say(`${name} did not answer in time.`);
   }
 
   return (
     <button className="secondary" disabled={busy} onClick={update}>
-      {busy ? <span className="loader" /> : <Icon name="download" />}Update to v{version}
+      {busy ? <span className="loader" /> : <Icon name="download" />}Update
     </button>
   );
 }

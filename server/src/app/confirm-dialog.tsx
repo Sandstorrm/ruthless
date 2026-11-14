@@ -2,7 +2,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /** A modal sheet. The native <dialog> gives focus trapping and Escape for free. */
-export function Modal({ open, title, children, onClose, wide }: { open: boolean; title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
+export function Modal({ open, title, header, children, onClose, wide, className }: { className?: string; open: boolean; title: string; /** Replaces the plain heading, for a dialog with a header of its own. `title` still names the dialog. */ header?: ReactNode; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -11,8 +11,8 @@ export function Modal({ open, title, children, onClose, wide }: { open: boolean;
     if (!open && dialog.open) dialog.close();
   }, [open]);
   return (
-    <dialog ref={ref} className={wide ? "wide" : undefined} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
-      <h2>{title}</h2>
+    <dialog ref={ref} aria-label={header ? title : undefined} className={[wide && "wide", className].filter(Boolean).join(" ") || undefined} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+      {header ?? <h2>{title}</h2>}
       {children}
     </dialog>
   );

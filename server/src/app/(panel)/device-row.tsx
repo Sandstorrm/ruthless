@@ -4,7 +4,6 @@ import { ago } from "@/lib/ago";
 import type { DeviceCard } from "@/lib/panel";
 import { DeviceDialog, type SignInState } from "./device-dialog";
 import { DeviceTile } from "./device-tile";
-import { UpdateGuardButton } from "./update-guard-button";
 
 /**
  * A device of a User, wherever one is listed. The whole card opens the device dialog (live tools, rename, move, remove).
@@ -21,6 +20,7 @@ export function DeviceRow({ device: d, detail, signIn }: { device: DeviceCard; d
   return (
     <DeviceTile
       clickable
+      deviceId={d.id}
       icon={d.icon}
       name={<button type="button" className="device-open" onClick={() => setOpen(true)} title="Live view, rename, move or remove this device">{d.name}</button>}
       meta={meta}
@@ -31,7 +31,6 @@ export function DeviceRow({ device: d, detail, signIn }: { device: DeviceCard; d
           <span className={d.docked || d.online ? "chip ok" : "chip"}>{(d.docked || d.online) && <span className="dot" />}{d.docked ? "Docked" : d.online ? "Online" : "Offline"}</span>
         </>
       }
-      actions={d.outdated && d.online && d.latestVersion !== null && d.removalRequestedAt === null ? <UpdateGuardButton deviceId={d.id} name={d.name} version={d.latestVersion} /> : undefined}
       dialog={<DeviceDialog device={d} signIn={signIn ?? { enabled: true, email: false, password: false }} open={open} onClose={() => setOpen(false)} />}
     />
   );

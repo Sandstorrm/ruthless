@@ -166,7 +166,7 @@ form { display: grid; gap: 0.75rem; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
 .card { display: grid; align-content: start; gap: 0.75rem; padding: 1.5rem; border-radius: var(--shape-xxl); background: var(--md-surface-container); transition: border-radius var(--t-spatial), background-color var(--t-effects); }
 .cards:has(> .card:only-child) { grid-template-columns: minmax(0, 36rem); } /* One User: a roomy card, not a narrow one in an empty row. */
-.cards .card:hover { border-radius: var(--shape-xxxl) var(--shape-xxl) var(--shape-xxxl) var(--shape-xxl); }
+.cards .card:hover:not(:has(.device:hover, dialog:hover)) { border-radius: var(--shape-xxxl) var(--shape-xxl) var(--shape-xxxl) var(--shape-xxl); }
 .card h2 { margin: 0; }
 /* Cards that follow each other in one section (not the Home grid, which has its own gap) keep a gap. */
 :not(.cards) > .card + .card { margin-top: 1rem; }
@@ -182,7 +182,7 @@ form { display: grid; gap: 0.75rem; }
 .avatar { position: relative; display: grid; place-items: center; flex: none; width: 4rem; height: 4rem; color: var(--avatar-fg, var(--md-on-primary)); }
 .avatar svg { position: absolute; inset: 0; fill: var(--avatar-bg, var(--md-primary)); transition: rotate 900ms var(--spring-spatial); }
 .avatar span { position: relative; font-weight: 800; font-stretch: 125%; font-size: 1.625rem; }
-.card:hover .avatar svg, .hero:hover .avatar svg { rotate: 40deg; }
+.card:hover:not(:has(.device:hover, dialog:hover)) .avatar svg, .hero:hover .avatar svg { rotate: 40deg; }
 .app-icon { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; clip-path: polygon(100.0% 50.0%,99.6% 56.5%,98.3% 62.9%,96.2% 69.1%,93.3% 75.0%,89.7% 80.4%,85.4% 85.4%,80.4% 89.7%,75.0% 93.3%,69.1% 96.2%,62.9% 98.3%,56.5% 99.6%,50.0% 100.0%,43.5% 99.6%,37.1% 98.3%,30.9% 96.2%,25.0% 93.3%,19.6% 89.7%,14.6% 85.4%,10.3% 80.4%,6.7% 75.0%,3.8% 69.1%,1.7% 62.9%,0.4% 56.5%,0.0% 50.0%,0.4% 43.5%,1.7% 37.1%,3.8% 30.9%,6.7% 25.0%,10.3% 19.6%,14.6% 14.6%,19.6% 10.3%,25.0% 6.7%,30.9% 3.8%,37.1% 1.7%,43.5% 0.4%,50.0% 0.0%,56.5% 0.4%,62.9% 1.7%,69.1% 3.8%,75.0% 6.7%,80.4% 10.3%,85.4% 14.6%,89.7% 19.6%,93.3% 25.0%,96.2% 30.9%,98.3% 37.1%,99.6% 43.5%); background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); font-weight: 800; transition: clip-path 600ms var(--spring-spatial), rotate 600ms var(--spring-spatial); }
 tr:hover .app-icon, .app-icon:hover { clip-path: var(--shape); rotate: var(--tilt); }
 .devices { display: grid; gap: 0.5rem; }
@@ -190,9 +190,17 @@ tr:hover .app-icon, .app-icon:hover { clip-path: var(--shape); rotate: var(--til
 .device .icon { color: var(--md-on-surface-variant); }
 .device { position: relative; }
 /* A card that opens something: the name is a real button, and its click area is stretched over the whole card. Buttons in .device-side sit above it. */
-.device.clickable { transition: background-color var(--t-effects); }
-.device.clickable:hover { background: color-mix(in srgb, var(--md-surface) 92%, var(--md-primary) 8%); }
+.device.clickable { transition: background-color var(--t-effects), color var(--t-effects), border-radius var(--t-spatial), transform var(--t-spatial), box-shadow var(--t-effects); }
+/* Hover is expressive: the card lifts and its corners morph unevenly, it fills with the primary colour, and the icon bubble inverts, tips and grows. */
+.device.clickable:hover, .card[data-tone] .device.clickable:hover { background: var(--md-primary); color: var(--md-on-primary); border-radius: var(--shape-xxl) var(--shape-lg) var(--shape-xxl) var(--shape-lg); transform: translateY(-2px) scale(1.012); box-shadow: 0 8px 20px rgb(0 0 0 / 0.28); }
+.device.clickable:hover .meta, .card[data-tone] .device.clickable:hover .meta { color: color-mix(in srgb, var(--md-on-primary) 80%, transparent); }
+.device.clickable .device-icon { transition: background-color var(--t-effects), color var(--t-effects), border-radius var(--t-spatial), rotate var(--t-spatial), scale var(--t-spatial); }
+.device.clickable:hover .device-icon { background: var(--md-on-primary); color: var(--md-primary); border-radius: var(--shape-md); rotate: -10deg; scale: 1.14; }
+.device.clickable:hover .device-icon .icon { color: inherit; }
+.device.clickable:active { transform: scale(0.985); box-shadow: none; }
 button.device-open { position: static; display: inline; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-weight: 700; letter-spacing: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; transform: none; transition: none; }
+/* The global button press (scale, round corners) must not reach this one: its ::after is the click area of the whole card, and shrinking it under the cursor would turn the click into a miss. */
+button.device-open:hover:not(:disabled), button.device-open:active:not(:disabled) { transform: none; border-radius: 0; }
 button.device-open::before { display: none; }
 button.device-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--shape-xl); cursor: pointer; }
 button.device-open:focus-visible { outline: none; }
@@ -429,7 +437,7 @@ tr.tamper details.raw summary { color: inherit; }
 .cards .card .card-actions { position: relative; z-index: 1; cursor: auto; }
 .card-head h2 { flex: 1; min-width: 0; }
 .open-hint { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: color-mix(in srgb, currentColor 14%, transparent); transition: transform var(--t-spatial), border-radius var(--t-spatial), background-color var(--t-effects); }
-.card:hover .open-hint { transform: translateX(4px) rotate(-8deg); border-radius: var(--shape-md); background: color-mix(in srgb, currentColor 24%, transparent); }
+.card:hover:not(:has(.device:hover, dialog:hover)) .open-hint { transform: translateX(4px) rotate(-8deg); border-radius: var(--shape-md); background: color-mix(in srgb, currentColor 24%, transparent); }
 
 .device-kind input:disabled, .swatch input:disabled { opacity: 0; }
 
@@ -535,19 +543,42 @@ button.secondary.on, .card[data-tone] dialog button.secondary.on { background: v
 .live-ok { color: var(--md-primary); }
 .live-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 
-/* The device dialog: live tools on top, then what can be changed. */
-.dialog-section { display: grid; gap: 1rem; }
-.dialog-section + .dialog-section { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--md-outline-variant); }
-.dialog-section h3 { margin: 0; font-size: 1rem; }
-.dialog-section .live-app, .dialog-section .live-actions { margin: 0; }
-.dialog-section .live-signin { margin-top: 0; }
-.device-edit { display: grid; gap: 0.75rem; }
-dialog .device-edit .card-actions { margin-top: 0; }
-.device-move { display: grid; gap: 0.5rem; }
-.move-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.move-row .field { flex: 1 1 12rem; min-width: 0; }
-.device-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem 1rem; margin: 0; }
-.device-facts div { display: grid; }
-.device-facts dt { font-size: 0.75rem; color: var(--md-on-surface-variant); }
-.device-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.device-danger { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+/* The device dialog: a header with the device and its state, tabs for Live and Settings, rows in the settings. */
+dialog.device-dialog { width: min(36rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); padding: 0; flex-direction: column; overflow: hidden; }
+dialog.device-dialog[open] { display: flex; }
+.dd-head { display: flex; align-items: center; gap: 0.875rem; padding: 1.25rem 1rem 0.75rem 1.5rem; }
+.dd-title { flex: 1; min-width: 0; display: grid; }
+dialog .dd-title h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+.dd-title .meta { color: var(--md-on-surface-variant); font-size: 0.8125rem; }
+.dd-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 1.5rem; }
+.dd-tabs { padding: 1rem 1.5rem 0; }
+.dd-tabs .segmented { display: flex; width: 100%; }
+.dd-tabs .segmented label { flex: 1; }
+.dd-tabs .segmented span { width: 100%; justify-content: center; }
+.dd-body { flex: 1; overflow-y: auto; padding: 1rem 1.5rem 1.5rem; display: grid; align-content: start; gap: 1rem; }
+.dd-front { overflow-wrap: anywhere; }
+.dd-body .live-shot { min-height: 0; padding: 0; }
+.dd-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.dd-toolbar > * { flex: 1 1 auto; }
+.dd-toolbar button, .dd-toolbar a.secondary { height: 2.5rem; padding: 0 1rem; font-size: 0.9375rem; }
+.dd-body .live-signin { margin-top: 0; padding-top: 0; border-top: 0; }
+.dd-rows { display: grid; border-radius: var(--shape-xl); background: var(--md-surface-container); overflow: hidden; }
+.dd-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.875rem 1rem; }
+.dd-label { display: grid; min-width: 0; flex: 1 1 9rem; }
+.dd-label small { color: var(--md-on-surface-variant); }
+.dd-row button { height: 2.5rem; padding: 0 1rem; font-size: 0.9375rem; }
+.dd-name { flex-wrap: nowrap; }
+.dd-name .field { flex: 1; }
+.dd-name .field input:not([type=checkbox]):not([type=radio]) { background: var(--md-surface-container-highest); }
+.dd-select { height: 2.5rem; max-width: 100%; padding: 0 1rem; border: 0; border-radius: 1.25rem; background: var(--md-surface-container-highest); color: inherit; font: inherit; font-size: 0.9375rem; }
+.dd-note { padding: 0 1rem 0.75rem; margin: 0; font-size: 0.8125rem; color: var(--md-on-surface-variant); }
+.dd-note.live-error { color: var(--md-error); }
+.dd-note.live-ok { color: var(--md-primary); }
+.dd-danger { margin-top: 0.5rem; background: color-mix(in srgb, var(--md-error-container) 40%, transparent); border-radius: var(--shape-xl); }
+
+/* A device moved to another User flies between their cards (view transition named per device, see DeviceTile). The rest of the page only cross-fades. */
+::view-transition-group(*) { animation-duration: 650ms; animation-timing-function: var(--spring-spatial); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 250ms; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.01ms !important; } }
+/* The dialog's own dock sits at the bottom of the screen, not above the mobile nav that the dialog covers. */
+.device-dialog .dock { bottom: 1.5rem; }
