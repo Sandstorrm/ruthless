@@ -61,7 +61,7 @@ fun mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePolicy {
         alwaysOnApps = user.alwaysOnApps ?: shared.alwaysOnApps ?: emptySet(),
         appSettings = (shared.appSettings ?: emptyMap()) + (user.appSettings ?: emptyMap()),
         dailyResetTime = user.dailyResetTime ?: shared.dailyResetTime ?: "04:00",
-        playStoreEnabled = user.playStoreEnabled ?: shared.playStoreEnabled ?: false,
+        playStoreEnabled = user.playStoreEnabled ?: shared.playStoreEnabled ?: true,
         restrictions = EffectiveRestrictions(
             blockFactoryReset = u?.blockFactoryReset ?: s?.blockFactoryReset ?: d.blockFactoryReset,
             blockSafeMode = u?.blockSafeMode ?: s?.blockSafeMode ?: d.blockSafeMode,

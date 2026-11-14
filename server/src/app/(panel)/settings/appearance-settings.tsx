@@ -28,8 +28,8 @@ function useDark(mode: Mode): boolean {
 }
 
 /** A tile showing the palette a seed would make: primary, secondary and tertiary on the primary container. */
-function PreviewTile({ seed, style, dark, selected }: { seed: string; style: StyleName; dark: boolean; selected: boolean }) {
-  const [primary, secondary, tertiary, container] = previewColors({ seed, style }, dark);
+function PreviewTile({ seed, style, neutral, dark, selected }: { seed: string; style: StyleName; neutral?: "source"; dark: boolean; selected: boolean }) {
+  const [primary, secondary, tertiary, container] = previewColors({ seed, style, neutral }, dark);
   return (
     <span className="tile" data-selected={selected} style={{ "--p": primary, "--s": secondary, "--t": tertiary, "--c": container } as React.CSSProperties}>
       <i /><i /><i />
@@ -45,7 +45,7 @@ export function AppearanceSettings({ initial }: { initial: Theme }) {
     setTheme(next);
     apply(next);
   };
-  const isPreset = PRESET_SEEDS.some((p) => p.seed === theme.seed);
+  const isPreset = PRESET_SEEDS.some((p) => p.seed === theme.seed && p.neutral === theme.neutral);
   const dark = useDark(theme.mode);
 
   return (
@@ -67,15 +67,18 @@ export function AppearanceSettings({ initial }: { initial: Theme }) {
       <div>
         <strong>Color</strong>
         <div className="swatches" role="radiogroup" aria-label="Seed color">
-          {PRESET_SEEDS.map((p) => (
-            <label key={p.seed} className="swatch">
-              <input type="radio" name="seed" value={p.seed} checked={theme.seed === p.seed} onChange={() => change({ seed: p.seed })} />
-              <PreviewTile seed={p.seed} style={theme.style} dark={dark} selected={theme.seed === p.seed} />
+          {PRESET_SEEDS.map((p) => {
+            const selected = theme.seed === p.seed && theme.neutral === p.neutral;
+            return (
+            <label key={p.name} className="swatch">
+              <input type="radio" name="seed" value={p.name} checked={selected} onChange={() => change({ seed: p.seed, neutral: p.neutral })} />
+              <PreviewTile seed={p.seed} style={theme.style} neutral={p.neutral} dark={dark} selected={selected} />
               <small>{p.name}</small>
             </label>
-          ))}
+            );
+          })}
           <label className="swatch custom" data-selected={!isPreset}>
-            <input type="color" value={theme.seed} onChange={(e) => change({ seed: e.target.value })} aria-label="Custom color" />
+            <input type="color" value={theme.seed} onChange={(e) => change({ seed: e.target.value, neutral: undefined })} aria-label="Custom color" />
             {isPreset ? <span className="tile rainbow"><Icon name="plus" /></span> : <PreviewTile seed={theme.seed} style={theme.style} dark={dark} selected />}
             <small>Custom</small>
           </label>

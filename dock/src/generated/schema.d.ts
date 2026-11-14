@@ -523,7 +523,7 @@ export interface components {
             };
             /** @description When daily counters reset. Default 04:00. */
             dailyResetTime?: string;
-            /** @description Keep the Play Store unhidden regardless of docking. Default false. */
+            /** @description Keep the Play Store unhidden regardless of docking. Default true; false hides it except while docked with the screen off (the panel calls this Disable Play Store). */
             playStoreEnabled?: boolean;
             restrictions?: components["schemas"]["Restrictions"];
             /** @description Merged by `id`; a User rule replaces the shared rule with the same id. */

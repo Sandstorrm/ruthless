@@ -1,23 +1,26 @@
 "use client";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 
-const STORAGE_KEY = "ruthless.appColumns";
-/** Narrowest each column may get, in px: App, Access (raised to what its buttons need), Timers. */
-const MIN_PX = [140, 280, 110];
+/** Where a table keeps its widths, how narrow each column may get (px), and which columns must stay as wide as their contents (the element found by `selector`, plus 32 px). */
+export interface ColumnOptions {
+  storageKey: string;
+  mins: number[];
+  fit?: { column: number; selector: string }[];
+}
 
-function readSaved(count: number): number[] | null {
+function readSaved(key: string, count: number): number[] | null {
   try {
-    const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    const v = JSON.parse(localStorage.getItem(key) ?? "null");
     return Array.isArray(v) && v.length === count && v.every((n) => typeof n === "number" && n > 0.02) ? v : null;
   } catch {
     return null;
   }
 }
 
-function save(cols: number[] | null) {
+function save(key: string, cols: number[] | null) {
   try {
-    if (cols) localStorage.setItem(STORAGE_KEY, JSON.stringify(cols));
-    else localStorage.removeItem(STORAGE_KEY);
+    if (cols) localStorage.setItem(key, JSON.stringify(cols));
+    else localStorage.removeItem(key);
   } catch {
     /* Storage can be blocked; the widths then last until the page is left. */
   }
@@ -27,17 +30,18 @@ function save(cols: number[] | null) {
  * Column widths the user can drag, kept as shares of the table so they follow the window.
  * `null` means the table lays itself out. Only the wide layout uses them: narrow screens turn rows into cards.
  */
-export function useResizableColumns(table: RefObject<HTMLTableElement | null>, count: number) {
+export function useResizableColumns(table: RefObject<HTMLTableElement | null>, { storageKey, mins: minPx, fit }: ColumnOptions) {
+  const count = minPx.length;
   const [cols, setCols] = useState<number[] | null>(null);
   const live = useRef<number[] | null>(null);
   /** Where the drag in progress began. A ref, because every render makes new handlers. */
   const drag = useRef<{ x: number; widths: number[] }>({ x: 0, widths: [] });
 
   useEffect(() => {
-    const saved = readSaved(count);
+    const saved = readSaved(storageKey, count);
     live.current = saved;
     setCols(saved);
-  }, [count]);
+  }, [storageKey, count]);
 
   function apply(next: number[] | null) {
     live.current = next;
@@ -51,9 +55,11 @@ export function useResizableColumns(table: RefObject<HTMLTableElement | null>, c
     const heads = [...el.querySelectorAll("thead th")] as HTMLElement[];
     const px = start ?? heads.map((h) => h.getBoundingClientRect().width);
     const total = px.reduce((a, b) => a + b, 0);
-    const needed = el.querySelector<HTMLElement>(".c-choice .segmented");
-    const mins = MIN_PX.slice(0, count);
-    if (needed) mins[1] = Math.max(mins[1], needed.scrollWidth + 32);
+    const mins = minPx.slice();
+    for (const { column, selector } of fit ?? []) {
+      const needed = el.querySelector<HTMLElement>(selector);
+      if (needed) mins[column] = Math.max(mins[column], needed.scrollWidth + 32);
+    }
     const pair = px[i] + px[i + 1];
     const left = Math.min(Math.max(px[i] + dx, mins[i]), pair - mins[i + 1]);
     const next = px.slice();
@@ -66,7 +72,7 @@ export function useResizableColumns(table: RefObject<HTMLTableElement | null>, c
 
   function reset() {
     apply(null);
-    save(null);
+    save(storageKey, null);
   }
 
   function grip(i: number) {
@@ -83,7 +89,7 @@ export function useResizableColumns(table: RefObject<HTMLTableElement | null>, c
       onPointerUp(e: PointerEvent<HTMLElement>) {
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
           e.currentTarget.releasePointerCapture(e.pointerId);
-          save(live.current);
+          save(storageKey, live.current);
         }
       },
       onDoubleClick: reset,
@@ -92,7 +98,7 @@ export function useResizableColumns(table: RefObject<HTMLTableElement | null>, c
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
           e.preventDefault();
           nudge(i, e.key === "ArrowLeft" ? -step : step);
-          save(live.current);
+          save(storageKey, live.current);
         } else if (e.key === "Escape" || e.key === "Home") {
           reset();
         }

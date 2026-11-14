@@ -56,7 +56,7 @@ export function mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePo
     alwaysOnApps: user.alwaysOnApps ?? shared.alwaysOnApps ?? [],
     appSettings: { ...shared.appSettings, ...user.appSettings },
     dailyResetTime: user.dailyResetTime ?? shared.dailyResetTime ?? "04:00",
-    playStoreEnabled: user.playStoreEnabled ?? shared.playStoreEnabled ?? false,
+    playStoreEnabled: user.playStoreEnabled ?? shared.playStoreEnabled ?? true,
     restrictions: { ...RESTRICTION_DEFAULTS, ...shared.restrictions, ...user.restrictions },
     rules: mergeRules(shared.rules, user.rules),
   };

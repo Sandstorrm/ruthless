@@ -505,7 +505,7 @@ components:
         playStoreEnabled:
           type: boolean
           x-capability: play_store_toggle
-          description: Keep the Play Store unhidden regardless of docking. Default false.
+          description: Keep the Play Store unhidden regardless of docking. Default true; false hides it except while docked with the screen off (the panel calls this Disable Play Store).
         restrictions:
           $ref: "#/components/schemas/Restrictions"
         rules:

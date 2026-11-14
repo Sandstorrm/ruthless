@@ -1,6 +1,6 @@
 // The panel's color theme, shared by the server (first paint, from a cookie) and the Settings page (live preview).
 // Colors are the Material 3 roles generated from one seed color with material-color-utilities.
-import { argbFromHex, hexFromArgb, Hct, MaterialDynamicColors as M, SchemeExpressive, SchemeFruitSalad, SchemeTonalSpot, SchemeVibrant, TonalPalette, type DynamicScheme } from "@material/material-color-utilities";
+import { argbFromHex, DynamicScheme, hexFromArgb, Hct, MaterialDynamicColors as M, SchemeExpressive, SchemeFruitSalad, SchemeTonalSpot, SchemeVibrant, TonalPalette } from "@material/material-color-utilities";
 
 export const THEME_COOKIE = "ruthless-theme";
 
@@ -20,11 +20,14 @@ export interface Theme {
   mode: Mode;
   seed: string;
   style: StyleName;
+  /** Where the page background and surfaces get their hue. Left out: from the picked color. `source`: from Expressive's own rotated source hue, which is how every color looked before surfaces followed the picked one (green gave navy). */
+  neutral?: "source";
 }
 
 export const DEFAULT_THEME: Theme = { mode: "system", seed: "#6750a4", style: "expressive" };
 
-export const PRESET_SEEDS = [
+export const PRESET_SEEDS: readonly { name: string; seed: string; neutral?: "source" }[] = [
+  { name: "Default", seed: "#4c9a2a", neutral: "source" },
   { name: "Violet", seed: "#6750a4" },
   { name: "Blue", seed: "#2f6bd9" },
   { name: "Teal", seed: "#00897b" },
@@ -33,7 +36,7 @@ export const PRESET_SEEDS = [
   { name: "Orange", seed: "#e8590c" },
   { name: "Pink", seed: "#d81b72" },
   { name: "Red", seed: "#d32f2f" },
-] as const;
+];
 
 /** Reads a stored theme and falls back to the default for anything that is not valid. */
 export function parseTheme(raw: string | undefined): Theme {
@@ -43,6 +46,7 @@ export function parseTheme(raw: string | undefined): Theme {
       mode: MODES.includes(v.mode as Mode) ? (v.mode as Mode) : DEFAULT_THEME.mode,
       seed: typeof v.seed === "string" && /^#[0-9a-f]{6}$/i.test(v.seed) ? v.seed.toLowerCase() : DEFAULT_THEME.seed,
       style: v.style && v.style in STYLES ? v.style : DEFAULT_THEME.style,
+      ...(v.neutral === "source" && { neutral: "source" as const }),
     };
   } catch {
     return DEFAULT_THEME;
@@ -102,24 +106,44 @@ function findSource(seed: string, style: StyleName): Hct {
   return Hct.from(best, picked.chroma, picked.tone);
 }
 
+/**
+ * The scheme for a seed. Expressive's palettes are rotated away from the source hue (that is the style), and the searched
+ * source above puts the *primary* on the picked hue, which leaves the neutral palette, and so the page background and every
+ * surface, at a hue 240 degrees away: a blue seed made brown surfaces. The neutrals are therefore tinted from the picked hue
+ * itself, with Expressive's own chroma (8 and 12), so the surfaces share the hue of the swatch that was chosen.
+ */
+function schemeFor(seed: string, style: StyleName, dark: boolean, neutral?: "source"): DynamicScheme {
+  const base = new STYLES[style].scheme(sourceFor(seed, style), dark, 0);
+  if (style !== "expressive" || neutral === "source") return base;
+  const hue = Hct.fromInt(argbFromHex(seed)).hue;
+  return new DynamicScheme({
+    sourceColorArgb: base.sourceColorArgb, variant: base.variant, contrastLevel: 0, isDark: dark,
+    primaryPalette: base.primaryPalette, secondaryPalette: base.secondaryPalette, tertiaryPalette: base.tertiaryPalette,
+    neutralPalette: TonalPalette.fromHueAndChroma(hue, 8), neutralVariantPalette: TonalPalette.fromHueAndChroma(hue, 12),
+  });
+}
+
 /** The CSS custom properties for both light and dark. `data-theme` on <html> forces one; without it the system decides. */
-export function themeCss({ seed, style }: Pick<Theme, "seed" | "style">): string {
-  const Scheme = STYLES[style].scheme;
-  const source = sourceFor(seed, style);
-  const light = declarations(new Scheme(source, false, 0), false);
-  const dark = declarations(new Scheme(source, true, 0), true);
+export function themeCss({ seed, style, neutral }: Pick<Theme, "seed" | "style" | "neutral">): string {
+  const light = declarations(schemeFor(seed, style, false, neutral), false);
+  const dark = declarations(schemeFor(seed, style, true, neutral), true);
   return `:root{color-scheme:light dark;${light}}@media (prefers-color-scheme:dark){:root:not([data-theme=light]){${dark}}}:root[data-theme=dark]{color-scheme:dark;${dark}}:root[data-theme=light]{color-scheme:light}`;
 }
 
 const previews = new Map<string, string[]>();
 
-/** Four colors that show what a seed and style look like: primary, secondary, tertiary and the primary container. */
-export function previewColors({ seed, style }: Pick<Theme, "seed" | "style">, dark: boolean): string[] {
-  const key = `${seed}|${style}|${dark}`;
+/**
+ * Four colors for a swatch tile. Normally primary, secondary and tertiary on the primary container. A tile with its own
+ * surface hue (`neutral: "source"`, the Default) shows what the panel really draws instead: the page background with the
+ * primary, secondary and tertiary containers on it, which are the colors of the cards.
+ */
+export function previewColors({ seed, style, neutral }: Pick<Theme, "seed" | "style" | "neutral">, dark: boolean): string[] {
+  const key = `${seed}|${style}|${neutral ?? ""}|${dark}`;
   let colors = previews.get(key);
   if (!colors) {
-    const scheme = new STYLES[style].scheme(sourceFor(seed, style), dark, 0);
-    colors = [M.primary, M.secondary, M.tertiary, M.primaryContainer].map((role) => hexFromArgb(role.getArgb(scheme)));
+    const scheme = schemeFor(seed, style, dark, neutral);
+    const roles = neutral === "source" ? [M.primaryContainer, M.secondaryContainer, M.tertiaryContainer, M.surface] : [M.primary, M.secondary, M.tertiary, M.primaryContainer];
+    colors = roles.map((role) => hexFromArgb(role.getArgb(scheme)));
     previews.set(key, colors);
   }
   return colors;

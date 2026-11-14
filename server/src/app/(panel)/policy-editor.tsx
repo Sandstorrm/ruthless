@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { AppIcon } from "@/app/app-icon";
-import { SaveBar, Segmented, SwitchRow } from "@/app/controls";
+import { FilterBar, SaveBar, SearchField, Segmented, SwitchRow } from "@/app/controls";
+import { Dropdown } from "@/app/dropdown";
 import { Icon } from "@/app/icons";
 import { PinRow, sendPinChoice, validPin, type PinMode } from "./pin-row";
 import { useToast } from "@/app/toast";
@@ -15,7 +16,7 @@ import { newWindowId, POLICY_SAVED, rulesFromTimers, timersFromRules, userRulesF
 import { rulesWithVolume, userRulesWithVolume, userVolumeFromRules, volumeFromRules, type UserVolume, type VolumeCap } from "@/lib/volume-rules";
 import { dockingFromRules, rulesWithDocking, userDockingFromRules, userRulesWithDocking, type DockingConfig, type UserDocking } from "@/lib/docking-rules";
 import { AppTimersDialog, summaryOf } from "./app-timers-dialog";
-import { ColumnGrip, useResizableColumns } from "./column-resize";
+import { DataTable } from "./data-table";
 import { DockingCard, type DockingSection } from "./docking-card";
 import { SharedDocking, UserDockingSetting } from "./docking-settings";
 import { SharedVolume, UserVolumeSetting } from "./volume-settings";
@@ -48,6 +49,13 @@ function commonLevel<L extends string>(levels: L[]): L | "mixed" {
 
 /** The outline the bulk row's icon morphs into on hover, like every app's own. */
 const BULK_SHAPE = appShape("all shown apps");
+
+/** The app list's columns: App, Access (kept as wide as its buttons need), Timers. */
+const APP_COLUMNS = (isShared: boolean) => [
+  { label: "App", min: 140 },
+  { label: isShared ? "Access" : "Access for this User", min: 280 },
+  { label: "Timers", min: 110 },
+];
 
 /** What the bulk Timers dialog starts from each time it opens: nothing set. */
 const NO_TIMERS: AppTimers = { windows: [] };
@@ -102,8 +110,8 @@ export function PolicyEditor(props: Props) {
   // The docking rule is one `docking` rule, kept in `rules` as well.
   const [sharedDocking, setSharedDocking] = useState<DockingConfig | undefined>(() => dockingFromRules(initialSharedRules));
   const [userDocking, setUserDocking] = useState<UserDocking>(() => userDockingFromRules(initialUserRules, initialSharedRules));
-  // The Play Store is hidden unless this is on, or the tablet is docked with the screen off.
-  const [sharedPlayStore, setSharedPlayStore] = useState(initialShared.playStoreEnabled ?? false);
+  // The stored field is `playStoreEnabled` (on unless a policy says otherwise); the panel shows it as Disable Play Store, the other way round.
+  const [sharedPlayStore, setSharedPlayStore] = useState(initialShared.playStoreEnabled ?? true);
   const initialPlayStore: Tri = initialUser.playStoreEnabled === undefined ? "inherit" : initialUser.playStoreEnabled ? "on" : "off";
   const [userPlayStore, setUserPlayStore] = useState(initialPlayStore);
 
@@ -150,7 +158,7 @@ export function PolicyEditor(props: Props) {
     : { rules: orUndefined(userRulesWithDocking(userRulesWithVolume(userRulesFromTimers(userTimersFromRules(initialUserRules, initialSharedRules), initialUserRules, initialSharedRules), userVolumeFromRules(initialUserRules, initialSharedRules), initialSharedRules), userDockingFromRules(initialUserRules, initialSharedRules), initialSharedRules)), appSettings: initialUser.appSettings, dailyResetTime: initialUser.dailyResetTime };
   const timersChanged = JSON.stringify(timerFields) !== JSON.stringify(savedTimerFields);
   const policyChanged = timersChanged || (isShared
-    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls || sharedPlayStore !== (initialShared.playStoreEnabled ?? false)
+    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls || sharedPlayStore !== (initialShared.playStoreEnabled ?? true)
       || !sameSet(listed, initialShared.apps ?? []) || !sameSet(sharedAlwaysOn, sharedAlways)
     : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || userSystem !== initialSystem || userInstalls !== initialUserInstalls || userPlayStore !== initialPlayStore);
   const pinChanged = pinMode !== savedPinMode || (pinMode === "on" && pinDigits !== savedPinDigits);
@@ -182,7 +190,7 @@ export function PolicyEditor(props: Props) {
     setUserVolume(userVolumeFromRules(initialUserRules, initialSharedRules));
     setSharedDocking(dockingFromRules(initialSharedRules));
     setUserDocking(userDockingFromRules(initialUserRules, initialSharedRules));
-    setSharedPlayStore(initialShared.playStoreEnabled ?? false);
+    setSharedPlayStore(initialShared.playStoreEnabled ?? true);
     setUserPlayStore(initialPlayStore);
     setSharedReset(initialShared.dailyResetTime ?? "04:00");
     setUserReset(initialUser.dailyResetTime);
@@ -253,8 +261,6 @@ export function PolicyEditor(props: Props) {
     setBulkOpen(false);
     toast(`Timers set for ${ids.length} ${ids.length === 1 ? "app" : "apps"}. Save to keep them.`);
   }
-  const tableRef = useRef<HTMLTableElement>(null);
-  const columns = useResizableColumns(tableRef, 3);
   const defaultLabel = (id: string) => (appAccess(sharedNow, id) === "blocked" ? "Default Block" : sharedNow.alwaysOnApps.includes(id) ? "Default Always" : "Default Allow");
 
   async function save() {
@@ -290,6 +296,9 @@ export function PolicyEditor(props: Props) {
   const emptyTimers: AppTimers = { windows: [] };
   const emptyUserTimers: UserAppTimers = { limit: { kind: "default" }, off: [], own: [] };
   const timersLabel = rows.find((r) => r.id === timersApp)?.label ?? timersApp ?? "";
+  // The Play Store row sits under Block installs: with installs blocked the store can open but only installs while docked with the screen off. It is worded Disable Play Store.
+  const installsBlocked = isShared ? sharedInstalls : userInstalls === "inherit" ? initialSharedInstalls : userInstalls === "on";
+  const storeHint = `On: the Play Store is hidden, and only shows while docked with the screen off, so apps update overnight but nobody can open it. Off: it is always there.${isShared ? "" : " Default follows the shared policy."}${installsBlocked ? " Installs are blocked, so with the store available, apps still only install while docked with the screen off." : ""}`;
   return (
     <div className="editor">
       <section className="card">
@@ -311,12 +320,14 @@ export function PolicyEditor(props: Props) {
               ]} />
             </div>
             <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store or any other source. Allowed while docked with the screen off, and over ADB." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
+            <div className="subsection">
+              <SwitchRow label="Disable Play Store" hint={storeHint} title={unsupported("play_store_toggle")} checked={!sharedPlayStore} disabled={!supports("play_store_toggle")} onChange={(disabled) => edit(setSharedPlayStore)(!disabled)} />
+            </div>
             <div className="setting" title={unsupported("rules_engine")}>
               <div><strong>Daily reset</strong><small>When daily limits start counting again. It follows each device's own time zone.</small></div>
               <input type="time" aria-label="Daily reset time" value={sharedReset} disabled={timersDisabled} onChange={(e) => e.target.value && edit(setSharedReset)(e.target.value)} />
             </div>
             <SharedVolume value={sharedVolume} disabled={volumeDisabled} title={unsupported("volume_caps")} onChange={edit(setSharedVolume)} />
-            <SwitchRow label="Enable Play Store" hint="Off: the Play Store is hidden, and only shows while the tablet is docked with the screen off, so apps update overnight but nobody can open it. On: it is always there." title={unsupported("play_store_toggle")} checked={sharedPlayStore} disabled={!supports("play_store_toggle")} onChange={edit(setSharedPlayStore)} />
             <SharedDocking value={sharedDocking} disabled={dockingDisabled} title={unsupported("docking")} onChange={edit(setSharedDocking)} />
           </>
         ) : (
@@ -331,6 +342,16 @@ export function PolicyEditor(props: Props) {
                 { value: "on", label: "On", disabled: !supports("block_installs") },
                 { value: "off", label: "Off", disabled: !supports("block_installs") },
               ]} />
+            </div>
+            <div className="subsection">
+              <div className="setting" title={unsupported("play_store_toggle")}>
+                <div><strong>Disable Play Store</strong><small>{storeHint}</small></div>
+                <Segmented name="user-play-store" label="Disable Play Store" value={userPlayStore === "inherit" ? "inherit" : userPlayStore === "on" ? "off" : "on"} onChange={(v) => edit(setUserPlayStore)(v === "inherit" ? "inherit" : v === "on" ? "off" : "on")} options={[
+                  { value: "inherit", label: `Default ${(initialShared.playStoreEnabled ?? true) ? "Off" : "On"}`, disabled: !supports("play_store_toggle") },
+                  { value: "on", label: "On", disabled: !supports("play_store_toggle") },
+                  { value: "off", label: "Off", disabled: !supports("play_store_toggle") },
+                ]} />
+              </div>
             </div>
             <div className="setting" title={unsupported("rules_engine")}>
               <div><strong>Daily reset</strong><small>When daily limits start counting again. Default follows the shared policy.</small></div>
@@ -348,14 +369,6 @@ export function PolicyEditor(props: Props) {
               </div>
             )}
             <UserVolumeSetting value={userVolume} shared={volumeFromRules(initialSharedRules)} disabled={volumeDisabled} title={unsupported("volume_caps")} onChange={edit(setUserVolume)} />
-            <div className="setting" title={unsupported("play_store_toggle")}>
-              <div><strong>Enable Play Store</strong><small>Off: hidden, except while docked with the screen off. On: always there. Default follows the shared policy.</small></div>
-              <Segmented name="user-play-store" label="Enable Play Store" value={userPlayStore} onChange={edit(setUserPlayStore)} options={[
-                { value: "inherit", label: `Default ${initialShared.playStoreEnabled ? "On" : "Off"}`, disabled: !supports("play_store_toggle") },
-                { value: "on", label: "On", disabled: !supports("play_store_toggle") },
-                { value: "off", label: "Off", disabled: !supports("play_store_toggle") },
-              ]} />
-            </div>
             <UserDockingSetting value={userDocking} shared={dockingFromRules(initialSharedRules)} disabled={dockingDisabled} title={unsupported("docking")} onChange={edit(setUserDocking)}>
               {(props as { docking?: DockingSection }).docking && <DockingCard {...(props as { docking: DockingSection }).docking} />}
             </UserDockingSetting>
@@ -364,17 +377,17 @@ export function PolicyEditor(props: Props) {
         <PinRow isShared={isShared} hint={props.pin.hint} inherited={props.pin.inherited} mode={pinMode} digits={pinDigits} invalid={pinTried && !validPin(pinDigits)} onMode={edit(setPinMode)} onDigits={(d) => { edit(setPinDigits)(d); setPinTried(false); }} />
       </section>
 
-      <div className="tools">
-        <label className="search"><Icon name="search" /><input type="search" placeholder="Search apps" aria-label="Search apps" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-        <Segmented compact name="show" label="Show apps" value={show} onChange={setShow} options={[
-          { value: "all", label: "All" },
+      <FilterBar>
+        <SearchField label="Search apps" placeholder="Search apps" value={query} onChange={setQuery} />
+        <Dropdown variant="outlined" label="Show apps" value={show} onChange={setShow} options={[
+          { value: "all", label: "All apps" },
           { value: "blocked", label: "Blocked" },
           { value: "allowed", label: "Allowed" },
           { value: "always", label: "Always" },
         ]} />
         <label className="inline-switch" title={unsupported("show_system_apps")}><input type="checkbox" role="switch" className="sm" checked={effective.showSystemApps} disabled={!supports("show_system_apps")} onChange={(e) => changeSystem(e.target.checked)} />System apps</label>
         <label className="inline-switch"><input type="checkbox" role="switch" className="sm" checked={showPackages} onChange={(e) => changeShowPackages(e.target.checked)} />Package names</label>
-      </div>
+      </FilterBar>
       <p className="summary">
         Always means allowed, and the app keeps working when a daily limit or a schedule would block it, or a docking penalty applies. A blocked app stays blocked.
       </p>
@@ -383,16 +396,7 @@ export function PolicyEditor(props: Props) {
       {props.apps.length > 0 && (
         <>
           <p className="summary">{visible.length} {visible.length === 1 ? "app" : "apps"} shown · {allowedCount} of {rows.length} allowed</p>
-          <div className="table-wrap">
-            <table className={`app-table${columns.cols ? " sized" : ""}`} ref={tableRef}>
-              {columns.cols && <colgroup>{columns.cols.map((share, i) => <col key={i} style={{ width: `${(share * 100).toFixed(3)}%` }} />)}</colgroup>}
-              <thead>
-                <tr>
-                  <th>App<ColumnGrip label="App" {...columns.grip(0)} /></th>
-                  <th>{isShared ? "Access" : "Access for this User"}<ColumnGrip label="Access" {...columns.grip(1)} /></th>
-                  <th>Timers</th>
-                </tr>
-              </thead>
+          <DataTable className="app-table" storageKey="ruthless.appColumns" columns={APP_COLUMNS(isShared)} fit={[{ column: 1, selector: ".c-choice .segmented" }]}>
               <tbody>
                 {visible.length > 0 && (
                   <tr className="bulk-row">
@@ -463,8 +467,7 @@ export function PolicyEditor(props: Props) {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+          </DataTable>
           {visible.length === 0 && <div className="empty"><strong>No apps match</strong><span>Clear the search or switch the filter back to All.</span></div>}
         </>
       )}

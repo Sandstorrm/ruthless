@@ -31,7 +31,7 @@ import kotlinx.serialization.Contextual
  * @param alwaysOnApps Bypass timers and penalties. A User list replaces the shared list.
  * @param appSettings Per-app settings, keyed by app id. Merged per app.
  * @param dailyResetTime When daily counters reset. Default 04:00.
- * @param playStoreEnabled Keep the Play Store unhidden regardless of docking. Default false.
+ * @param playStoreEnabled Keep the Play Store unhidden regardless of docking. Default true; false hides it except while docked with the screen off (the panel calls this Disable Play Store).
  * @param restrictions 
  * @param rules Merged by `id`; a User rule replaces the shared rule with the same id.
  * @param pin Server side only. The plain PIN so the admin can view it. Removed before a policy is sent to a device; the device receives `pinHash` in the bundle instead. 
@@ -63,7 +63,7 @@ data class UserPolicy (
     @SerialName(value = "dailyResetTime")
     val dailyResetTime: kotlin.String? = null,
 
-    /* Keep the Play Store unhidden regardless of docking. Default false. */
+    /* Keep the Play Store unhidden regardless of docking. Default true; false hides it except while docked with the screen off (the panel calls this Disable Play Store). */
     @SerialName(value = "playStoreEnabled")
     val playStoreEnabled: kotlin.Boolean? = null,
 

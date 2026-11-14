@@ -9,7 +9,7 @@ describe("mergePolicy", () => {
     const e = mergePolicy(shared(), user());
     expect(e).toMatchObject({
       mode: "whitelist", apps: [], blockedBehaviour: "hidden", showSystemApps: false, alwaysOnApps: [],
-      dailyResetTime: "04:00", playStoreEnabled: false, rules: [],
+      dailyResetTime: "04:00", playStoreEnabled: true, rules: [],
     });
     expect(e.restrictions).toEqual(RESTRICTION_DEFAULTS);
   });

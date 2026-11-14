@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Icon } from "./icons";
 import { SLIDE_OUT_MS, Snackbar, useStickySlot } from "./toast";
 
 interface Option<T extends string> {
@@ -84,4 +85,26 @@ export function SaveBar(props: SaveBarProps) {
     </Snackbar>
   );
   return createPortal(bar, slot);
+}
+
+/** The box that holds a page's filters: the Logs filters and the Policy app filters. A form when it has a `method` (the Logs filters send it), else a plain group. */
+export function FilterBar({ method, children }: { method?: "GET"; children: ReactNode }) {
+  return method ? <form className="filters" method={method}>{children}</form> : <div className="filters" role="search">{children}</div>;
+}
+
+/** The search box of a FilterBar. Controlled with `value` and `onChange` (filters live as you type), or with a `name` and `defaultValue` inside a form. */
+export function SearchField({ label, placeholder, name, value, defaultValue, onChange }: {
+  label: string;
+  placeholder: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+}) {
+  return (
+    <label className="search">
+      <Icon name="search" />
+      <input type="search" name={name} placeholder={placeholder} aria-label={label} value={value} defaultValue={defaultValue} onChange={onChange && ((e) => onChange(e.target.value))} />
+    </label>
+  );
 }

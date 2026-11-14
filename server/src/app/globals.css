@@ -98,7 +98,7 @@ input[role=switch]:active:not(:disabled) { background-size: 1.75rem 1.75rem; }
 .segmented span { display: inline-flex; align-items: center; gap: 0.4rem; height: 2.5rem; padding: 0 1.1rem; border-radius: var(--shape-sm); background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); font-weight: 600; font-size: 0.9375rem; transition: border-radius var(--t-spatial), background-color var(--t-effects), color var(--t-effects), transform var(--t-spatial); }
 .segmented label:first-child span { border-radius: 1.25rem var(--shape-sm) var(--shape-sm) 1.25rem; }
 .segmented label:last-child span { border-radius: var(--shape-sm) 1.25rem 1.25rem var(--shape-sm); }
-.segmented input:checked + span { border-radius: 1.25rem; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.segmented input:checked + span { border-radius: 1.25rem; background: var(--md-primary-container); color: var(--md-on-primary-container); }
 .segmented input:checked + span::before { content: ""; width: 1rem; height: 1rem; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
 .segmented input:active + span { transform: scale(0.96); }
 .segmented input:focus-visible + span { outline: 3px solid var(--md-primary); outline-offset: 2px; }
@@ -243,8 +243,10 @@ button.device-open:focus-visible::after { outline: 3px solid var(--md-primary); 
 .add-user { padding: 1.25rem; border-radius: var(--shape-xl); background: var(--md-surface-container-low); }
 form.inline { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
 form.inline .field { flex: 1 1 14rem; max-width: 20rem; }
-form.filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 1.25rem; padding: 1rem; border-radius: var(--shape-xl); background: var(--md-surface-container); }
-form.filters .search { flex: 1 1 14rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 1.25rem; padding: 1rem; border-radius: var(--shape-xl); background: var(--md-surface-container); }
+.filters .search { flex: 1 1 14rem; }
+.filters .inline-switch { margin: 0 0.25rem; }
+.logs-summary { margin: 0 0 0.75rem; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0.25rem 0; }
 .setting > div:first-child { display: grid; flex: 1 1 14rem; }
 .setting small { color: var(--md-on-surface-variant); }
@@ -267,22 +269,27 @@ td .app > span:last-child { display: grid; min-width: 0; }
 .app-table td .app small, .app-table td .app strong { overflow-wrap: anywhere; }
 /* On the table layout the options keep one line; the App column gives way instead, as its text can wrap. */
 @media (min-width: 40.0625rem) { .app-table .c-choice .segmented { flex-wrap: nowrap; white-space: nowrap; } }
+/* DataTable (data-table.tsx): the app list and the logs list. */
 @media (min-width: 40.0625rem) {
-  .app-table.sized { table-layout: fixed; }
+  .data-table.sized { table-layout: fixed; }
   /* The header stays at the top of the screen while the list scrolls. A scrolling wrapper would stop that, so it only clips here. */
-  .table-wrap:has(.app-table) { overflow: clip; }
-  .app-table th { position: sticky; top: 0; z-index: 2; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 0 var(--md-outline-variant); }
-  .app-table th:has(.col-grip) { overflow: visible; }
+  .table-wrap:has(.data-table) { overflow: clip; }
+  .data-table th { position: sticky; top: 0; z-index: 2; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 0 var(--md-outline-variant); }
+  .data-table th:has(.col-grip) { overflow: visible; }
 }
+.log-table td.log-details { overflow-wrap: anywhere; }
+@media (min-width: 40.0625rem) { .log-table td { overflow-wrap: anywhere; } .log-table td.nowrap { overflow-wrap: normal; } }
 /* The tick at a header edge that resizes the columns beside it. */
 .col-grip { position: absolute; top: 0; right: -0.5rem; z-index: 1; width: 1rem; height: 100%; display: flex; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; outline: 0; }
-.col-grip::before { content: ""; width: 3px; height: 1.25rem; border-radius: 2px; background: var(--md-outline); opacity: 0.6; transition: opacity var(--t-effects), background-color var(--t-effects), height var(--t-effects); }
-.col-grip:hover::before, .col-grip:focus-visible::before, .col-grip:active::before { height: 1.75rem; background: var(--md-primary); opacity: 1; }
+/* The tick is a border, not a filled box: a box 3 px wide on a fractional position snaps to 2, 3 or 4 device pixels, a border does not, so every handle is the same size. It does not grow on hover either; only its colour changes. */
+.col-grip::before { content: ""; box-sizing: border-box; width: 0; height: 20px; border-left: 3px solid var(--md-outline); opacity: 0.6; transition: opacity var(--t-effects), border-color var(--t-effects); }
+.col-grip:hover::before, .col-grip:focus-visible::before, .col-grip:active::before { border-left-color: var(--md-primary); opacity: 1; }
 .log-details { color: var(--md-on-surface-variant); }
 tr.tamper .log-details { color: inherit; }
 @media (max-width: 40rem) {
   th, td { padding: 0.625rem 0.75rem; }
   .log-table thead { display: none; }
+  .log-table, .log-table tbody { display: block; }
   .log-table tr { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.75rem; padding: 0.75rem 1rem; border-top: 1px solid var(--md-outline-variant); }
   .log-table td { display: block; padding: 0; border: 0; background: none !important; }
   .log-table td:nth-child(4) { grid-column: 1 / -1; }
@@ -290,8 +297,7 @@ tr.tamper .log-details { color: inherit; }
 
 /* Policy editor. */
 .editor { display: grid; gap: 1rem; }
-.editor .tools { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
-.editor .tools .search { flex: 1 1 14rem; }
+.editor .filters { margin-bottom: 0; }
 .summary { color: var(--md-on-surface-variant); font-size: 0.875rem; }
 /* The dock: toasts and the unsaved-changes bar are the same snackbar. Toasts stack above, the save bar stays at the bottom, and new toasts slide up from behind it. */
 :root { --toast-bg: var(--md-primary-container); --toast-fg: var(--md-on-primary-container); --toast-edge: color-mix(in srgb, var(--md-primary) 55%, transparent); }
@@ -412,7 +418,7 @@ input[role=switch].sm:checked { background-position: calc(100% - 0.15rem) center
 /* Raw log data stays one click away. */
 details.raw { margin-top: 0.25rem; font-size: 0.8125rem; }
 details.raw summary { cursor: pointer; color: var(--md-on-surface-variant); width: fit-content; }
-details.raw code { display: block; margin-top: 0.25rem; padding: 0.5rem 0.75rem; border-radius: var(--shape-md); background: var(--md-surface-container-highest); color: var(--md-on-surface); }
+details.raw code { display: block; overflow-wrap: anywhere; margin-top: 0.25rem; padding: 0.5rem 0.75rem; border-radius: var(--shape-md); background: var(--md-surface-container-highest); color: var(--md-on-surface); }
 tr.tamper details.raw summary { color: inherit; }
 
 /* Policy rows become small cards on narrow screens, so nothing scrolls sideways. */
@@ -427,7 +433,6 @@ tr.tamper details.raw summary { color: inherit; }
   .setting > .segmented label { flex: 1 1 auto; }
   .setting > .segmented span { width: 100%; justify-content: center; padding: 0 0.5rem; font-size: 0.8125rem; }
 }
-.editor .tools button { height: 2.5rem; padding: 0 1.25rem; font-size: 0.9375rem; }
 
 /* Animated shapes behind headers (see hero-blobs.tsx). */
 .hero-blobs { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
@@ -596,19 +601,30 @@ button.dd-trigger.dd-outlined:focus-visible, button.dd-trigger.dd-box:focus-visi
 .dd-field-label { position: absolute; z-index: 1; left: 1.0625rem; top: 0.5rem; font-size: 0.75rem; line-height: 1; color: var(--md-on-surface-variant); pointer-events: none; transition: color var(--t-effects); }
 .dd-field:focus-within .dd-field-label, .dd-field:has([aria-expanded=true]) .dd-field-label { color: var(--md-primary); }
 .grant-form button.dd-trigger { flex: 0 1 18rem; }
-.dd-menu { position: fixed; inset: auto; margin: 0; padding: 0.5rem; border: 0; border-radius: var(--shape-xl); list-style: none; background: var(--md-surface-container-high); color: var(--md-on-surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.3); max-height: min(24rem, 60dvh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent;
+.dd-menu { position: fixed; inset: auto; margin: 0; padding: 0.5rem; border: 0; border-radius: var(--shape-xl); list-style: none; background: color-mix(in srgb, var(--md-primary-container) 60%, var(--md-surface-container-high)); color: var(--md-on-surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.3); max-height: min(24rem, 60dvh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent;
   opacity: 0; transform: translateY(-0.5rem) scale(0.96); transition: opacity var(--t-effects), transform var(--t-spatial), overlay 450ms allow-discrete, display 450ms allow-discrete; }
 .dd-menu:popover-open { opacity: 1; transform: none; }
 @starting-style { .dd-menu:popover-open { opacity: 0; transform: translateY(-0.5rem) scale(0.96); } }
 .dd-option { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 0.625rem 0.75rem; border-radius: var(--shape-md); cursor: pointer; font-weight: 600; font-size: 0.9375rem; white-space: nowrap; outline: none; transition: background-color var(--t-effects); }
 .dd-option .icon { width: 1.125rem; height: 1.125rem; visibility: hidden; }
 .dd-option:hover, .dd-option:focus { background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); }
-.dd-option[aria-selected=true] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.dd-option[aria-selected=true] { background: var(--md-primary); color: var(--md-on-primary); }
 .dd-option[aria-selected=true] .icon { visibility: visible; }
 .dd-note { padding: 0 1rem 0.75rem; margin: 0; font-size: 0.8125rem; color: var(--md-on-surface-variant); }
 .dd-note.live-error { color: var(--md-error); }
 .dd-note.live-ok { color: var(--md-primary); }
 .dd-danger { margin-top: 0.5rem; background: color-mix(in srgb, var(--md-error-container) 40%, transparent); border-radius: var(--shape-xl); }
+
+/* The device dialog is drawn in the theme's primary container, the colour of the cards, so it reads as part of the palette: the same
+   container, a darker inset for the groups, and chips and buttons that are a translucent wash of the text colour, as inside a card.
+   (It sits inside a tone card, so the card rules are beaten on specificity, not order.) */
+dialog.device-dialog { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+.device-dialog .dd-rows { background: color-mix(in srgb, var(--md-surface) 40%, var(--md-primary-container)); }
+.device-dialog .dd-name .field input:not([type=checkbox]):not([type=radio]) { background: color-mix(in srgb, var(--md-surface) 25%, var(--md-primary-container)); color: inherit; }
+.card[data-tone] .device-dialog .chip:not(.ok):not(.bad):not(.warn), .device-dialog .chip:not(.ok):not(.bad):not(.warn) { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
+.card[data-tone] .device-dialog button.secondary:not(.on), .device-dialog button.secondary:not(.on), .device-dialog button.dd-trigger:not(.dd-outlined):not(.dd-box) { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
+.device-dialog button.dd-trigger:not(.dd-outlined):not(.dd-box) .icon, .device-dialog button.icon-btn { color: inherit; }
+.device-dialog .dd-label small, .device-dialog .dd-title .meta, .card[data-tone] .device-dialog .dd-title .meta { color: color-mix(in srgb, currentColor 75%, transparent); }
 
 /* A device moved to another User flies between their cards (view transition named per device, see DeviceTile). The rest of the page only cross-fades. */
 ::view-transition-group(*) { animation-duration: 650ms; animation-timing-function: var(--spring-spatial); }

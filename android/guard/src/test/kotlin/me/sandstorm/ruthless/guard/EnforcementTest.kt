@@ -97,20 +97,26 @@ class EnforcementTest {
 
     private val store = Candidate(PLAY_STORE, hasLauncherIcon = true, isSystem = true)
 
+    @Test fun thePlayStoreIsShownUnlessThePolicyDisablesIt() {
+        // The default is on: nothing set means the store is there.
+        val p = policy(SharedPolicy(version = 1, apps = emptySet()))
+        assertEquals(Desired.ALLOWED, desiredStates(p, listOf(store), emptySet())[PLAY_STORE])
+    }
+
     @Test fun thePlayStoreIsHiddenByDayWhateverTheAppLists() {
-        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST)) // Nothing blocked by the lists.
+        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST, playStoreEnabled = false)) // Nothing blocked by the lists.
         assertEquals(Desired.HIDDEN, desiredStates(p, listOf(store), emptySet())[PLAY_STORE])
     }
 
     @Test fun thePlayStoreShowsWhileDockedOrWhenSwitchedOn() {
-        val p = policy(SharedPolicy(version = 1, apps = emptySet())) // Whitelist, empty: the lists would block it.
+        val p = policy(SharedPolicy(version = 1, apps = emptySet(), playStoreEnabled = false)) // Whitelist, empty: the lists would block it.
         assertEquals(Desired.ALLOWED, desiredStates(p, listOf(store), emptySet(), docked = true)[PLAY_STORE])
         val on = policy(SharedPolicy(version = 1, apps = emptySet(), playStoreEnabled = true))
         assertEquals(Desired.ALLOWED, desiredStates(on, listOf(store), emptySet())[PLAY_STORE])
     }
 
     @Test fun dockedThePlayStoreIsOnlyShownWhileTheScreenIsOff() {
-        val p = policy(SharedPolicy(version = 1, apps = emptySet()))
+        val p = policy(SharedPolicy(version = 1, apps = emptySet(), playStoreEnabled = false))
         assertEquals(Desired.ALLOWED, desiredStates(p, listOf(store), emptySet(), docked = true, screenOn = false)[PLAY_STORE])
         assertEquals(Desired.HIDDEN, desiredStates(p, listOf(store), emptySet(), docked = true, screenOn = true)[PLAY_STORE])
         // Not docked: hidden whatever the screen does.
@@ -129,7 +135,7 @@ class EnforcementTest {
     }
 
     @Test fun anOpenPlayStoreStillObeysARestrictedDay() {
-        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST))
+        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST, playStoreEnabled = false))
         val d = desiredStates(p, listOf(store), emptySet(), view(restricted = true), docked = true)
         assertEquals(Desired.SUSPENDED, d[PLAY_STORE])
     }
@@ -138,7 +144,7 @@ class EnforcementTest {
         val lists = policy(SharedPolicy(version = 1, apps = setOf("a"))) // Whitelist: b is blocked by the lists.
         val limit = view(blocked = mapOf("b" to BlockReason.DAILY_LIMIT))
         assertEquals("policy", blockReasonOf(lists, "b", limit))
-        val open = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST))
+        val open = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST, playStoreEnabled = false))
         assertEquals("daily_limit", blockReasonOf(open, "b", limit))
         assertEquals("restricted_day", blockReasonOf(open, "b", view(restricted = true)))
         assertEquals("schedule", blockReasonOf(open, "a", view(blocked = mapOf("a" to BlockReason.SCHEDULE))))

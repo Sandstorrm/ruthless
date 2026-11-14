@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FilterBar, SearchField } from "@/app/controls";
 import { Dropdown } from "@/app/dropdown";
 import { Icon } from "@/app/icons";
 import { users } from "@/db/schema";
@@ -7,6 +8,7 @@ import { LocalTime } from "@/app/local-time";
 import { listApps } from "@/lib/apps";
 import { describeEvent, eventLabel, EVENT_TYPES } from "@/lib/log-format";
 import { deviceCards, readPrefs, requirePanel } from "@/lib/panel";
+import { DataTable } from "../data-table";
 import { DismissFlagsButton } from "../dismiss-flags-button";
 import { PageHero } from "../page-hero";
 
@@ -15,6 +17,13 @@ export const dynamic = "force-dynamic";
 const PAGE = 100;
 const intParam = (v: string | undefined) => (v && /^\d+$/.test(v) ? Number(v) : undefined);
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+
+const LOG_COLUMNS = [
+  { label: "Time", min: 130 },
+  { label: "User", min: 120 },
+  { label: "Event", min: 150 },
+  { label: "Details", min: 200 },
+];
 
 const KINDS = {
   gap: "Entries are missing",
@@ -52,14 +61,14 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHero title="Logs" tone="secondary" kind="logs">Everything the tablets report, newest first. Pick a User or an event type to narrow it down.</PageHero>
-      <form className="filters" method="GET">
+      <FilterBar method="GET">
         <Dropdown variant="outlined" label="User" name="userId" defaultValue={userId ?? ""} submitOnChange options={[{ value: "", label: "All Users" }, ...allUsers.map((u) => ({ value: u.id, label: u.name }))]} />
         <Dropdown variant="outlined" label="Device" name="deviceId" defaultValue={deviceId ?? ""} submitOnChange options={[{ value: "", label: "All devices" }, ...devices.map((d) => ({ value: d.id, label: d.name }))]} />
         <Dropdown variant="outlined" label="Event type" name="type" defaultValue={type ?? ""} submitOnChange options={[{ value: "", label: "All events" }, ...EVENT_TYPES.map((t) => ({ value: t, label: eventLabel(t) }))]} />
-        <label className="search"><Icon name="search" /><input type="search" name="q" defaultValue={text ?? ""} placeholder="Search events" aria-label="Search events" /></label>
+        <SearchField name="q" defaultValue={text ?? ""} placeholder="Search events" label="Search events" />
         <button>Search</button>
         <Link href="/logs" className="secondary">Reset</Link>
-      </form>
+      </FilterBar>
 
       {flags.length > 0 && (
         <section className="alert" role="alert">
@@ -79,8 +88,8 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      <div className="table-wrap"><table className="log-table">
-        <thead><tr><th>Time</th><th>User</th><th>Event</th><th>Details</th></tr></thead>
+      {shown.length > 0 && <p className="summary logs-summary">{shown.length} {shown.length === 1 ? "event" : "events"} shown{more ? ", older ones below" : ""}</p>}
+      {shown.length > 0 && <DataTable className="log-table" storageKey="ruthless.logColumns" columns={LOG_COLUMNS}>
         <tbody>
           {shown.map((e) => {
             const d = describeEvent(e.type, e.data, appName);
@@ -97,7 +106,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
             );
           })}
         </tbody>
-      </table></div>
+      </DataTable>}
       {shown.length === 0 && <div className="empty"><strong>No events match</strong><span>Try a different User, device or search.</span></div>}
       {more && <p><Link href={nextHref} className="secondary">Older events</Link></p>}
     </>

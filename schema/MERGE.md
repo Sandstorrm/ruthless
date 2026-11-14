@@ -8,7 +8,7 @@ General rule: a setting that is present in the User policy wins over the shared 
 
 | Field | Rule |
 |---|---|
-| Scalars (`showSystemApps`, `dailyResetTime`, `playStoreEnabled`) | User value if present, else shared. |
+| Scalars (`showSystemApps`, `dailyResetTime`, `playStoreEnabled`) | User value if present, else shared. Defaults when neither sets it: `showSystemApps` false, `dailyResetTime` 04:00, `playStoreEnabled` **true**. |
 | `alwaysOnApps` | User list replaces the shared list if the User sets one (even an empty list). |
 | `appSettings` | Merged per app id. A User entry replaces the shared entry for that app only. |
 | `restrictions` | Merged key by key. `blockInstalls` defaults to on. |
