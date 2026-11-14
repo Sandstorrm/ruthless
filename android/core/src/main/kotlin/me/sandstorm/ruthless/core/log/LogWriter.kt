@@ -20,6 +20,8 @@ interface LogStore {
     fun deleteThrough(seq: Long)
     /** Forgets every entry and the head, so the next entry is the first of a new chain. */
     fun clear()
+    /** Makes [head] the head without an entry behind it. Only used on a store with no entries (see [LogWriter.adopt]). */
+    fun setHead(head: LogHead)
 }
 
 const val UPLOAD_BATCH = 500
@@ -44,6 +46,20 @@ class LogWriter(private val store: LogStore, private val nowMs: () -> Long, priv
      * the server knows only from its first entry; carrying the old numbers over would read as entries missing.
      */
     fun reset() = synchronized(lock) { store.clear() }
+
+    /** True while nothing was ever written to this chain: no head and nothing waiting. */
+    fun isFresh(): Boolean = synchronized(lock) { store.head().seq == 0L && store.pending(1).isEmpty() }
+
+    /**
+     * Carries on a chain the server already holds for this device: the next entry is [head]`.seq + 1` after [head]`.hash`.
+     * For a Guard that has switched to a server it keeps a chain for from now on (one chain per server, so each server
+     * sees an unbroken run). Only a fresh chain can take it; returns whether it did.
+     */
+    fun adopt(head: LogHead): Boolean = synchronized(lock) {
+        if (head.seq <= 0L || store.head().seq != 0L || store.pending(1).isNotEmpty()) return false
+        store.setHead(head)
+        true
+    }
 
     /**
      * Sends everything pending through [send], a batch at a time, and drops what the server confirms.

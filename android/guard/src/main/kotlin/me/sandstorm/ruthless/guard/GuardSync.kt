@@ -11,6 +11,7 @@ import java.io.IOException
 import me.sandstorm.ruthless.core.api.ApiException
 import me.sandstorm.ruthless.core.api.GuardApi
 import me.sandstorm.ruthless.core.api.PolicyPull
+import me.sandstorm.ruthless.core.log.LogHead
 import me.sandstorm.ruthless.core.model.AppInventory
 import me.sandstorm.ruthless.core.model.Capabilities
 import me.sandstorm.ruthless.core.model.Heartbeat
@@ -69,8 +70,9 @@ class GuardSync(private val context: Context) {
         store.pairing?.let { old ->
             runCatching { EventLog.get(context).flush { GuardApi(old.serverUrl, old.deviceToken).uploadLogs(it) } }
         }
-        EventLog.get(context).reset()
+        // The pairing is set first so the reset clears the chain of the Server just paired with, not the old one's.
         store.pairing = Pairing(url, res.deviceId, res.userId, res.deviceToken)
+        EventLog.get(context).reset()
         // A tablet that is set up again shows a fresh start in its history.
         EventLog.record(
             context, "setup", "version" to BuildConfig.REPO_VERSION, "deviceId" to res.deviceId, "userId" to res.userId,
@@ -171,8 +173,26 @@ class GuardSync(private val context: Context) {
         sendTimers(GuardApi(p.serverUrl, p.deviceToken))
     }
 
+    /**
+     * Asks the Server for the head of its chain of this device (an upload with no entries) and, if this Guard has not
+     * written to that chain yet, carries on from it. Quietly does nothing when the Server cannot say (an older one).
+     */
+    private fun adoptHead(api: GuardApi) {
+        try {
+            val log = EventLog.get(context)
+            if (!log.isFresh()) return
+            val r = api.uploadLogs(emptyList())
+            r.headHash?.let { log.adopt(LogHead(r.acceptedThroughSeq, it)) }
+        } catch (e: IOException) {
+            Log.i(TAG, "Could not read the Server's log head: ${e.message}")
+        } catch (e: ApiException) {
+            Log.i(TAG, "Could not read the Server's log head: ${e.status}")
+        }
+    }
+
     /** Sends queued log entries. A failure leaves them queued for the next sync and does not change the sync outcome. */
     private fun uploadLogs(api: GuardApi) {
+        adoptHead(api) // Only does anything for a chain nothing was written to yet, such as after a switch whose first try failed.
         try {
             EventLog.get(context).flush { batch ->
                 api.uploadLogs(batch).also { r ->
@@ -277,6 +297,8 @@ class GuardSync(private val context: Context) {
             return "FAILED: could not reach the Server at $url (${e.message})"
         }
         store.pairing = old.copy(serverUrl = url, deviceToken = deviceToken)
+        // Each Server has its own chain of this Guard's log. One it already holds entries of is carried on from its head.
+        if (url != old.serverUrl) adoptHead(GuardApi(url, deviceToken))
         EventLog.record(context, "token_rotated", "serverChanged" to (url != old.serverUrl))
         return "OK: token rotated"
     }

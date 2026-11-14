@@ -18,6 +18,7 @@ beforeEach(() => {
 });
 
 /** Builds a correctly chained run of entries starting at `from`. */
+const all5 = (n: number) => chain(n);
 function chain(count: number, from = 1, prevHash = GENESIS_HASH, ts = 1_700_000_000_000, type = "heartbeat"): LogEntry[] {
   const out: LogEntry[] = [];
   for (let i = 0; i < count; i++) {
@@ -46,20 +47,29 @@ describe("shared test vectors (schema/testvectors/log-chain.json)", () => {
 describe("ingestLogs", () => {
   it("accepts a clean chain", () => {
     const r = ingestLogs(db, deviceId, chain(5));
-    expect(r).toEqual({ acceptedThroughSeq: 5, flagged: [] });
+    expect(r).toEqual({ acceptedThroughSeq: 5, headHash: all5(5).at(-1)!.hash, flagged: [] });
     expect(listLogs(db, { deviceId, limit: 10 })).toHaveLength(5);
+  });
+
+  it("tells the head of the chain to an upload with no entries, so a Guard can carry on this Server's chain", () => {
+    expect(ingestLogs(db, deviceId, [])).toEqual({ acceptedThroughSeq: 0, flagged: [] });
+    const all = chain(4);
+    ingestLogs(db, deviceId, all);
+    expect(ingestLogs(db, deviceId, [])).toEqual({ acceptedThroughSeq: 4, headHash: all[3].hash, flagged: [] });
+    // Carrying on from that head raises nothing.
+    expect(ingestLogs(db, deviceId, chain(2, 5, all[3].hash, 1_700_000_100_000)).flagged).toEqual([]);
   });
 
   it("continues a chain across uploads", () => {
     const all = chain(6);
     ingestLogs(db, deviceId, all.slice(0, 3));
-    expect(ingestLogs(db, deviceId, all.slice(3))).toEqual({ acceptedThroughSeq: 6, flagged: [] });
+    expect(ingestLogs(db, deviceId, all.slice(3))).toEqual({ acceptedThroughSeq: 6, headHash: all[5].hash, flagged: [] });
   });
 
   it("ignores a retry", () => {
     const all = chain(4);
     ingestLogs(db, deviceId, all);
-    expect(ingestLogs(db, deviceId, all)).toEqual({ acceptedThroughSeq: 4, flagged: [] });
+    expect(ingestLogs(db, deviceId, all)).toEqual({ acceptedThroughSeq: 4, headHash: all[3].hash, flagged: [] });
     expect(listLogs(db, { deviceId, limit: 10 })).toHaveLength(4);
   });
 
@@ -118,7 +128,7 @@ describe("ingestLogs", () => {
   it("keeps chains of different devices apart", () => {
     const other = pairDevice(db, createPairingToken(db, createUser(db, "Bo").id).pairingToken)!.deviceId;
     ingestLogs(db, deviceId, chain(3));
-    expect(ingestLogs(db, other, chain(2))).toEqual({ acceptedThroughSeq: 2, flagged: [] });
+    expect(ingestLogs(db, other, chain(2))).toMatchObject({ acceptedThroughSeq: 2, flagged: [] });
   });
 
   it("records flags for the admin", () => {

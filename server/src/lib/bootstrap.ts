@@ -3,7 +3,7 @@ import { deleteOldCommands, expireCommands } from "./commands";
 import { applyEnvReset, ensureSetupCode } from "./admin-auth";
 import { dispatchDockCommand, installDockLive } from "./dock-live";
 import { checkDocking, deleteOldDocking, syncDocked } from "./docking";
-import { revokeStaleRotations, rotateTokensDue } from "./token-rotation";
+import { claimDockedDevices, revokeStaleRotations, rotateTokensDue } from "./token-rotation";
 import { scrubSetupTokens } from "./dock-setup";
 import { latestGuard } from "./guard-build";
 import { queueGuardUpdates } from "./guard-update";
@@ -79,6 +79,7 @@ function scheduleCommandSweep(db: ReturnType<typeof getDb>): void {
       syncDocked(db);
       checkDocking(db);
       rotateTokensDue(db, (dockId, input) => dispatchDockCommand(db, dockId, input));
+      claimDockedDevices(db, (dockId, input) => dispatchDockCommand(db, dockId, input), isLive);
       revokeStaleRotations(db);
     } catch (e) {
       console.error("[ruthless] Command sweep failed", e);

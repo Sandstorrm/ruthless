@@ -26,6 +26,7 @@ import kotlinx.serialization.Contextual
  *
  * @param acceptedThroughSeq Highest seq the server now holds. The device may drop entries up to here. A gap is flagged rather than waited for, since a device that lost entries can never resend them. 
  * @param flagged 
+ * @param headHash The hash of the entry at `acceptedThroughSeq`, or absent while the server holds no entry of this device. An upload with no entries is valid and only asks for this. A Guard that has just switched to a server it has not logged to uses it to carry on that server's own chain for the device (`seq` after `acceptedThroughSeq`, `prevHash` this), so the switch raises no gap. 
  */
 @Serializable
 
@@ -36,7 +37,11 @@ data class LogUploadResult (
     val acceptedThroughSeq: kotlin.Long,
 
     @SerialName(value = "flagged")
-    val flagged: kotlin.collections.List<ChainFlag>
+    val flagged: kotlin.collections.List<ChainFlag>,
+
+    /* The hash of the entry at `acceptedThroughSeq`, or absent while the server holds no entry of this device. An upload with no entries is valid and only asks for this. A Guard that has just switched to a server it has not logged to uses it to carry on that server's own chain for the device (`seq` after `acceptedThroughSeq`, `prevHash` this), so the switch raises no gap.  */
+    @SerialName(value = "headHash")
+    val headHash: kotlin.String? = null
 
 ) {
 

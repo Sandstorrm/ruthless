@@ -28,7 +28,7 @@ export function DeviceRow({ device: d, detail, signIn, actions, notes }: { devic
         <>
           {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}
           {d.outdated && <span className="chip warn">Out of date</span>}
-          <span className={d.docked || d.online ? "chip ok" : "chip"}>{(d.docked || d.online) && <span className="dot" />}{d.docked ? "Docked" : d.online ? "Online" : "Offline"}</span>
+          <span className={d.online ? "chip ok" : "chip"}>{d.online && <span className="dot" />}{d.online ? (d.docked ? "Docked" : "Online") : "Offline"}</span>
         </>
       }
       actions={actions}

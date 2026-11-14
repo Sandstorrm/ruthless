@@ -96,7 +96,7 @@ export function DeviceDialog({ device: d, signIn, open, onClose }: { device: Dev
         <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
       </header>
       <div className="dd-chips">
-        <span className={d.docked || d.online ? "chip ok" : "chip"}>{(d.docked || d.online) && <span className="dot" />}{d.docked ? "Docked" : d.online ? "Online" : "Offline"}</span>
+        <span className={d.online ? "chip ok" : "chip"}>{d.online && <span className="dot" />}{d.online ? (d.docked ? "Docked" : "Online") : "Offline"}</span>
         {d.batteryPercent !== undefined && <span className="chip">{d.batteryPercent}%{d.charging ? " charging" : ""}</span>}
         {d.outdated && <span className="chip warn">Out of date</span>}
         {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}

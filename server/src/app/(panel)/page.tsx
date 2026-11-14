@@ -8,7 +8,6 @@ import { latestGuard } from "@/lib/guard-build";
 import { dockCards, readPrefs, requirePanel, userCards } from "@/lib/panel";
 import { AddUserForm } from "./add-user-form";
 import { AutoRefresh } from "./auto-refresh";
-import { DismissFlagsButton } from "./dismiss-flags-button";
 import { DeviceRow } from "./device-row";
 import { HomeDock } from "./home-dock";
 import { HomeTablets } from "./home-tablets";
@@ -24,7 +23,6 @@ export default async function Home() {
   const cards = userCards(db);
   const { showDockNames } = await readPrefs();
   const dockPayload = { docks: dockCards(db), serverVersion: Number(process.env.RUTHLESS_VERSION) };
-  const flagged = cards.filter((c) => c.tamperFlags > 0);
   const allDevices = cards.flatMap((c) => c.devices);
   const devices = allDevices.length;
   const online = allDevices.filter((d) => d.online).length;
@@ -37,20 +35,6 @@ export default async function Home() {
         <div className="stat"><b>{online}<small>/{devices}</small></b><span>devices online</span></div>
         <HomeDock initial={dockPayload} serverUrlSet={!!getSetting(db, SERVER_URL_KEY)} />
       </div>
-      {flagged.length > 0 && (
-        <section className="alert" role="alert">
-          <Icon name="alert" />
-          <div>
-            <strong>Log chain problems</strong>
-            {flagged.map((c) => (
-              <p key={c.id}>
-                {c.name}: {c.tamperFlags} flagged. <Link href={`/logs?userId=${c.id}`}>See logs</Link>{" "}
-                <DismissFlagsButton userId={c.id} />
-              </p>
-            ))}
-          </div>
-        </section>
-      )}
       <HomeTablets
         showDockNames={showDockNames}
         initial={dockPayload}
@@ -62,7 +46,7 @@ export default async function Home() {
             <div className="card-head">
               <Avatar name={c.name} />
               <h2><Link href={`/users/${c.id}`} aria-label={`${c.name}: open policy and devices`}>{c.name}</Link></h2>
-              {c.tamperFlags > 0 && <span className="chip bad">{c.tamperFlags} flagged</span>}
+              {c.tamperFlags > 0 && <Link href={`/logs?userId=${c.id}`} className="chip bad flagged" title="Log chain problems: open this User's logs">{c.tamperFlags} flagged</Link>}
               <span className="open-hint" aria-hidden="true"><Icon name="next" /></span>
             </div>
             <div className="devices">

@@ -1007,6 +1007,12 @@ export interface components {
              */
             acceptedThroughSeq: number;
             flagged: components["schemas"]["ChainFlag"][];
+            /** @description The hash of the entry at `acceptedThroughSeq`, or absent while the server holds no entry of this device. An upload
+             *     with no entries is valid and only asks for this. A Guard that has just switched to a server it has not logged
+             *     to uses it to carry on that server's own chain for the device (`seq` after `acceptedThroughSeq`, `prevHash` this),
+             *     so the switch raises no gap.
+             *      */
+            headHash?: string;
         };
         ChainFlag: {
             /** @enum {string} */

@@ -10,7 +10,7 @@ import { createUser, ensureSharedPolicy } from "./policies";
 import { dockedTablets } from "./panel";
 import { SERVER_URL_KEY } from "./server-url";
 import { setSetting } from "./settings";
-import { revokeStaleRotations, rotateTokensDue, ROTATE_MIN_DOCK_VERSION } from "./token-rotation";
+import { CLAIM_AFTER_MS, CLAIM_EVERY_MS, claimDockedDevices, resetClaims, revokeStaleRotations, rotateTokensDue, ROTATE_MIN_DOCK_VERSION } from "./token-rotation";
 import { scrubSetupTokens } from "./dock-setup";
 import { recordDockAck } from "./commands";
 import { setTimeZone } from "./zone-time";
@@ -117,5 +117,58 @@ describe("nightly rotation", () => {
     expect(db.select().from(devices).where(eq(devices.id, deviceId)).get()!.tokenRotatedAt).toBe(now);
     expect(db.select().from(tokens).all().filter((t) => t.label === "rotation")).toHaveLength(1);
     expect(dockedTablets(db, now).size).toBe(1);
+  });
+});
+
+describe("claiming a docked tablet", () => {
+  const now = utc("2026-11-12T15:00:00");
+  const seen = (ago: number | null) => db.update(devices).set({ lastSeenAt: ago === null ? null : now - ago }).where(eq(devices.id, deviceId)).run();
+  const offline = () => false;
+  beforeEach(() => resetClaims());
+
+  it("hands a docked tablet that is not connected here this Server's address and a new token", () => {
+    dock(now);
+    seen(CLAIM_AFTER_MS + 1000);
+    expect(claimDockedDevices(db, dispatch, offline, now)).toBe(1);
+    const cmd = db.select().from(commands).get()!;
+    expect(cmd).toMatchObject({ type: "rotate_token", dockId, status: "pending" });
+    expect(JSON.parse(cmd.params!)).toMatchObject({ serial: "T1", serverUrl: "http://192.168.1.10:3010" });
+    expect(db.select().from(tokens).all().filter((t) => t.label === "rotation")).toHaveLength(1);
+  });
+
+  it("leaves a tablet alone that is connected here, was just seen, or is not docked", () => {
+    dock(now);
+    seen(CLAIM_AFTER_MS + 1000);
+    expect(claimDockedDevices(db, dispatch, () => true, now)).toBe(0);
+    seen(5000); // A Guard that is only reconnecting.
+    expect(claimDockedDevices(db, dispatch, offline, now)).toBe(0);
+    seen(CLAIM_AFTER_MS + 1000);
+    dock(now, false); // Not charging: not docked.
+    expect(claimDockedDevices(db, dispatch, offline, now)).toBe(0);
+  });
+
+  it("claims a tablet this Server has never heard from", () => {
+    dock(now);
+    seen(null);
+    expect(claimDockedDevices(db, dispatch, offline, now)).toBe(1);
+  });
+
+  it("tries again only after a while, and not at all without a usable Server address", () => {
+    dock(now);
+    seen(60 * 60_000);
+    expect(claimDockedDevices(db, dispatch, offline, now)).toBe(1);
+    expect(claimDockedDevices(db, dispatch, offline, now + CLAIM_EVERY_MS - 1000)).toBe(0);
+    dock(now + CLAIM_EVERY_MS + 1000);
+    expect(claimDockedDevices(db, dispatch, offline, now + CLAIM_EVERY_MS + 1000)).toBe(1);
+    resetClaims();
+    setSetting(db, SERVER_URL_KEY, "http://localhost:3010");
+    expect(claimDockedDevices(db, dispatch, offline, now + 2 * CLAIM_EVERY_MS)).toBe(0);
+  });
+
+  it("leaves a device whose removal is pending", () => {
+    dock(now);
+    seen(60 * 60_000);
+    db.update(devices).set({ removalRequestedAt: now }).where(eq(devices.id, deviceId)).run();
+    expect(claimDockedDevices(db, dispatch, offline, now)).toBe(0);
   });
 });

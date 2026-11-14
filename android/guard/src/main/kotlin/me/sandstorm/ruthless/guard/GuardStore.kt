@@ -49,6 +49,11 @@ class GuardStore(context: Context) {
         get() = prefs.getString("others_usage", null)?.let { runCatching { GuardJson.decodeFromString<TimersReply>(it) }.getOrNull() }
         set(v) { prefs.edit().apply { if (v == null) remove("others_usage") else putString("others_usage", GuardJson.encodeToString(v)) }.apply() }
 
+    /** The Server whose log chain lives in the original `events.db` (see [EventLog]). Set the first time a log is opened. */
+    var legacyLogServer: String?
+        get() = prefs.getString("log_server", null)
+        set(v) { prefs.edit().apply { if (v == null) remove("log_server") else putString("log_server", v) }.apply() }
+
     var pairing: Pairing?
         get() {
             val url = prefs.getString("server_url", null) ?: return null

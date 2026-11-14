@@ -220,6 +220,10 @@ button.device-open:focus-visible::after { outline: 3px solid var(--md-primary); 
 .alert p { margin: 0.25rem 0; }
 .alert ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
 .alert a { color: inherit; }
+.alert .card-actions { justify-content: flex-end; margin-top: 0.75rem; }
+a.chip { text-decoration: none; transition: filter var(--t-effects); }
+a.chip:hover { filter: brightness(0.94); }
+a.chip.flagged { position: relative; z-index: 1; }
 .token { display: grid; gap: 0.5rem; padding: 1rem 1.25rem; border-radius: var(--shape-xl); background: var(--md-primary-container); color: var(--md-on-primary-container); animation: enter 600ms var(--spring-spatial); }
 .token code { font-size: 1.5rem; font-weight: 600; letter-spacing: 0.04em; }
 .token .card-actions { margin-top: 0.25rem; }
@@ -451,9 +455,9 @@ tr.tamper details.raw summary { color: inherit; }
 
 /* The whole User card opens their page; the buttons and device rows inside stay clickable. */
 .cards .card { position: relative; cursor: pointer; }
-.card-head a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.card-head a:focus-visible { outline: none; }
-.card:has(.card-head a:focus-visible) { outline: 3px solid var(--md-primary); outline-offset: 3px; }
+.card-head h2 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.card-head h2 a:focus-visible { outline: none; }
+.card:has(.card-head h2 a:focus-visible) { outline: 3px solid var(--md-primary); outline-offset: 3px; }
 .cards .card .card-actions { position: relative; z-index: 1; cursor: auto; }
 .card-head h2 { flex: 1; min-width: 0; }
 .open-hint { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: color-mix(in srgb, currentColor 14%, transparent); transition: transform var(--t-spatial), border-radius var(--t-spatial), background-color var(--t-effects); }

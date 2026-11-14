@@ -23,7 +23,7 @@ export function retentionDays(env: Record<string, string | undefined> = process.
  * Stores uploaded entries (oldest first) and checks the hash chain, as laid out in schema/LOGS.md.
  * Entries that break the chain are stored anyway and flagged. Already-stored entries are ignored, so retries are safe.
  */
-export function ingestLogs(db: Db, deviceId: string, entries: LogEntry[], now = Date.now()): { acceptedThroughSeq: number; flagged: ChainFlag[] } {
+export function ingestLogs(db: Db, deviceId: string, entries: LogEntry[], now = Date.now()): { acceptedThroughSeq: number; headHash?: string; flagged: ChainFlag[] } {
   return db.transaction((tx) => {
     const flagged: ChainFlag[] = [];
     const flag = (kind: FlagKind, seq: number) => {
@@ -58,7 +58,7 @@ export function ingestLogs(db: Db, deviceId: string, entries: LogEntry[], now = 
       tx.insert(logChains).values(head)
         .onConflictDoUpdate({ target: logChains.deviceId, set: { seq: head.seq, hash: head.hash, ts: head.ts } }).run();
     }
-    return { acceptedThroughSeq: head?.seq ?? 0, flagged };
+    return { acceptedThroughSeq: head?.seq ?? 0, ...(head && { headHash: head.hash }), flagged };
   });
 }
 

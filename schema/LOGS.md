@@ -28,6 +28,10 @@ For each uploaded entry, oldest first:
 
 Flagged entries are stored anyway, because the log is proof and a broken chain is worth reading. After any entry the head moves to it, so one break produces one flag. `acceptedThroughSeq` is the head.
 
+## One chain per server
+
+A tablet can move between servers (the dock it is plugged into decides, see the spec). The Guard keeps one chain per server: entries are written to the chain of the server it is paired with, and a server only ever sees its own run. When the Guard switches to a server (`rotate`), it uploads an empty batch to read that server's head (`acceptedThroughSeq` and `headHash`) and, if it has not written to that chain yet, carries on from it; coming back to a server resumes the chain the Guard kept for it. Pairing starts a new chain, as before.
+
 ## Retention
 
 Entries older than 90 days are deleted daily (`RUTHLESS_LOG_RETENTION_DAYS` overrides). Tamper entries and entries named by a flag are kept for 365 days. The chain head is stored apart from the entries, so deleting old ones never looks like a gap.

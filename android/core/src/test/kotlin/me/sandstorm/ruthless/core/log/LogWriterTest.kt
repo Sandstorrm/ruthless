@@ -7,6 +7,7 @@ import kotlinx.serialization.json.put
 import me.sandstorm.ruthless.core.model.LogEntry
 import me.sandstorm.ruthless.core.model.LogUploadResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,6 +20,7 @@ class MemoryLogStore : LogStore {
     @Synchronized override fun pending(limit: Int) = rows.take(limit)
     @Synchronized override fun deleteThrough(seq: Long) { rows.removeAll { it.seq <= seq } }
     @Synchronized override fun clear() { rows.clear(); head = LogHead(0, GENESIS_HASH) }
+    @Synchronized override fun setHead(head: LogHead) { this.head = head }
 }
 
 class LogWriterTest {
@@ -27,6 +29,23 @@ class LogWriterTest {
     private val writer = LogWriter(store, { now++ }, { 50L })
 
     private fun accept(batch: List<LogEntry>) = LogUploadResult(batch.last().seq, emptyList())
+
+    @Test fun aFreshChainCarriesOnTheChainAServerHolds() {
+        assertTrue(writer.isFresh())
+        assertTrue(writer.adopt(LogHead(40, "ab".repeat(32))))
+        val e = writer.append("token_rotated")
+        assertEquals(41L, e.seq)
+        assertEquals("ab".repeat(32), e.prevHash)
+        assertEquals(e.hash, e.computeHash())
+        assertFalse(writer.isFresh())
+    }
+
+    @Test fun aChainThatHasEntriesOrNothingToCarryOnFromKeepsItself() {
+        assertFalse(writer.adopt(LogHead(0, GENESIS_HASH))) // The server holds nothing: start at 1.
+        writer.append("boot")
+        assertFalse(writer.adopt(LogHead(40, "ab".repeat(32))))
+        assertEquals(1L, store.head().seq)
+    }
 
     @Test fun entriesFormAChain() {
         val a = writer.append("boot", buildJsonObject { put("bootCount", 4) })

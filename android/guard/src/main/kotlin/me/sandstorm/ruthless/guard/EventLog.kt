@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.os.SystemClock
 import android.util.Log
+import java.security.MessageDigest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -28,9 +29,9 @@ private const val TRIM_BATCH = 1_000L
  * The queue of log entries waiting for upload, in a small SQLite database in device-protected storage so it works
  * from boot. The chain head sits in its own row and survives deletes.
  */
-class SqliteLogStore(context: Context) : LogStore {
+class SqliteLogStore(context: Context, name: String = "events.db") : LogStore {
     private val db: SQLiteDatabase = Helper(
-        if (context.isDeviceProtectedStorage) context else context.createDeviceProtectedStorageContext(),
+        if (context.isDeviceProtectedStorage) context else context.createDeviceProtectedStorageContext(), name,
     ).writableDatabase
 
     override fun head(): LogHead = db.rawQuery("SELECT seq, hash FROM head WHERE id = 1", null).use {
@@ -73,6 +74,10 @@ class SqliteLogStore(context: Context) : LogStore {
         db.execSQL("DELETE FROM entries WHERE seq <= ?", arrayOf<Any?>(seq))
     }
 
+    override fun setHead(head: LogHead) {
+        db.execSQL("INSERT OR REPLACE INTO head (id, seq, hash) VALUES (1, ?, ?)", arrayOf<Any?>(head.seq, head.hash))
+    }
+
     override fun clear() {
         db.beginTransaction()
         try {
@@ -84,7 +89,7 @@ class SqliteLogStore(context: Context) : LogStore {
         }
     }
 
-    private class Helper(context: Context) : SQLiteOpenHelper(context, "events.db", null, 1) {
+    private class Helper(context: Context, name: String) : SQLiteOpenHelper(context, name, null, 1) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE entries (seq INTEGER PRIMARY KEY, ts INTEGER NOT NULL, boot INTEGER, type TEXT NOT NULL, data TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL)")
             db.execSQL("CREATE TABLE head (id INTEGER PRIMARY KEY, seq INTEGER NOT NULL, hash TEXT NOT NULL)")
@@ -94,13 +99,33 @@ class SqliteLogStore(context: Context) : LogStore {
     }
 }
 
-/** The Guard's one log. Every module writes to it through [record]. */
+/**
+ * The Guard's log, one chain per Server it has talked to. A tablet that moves between Servers (the dev one and the real
+ * one, by whichever Dock it is plugged into) keeps each Server's chain unbroken: entries go to the chain of the Server the
+ * Guard is paired with at the time, and coming back to a Server resumes where that Server's chain left off. Every module
+ * writes through [record].
+ */
 object EventLog {
-    @Volatile private var writer: LogWriter? = null
+    private val writers = HashMap<String, LogWriter>()
 
-    fun get(context: Context): LogWriter = writer ?: synchronized(this) {
+    /** The log of the Server the Guard is paired with now. */
+    fun get(context: Context): LogWriter = synchronized(this) {
+        val app = context.applicationContext
+        val name = databaseName(GuardStore(app), GuardStore(app).pairing?.serverUrl)
         // Entries are stamped with the trusted clock, so a clock set back offline does not put them out of order.
-        writer ?: LogWriter(SqliteLogStore(context.applicationContext), { GuardClock.now(context.applicationContext) }, SystemClock::elapsedRealtime).also { writer = it }
+        writers.getOrPut(name) { LogWriter(SqliteLogStore(app, name), { GuardClock.now(app) }, SystemClock::elapsedRealtime) }
+    }
+
+    /**
+     * The first Server the Guard logs for keeps the original `events.db`, so a Guard updated from before this existed
+     * carries on its chain; every other Server gets a file of its own.
+     */
+    internal fun databaseName(store: GuardStore, server: String?): String {
+        if (server == null) return "events.db"
+        val owner = store.legacyLogServer ?: server.also { store.legacyLogServer = it }
+        if (owner == server) return "events.db"
+        val hash = MessageDigest.getInstance("SHA-256").digest(server.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
+        return "events-$hash.db"
     }
 
     /**

@@ -104,7 +104,6 @@ export function PolicyEditor(props: Props) {
   const [mode, setMode] = useState(initialShared.mode ?? "whitelist");
   const [blockedBehaviour, setBlockedBehaviour] = useState(initialShared.blockedBehaviour ?? "hidden");
   const [listed, setListed] = useState(initialShared.apps ?? []);
-  const [sharedSystem, setSharedSystem] = useState(initialShared.showSystemApps ?? false);
   const [sharedAlwaysOn, setSharedAlwaysOn] = useState(sharedAlways);
   // What an app gets when it is new to the policy. Shared only, like the mode.
   const [newAccess, setNewAccess] = useState<NewAccess>(initialShared.newApps?.access ?? "blocked");
@@ -118,7 +117,8 @@ export function PolicyEditor(props: Props) {
   const initialLevels = userLevelsFrom(initialUser, sharedAlways);
   const [levels, setLevels] = useState(initialLevels);
   const initialSystem: Tri = initialUser.showSystemApps === undefined ? "inherit" : initialUser.showSystemApps ? "on" : "off";
-  const [userSystem, setUserSystem] = useState(initialSystem);
+  // The System apps switch only says which rows to show. The saved `showSystemApps` follows from the app levels (see below).
+  const [showSystem, setShowSystem] = useState(() => mergePolicy(initialShared, initialUser).showSystemApps);
   // The offline PIN is written through its own endpoints, but it is edited and saved like everything else here.
   const savedPinMode: PinMode = !isShared && props.pin.off ? "off" : props.pin.value ? "on" : "default";
   const savedPinDigits = props.pin.value ?? "";
@@ -173,18 +173,30 @@ export function PolicyEditor(props: Props) {
   const timerFields = isShared
     ? { rules: orUndefined(sharedRules), appSettings: initialShared.appSettings, dailyResetTime: sharedReset === (initialShared.dailyResetTime ?? "04:00") ? initialShared.dailyResetTime : sharedReset }
     : { rules: orUndefined(userRulesWithDocking(userRulesWithVolume(userRulesFromTimers(userTimers, initialUserRules, initialSharedRules), userVolume, initialSharedRules), userDocking, initialSharedRules)), appSettings: initialUser.appSettings, dailyResetTime: userReset };
-  const draftShared: SharedPolicy = {
-    ...initialShared, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, playStoreEnabled: sharedPlayStore,
+  const draftSharedBase: SharedPolicy = {
+    ...initialShared, mode, blockedBehaviour, apps: listed, alwaysOnApps: sharedAlwaysOn, playStoreEnabled: sharedPlayStore,
     newApps: isShared ? newAppsDoc(newAccess, newTimers) : initialShared.newApps,
     restrictions: withBlockInstalls(initialShared.restrictions, sharedInstalls),
     ...(isShared ? timerFields : {}),
   };
   const userDoc = userDocFrom(levels, sharedAlways);
-  const draftUser: UserPolicy = {
-    ...initialUser, ...userDoc, newApps: userNewAppsDoc(userNewLevel, userNewTimers), showSystemApps: userSystem === "inherit" ? undefined : userSystem === "on", playStoreEnabled: userPlayStore === "inherit" ? undefined : userPlayStore === "on",
+  const draftUserBase: UserPolicy = {
+    ...initialUser, ...userDoc, newApps: userNewAppsDoc(userNewLevel, userNewTimers), playStoreEnabled: userPlayStore === "inherit" ? undefined : userPlayStore === "on",
     restrictions: withBlockInstalls(initialUser.restrictions, userInstalls === "inherit" ? undefined : userInstalls === "on"),
     ...(isShared ? {} : timerFields),
   };
+  // System apps with no icon are only managed while `showSystemApps` is on, so it is saved on when one of them has been
+  // given a level other than Always, and left as it was until that changes. (They start as Always, which needs nothing.)
+  const levelIn = (p: ReturnType<typeof mergePolicy>, id: string): SharedLevel => (appAccess(p, id) === "blocked" ? "blocked" : p.alwaysOnApps.includes(id) ? "always" : "allowed");
+  const hiddenSystem = props.apps.filter((a) => !a.launchable && a.system).map((a) => a.id);
+  const needsSystem = (p: ReturnType<typeof mergePolicy>) => hiddenSystem.some((id) => levelIn(p, id) !== "always");
+  const needsSystemNow = needsSystem(mergePolicy(draftSharedBase, isShared ? { version: 0 } : draftUserBase));
+  const needsSystemSaved = needsSystem(mergePolicy(initialShared, initialUser));
+  const sharedSystem = needsSystemNow === needsSystemSaved ? initialShared.showSystemApps : needsSystemNow;
+  // For a User, matching the shared policy clears their own value, so nothing stray is saved.
+  const userSystem: Tri = needsSystemNow === needsSystemSaved ? initialSystem : needsSystemNow === (initialShared.showSystemApps ?? false) ? "inherit" : needsSystemNow ? "on" : "off";
+  const draftShared: SharedPolicy = { ...draftSharedBase, showSystemApps: sharedSystem };
+  const draftUser: UserPolicy = { ...draftUserBase, showSystemApps: userSystem === "inherit" ? undefined : userSystem === "on" };
   const effective = mergePolicy(draftShared, isShared ? { version: 0 } : draftUser);
   // What a User gets from Default: the shared policy as it is saved.
   const sharedNow = mergePolicy(initialShared, { version: 0 });
@@ -199,7 +211,7 @@ export function PolicyEditor(props: Props) {
   const timersChanged = JSON.stringify(timerFields) !== JSON.stringify(savedTimerFields);
   const newAppsChanged = isShared && JSON.stringify(newAppsDoc(newAccess, newTimers)) !== JSON.stringify(newAppsDoc(initialShared.newApps?.access ?? "blocked", timersFromNew(initialShared.newApps?.timer)));
   const policyChanged = timersChanged || newAppsChanged || (isShared
-    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls || sharedPlayStore !== (initialShared.playStoreEnabled ?? true)
+    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== initialShared.showSystemApps || sharedInstalls !== initialSharedInstalls || sharedPlayStore !== (initialShared.playStoreEnabled ?? true)
       || !sameSet(listed, initialShared.apps ?? []) || !sameSet(sharedAlwaysOn, sharedAlways)
     : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || JSON.stringify(userNewAppsDoc(userNewLevel, userNewTimers)) !== JSON.stringify(userNewAppsDoc(initialUserNewLevel, initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined)) || userSystem !== initialSystem || userInstalls !== initialUserInstalls || userPlayStore !== initialPlayStore);
   const pinChanged = pinMode !== savedPinMode || (pinMode === "on" && pinDigits !== savedPinDigits);
@@ -216,14 +228,13 @@ export function PolicyEditor(props: Props) {
     setMode(initialShared.mode ?? "whitelist");
     setBlockedBehaviour(initialShared.blockedBehaviour ?? "hidden");
     setListed(initialShared.apps ?? []);
-    setSharedSystem(initialShared.showSystemApps ?? false);
     setSharedAlwaysOn(sharedAlways);
     setNewAccess(initialShared.newApps?.access ?? "blocked");
     setNewTimers(timersFromNew(initialShared.newApps?.timer));
     setUserNewLevel(initialUserNewLevel);
     setUserNewTimers(initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined);
     setLevels(initialLevels);
-    setUserSystem(initialSystem);
+    setShowSystem(mergePolicy(initialShared, initialUser).showSystemApps);
     setPinMode(savedPinMode);
     setPinDigits(savedPinDigits);
     setPinTried(false);
@@ -247,19 +258,14 @@ export function PolicyEditor(props: Props) {
   const q = query.trim().toLowerCase();
   // Apps named in the policy but never reported stay visible, so they can be removed.
   const rows: Row[] = [...props.apps, ...unknown.map((id): Row => ({ id, label: id, launchable: true, system: false, unknown: true }))]
-    .filter((a) => a.launchable || (a.system && effective.showSystemApps))
+    .filter((a) => a.launchable || (a.system && showSystem))
     .filter((a) => !q || a.label.toLowerCase().includes(q) || a.id.toLowerCase().includes(q));
   /** Apps with no friendly name show the last part of the package name; the whole name goes under it. */
   const titleOf = (a: Row) => (a.label === a.id ? a.id.split(".").filter(Boolean).pop() ?? a.id : a.label);
-  const levelOf = (id: string): SharedLevel => (appAccess(effective, id) === "blocked" ? "blocked" : effective.alwaysOnApps.includes(id) ? "always" : "allowed");
+  const levelOf = (id: string): SharedLevel => levelIn(effective, id);
   const visible = rows.filter((a) => show === "all" || levelOf(a.id) === show);
   const allowedCount = rows.filter((a) => levelOf(a.id) !== "blocked").length;
 
-  /** The filter is a plain switch. For a User, matching the shared policy again clears their own choice, so nothing stray is saved. */
-  function changeSystem(on: boolean) {
-    if (isShared) edit(setSharedSystem)(on);
-    else edit(setUserSystem)(on === (initialShared.showSystemApps ?? false) ? "inherit" : on ? "on" : "off");
-  }
   function setShared(ids: string[], level: SharedLevel) {
     const next = withSharedLevel(mode, listed, sharedAlwaysOn, ids, level);
     edit(setListed)(next.apps);
@@ -426,7 +432,7 @@ export function PolicyEditor(props: Props) {
           { value: "allowed", label: "Allowed" },
           { value: "always", label: "Always" },
         ]} />
-        <label className="inline-switch" title={unsupported("show_system_apps")}><input type="checkbox" role="switch" className="sm" checked={effective.showSystemApps} disabled={!supports("show_system_apps")} onChange={(e) => changeSystem(e.target.checked)} />System apps</label>
+        <label className="inline-switch" title={unsupported("show_system_apps")}><input type="checkbox" role="switch" className="sm" checked={showSystem} disabled={!supports("show_system_apps")} onChange={(e) => setShowSystem(e.target.checked)} />System apps</label>
         <label className="inline-switch"><input type="checkbox" role="switch" className="sm" checked={showPackages} onChange={(e) => changeShowPackages(e.target.checked)} />Package names</label>
       </FilterBar>
       <p className="summary">
