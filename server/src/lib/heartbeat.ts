@@ -23,8 +23,8 @@ export function setHeartbeatMs(db: Db, ms: number): void {
 }
 
 /**
- * How long a device can stay quiet and still count as online: two and a half heartbeats, and never less than the
- * Guard's 5 minute sync, which also counts as being seen.
+ * How long a Dock can stay quiet and still count as online: two and a half heartbeats, and never less than the Guard's
+ * 5 minute sync (a Dock follows the same timer). A device no longer uses this: it is online while its live connection is open.
  */
 export function onlineWithinMs(intervalMs: number): number {
   return Math.max(11 * 60 * 1000, Math.round(intervalMs * 2.5));

@@ -71,6 +71,7 @@ class GuardService : Service() {
     private lateinit var updater: GuardUpdater
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var started = false
+    private val outage = OutageTracker { SystemClock.elapsedRealtime() }
     @Volatile private var capabilitiesDue = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -90,6 +91,11 @@ class GuardService : Service() {
             return START_STICKY
         }
         started = true
+        // Why the process is running now and what power management says about it: a Guard that stops answering is easier to explain with this.
+        EventLog.record(
+            this, "service_started", "version" to BuildConfig.REPO_VERSION, "reason" to (intent?.getStringExtra(EXTRA_REASON) ?: if (intent == null) "restarted_by_system" else "other"),
+            *PowerState.snapshot(applicationContext),
+        )
         sync = GuardSync(applicationContext)
         val store = GuardStore(applicationContext)
         updater = GuardUpdater(applicationContext, store) { sync.enforceCached() }
@@ -103,7 +109,7 @@ class GuardService : Service() {
             ),
             now = { GuardClock.now(applicationContext) },
         )
-        live = LiveChannel(store, onSignal = { syncNow.trySend(Unit) }, onCommand = { commands.trySend(it) })
+        live = LiveChannel(store, onSignal = { logLiveOpened(); syncNow.trySend(Unit) }, onCommand = { commands.trySend(it) })
         sync.grantOwnPermissions()
         ScreenshotService.onConnected = { capabilitiesDue = true; syncNow.trySend(Unit) } // `screenshot` is a capability only while the service is on.
         sync.volume.start()
@@ -236,9 +242,24 @@ class GuardService : Service() {
     private suspend fun runLiveLoop() {
         var pauseMs = LIVE_RETRY_MIN_MS
         while (scope.isActive) {
-            pauseMs = if (live.connectAndWait()) LIVE_RETRY_MIN_MS else minOf(pauseMs * 2, LIVE_RETRY_MAX_MS)
+            val end = live.connectAndWait()
+            if (end.opened) {
+                outage.dropped()
+                EventLog.record(this, "live_closed", "upMs" to end.upMs, "code" to end.code, "reason" to end.reason, "error" to end.error)
+                pauseMs = LIVE_RETRY_MIN_MS
+            } else {
+                // Only the first failed try of a stretch is written down; the rest are counted into live_opened.
+                if (outage.failed()) EventLog.record(this, "live_failed", "error" to end.error, "httpCode" to end.httpCode)
+                pauseMs = minOf(pauseMs * 2, LIVE_RETRY_MAX_MS)
+            }
             withTimeoutOrNull(pauseMs) { liveNow.receive() }
         }
+    }
+
+    /** The channel opened: say how many tries it took and how long it was down. */
+    private fun logLiveOpened() {
+        val (failures, downMs) = outage.opened()
+        EventLog.record(this, "live_opened", "afterFailures" to failures, "downMs" to downMs)
     }
 
     /** Runs queued commands one at a time, in the order the server sent them, and answers each. */
@@ -354,9 +375,12 @@ class GuardService : Service() {
             context.startForegroundService(Intent(context, GuardService::class.java).setAction(ACTION_PAIRED))
         }
 
+        /** Why the service was started (`boot`, `package_replaced`, `watchdog`...), written into `service_started`. */
+        const val EXTRA_REASON = "reason"
+
         /** Starts the service. A Device Owner may do this from the background. */
-        fun start(context: Context) {
-            context.startForegroundService(Intent(context, GuardService::class.java))
+        fun start(context: Context, reason: String = "other") {
+            context.startForegroundService(Intent(context, GuardService::class.java).putExtra(EXTRA_REASON, reason))
         }
     }
 }

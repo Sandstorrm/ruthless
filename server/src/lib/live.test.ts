@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { openDb, type Db } from "@/db";
 import { listCommands, pendingCommands } from "./commands";
+import { listLogs } from "./logs";
+import { deviceCards } from "./panel";
 import { disconnectUser, dispatchCommand, handleUpgrade, isLive } from "./live";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy, setSharedPolicy, setUserPolicy } from "./policies";
@@ -42,6 +44,48 @@ const nextMessage = (ws: WebSocket) => new Promise<unknown>((res) => ws.once("me
 const quiet = (ws: WebSocket, ms = 150) => new Promise<boolean>((res) => {
   const t = setTimeout(() => res(true), ms);
   ws.once("message", () => { clearTimeout(t); res(false); });
+});
+
+const until = async (check: () => boolean) => { for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 20)); };
+
+describe("the connection is written down, and the badge follows it", () => {
+  const entries = (id: string) => listLogs(db, { deviceId: id, limit: 20 }).filter((e) => e.type.startsWith("live_")).map((e): Record<string, unknown> => ({ type: e.type, ...e.data }));
+
+  it("logs a connect and a clean close, and says online only while connected", async () => {
+    const user = createUser(db, "Ada").id;
+    const d = device(user);
+    expect(deviceCards(db, user)[0].online).toBe(false);
+    const ws = await connect(d.deviceToken);
+    await until(() => isLive(d.deviceId));
+    expect(deviceCards(db, user)[0].online).toBe(true);
+    ws.close(1000, "bye");
+    await until(() => !isLive(d.deviceId));
+    await until(() => entries(d.deviceId).length >= 2);
+    expect(entries(d.deviceId)).toMatchObject([{ type: "live_disconnected", cause: "closed", code: 1000 }, { type: "live_connected", replacedPrevious: false }]);
+    // Still "seen" a moment ago, yet not online: the old 11 minute window no longer counts.
+    expect(deviceCards(db, user)[0]).toMatchObject({ online: false });
+    expect(deviceCards(db, user)[0].lastSeenAt).not.toBeNull();
+  });
+
+  it("calls a connection that vanished without a goodbye lost", async () => {
+    const d = device(createUser(db, "Bo").id);
+    const ws = await connect(d.deviceToken);
+    await until(() => isLive(d.deviceId));
+    ws.terminate();
+    await until(() => entries(d.deviceId).some((e) => e.type === "live_disconnected"));
+    expect(entries(d.deviceId)[0]).toMatchObject({ type: "live_disconnected", cause: "lost" });
+  });
+
+  it("says when a new connection took over from an older one", async () => {
+    const d = device(createUser(db, "Cy").id);
+    await connect(d.deviceToken);
+    await until(() => isLive(d.deviceId));
+    await connect(d.deviceToken);
+    await until(() => entries(d.deviceId).some((e) => e.type === "live_disconnected"));
+    const all = entries(d.deviceId);
+    expect(all.find((e) => e.type === "live_disconnected")).toMatchObject({ cause: "replaced" });
+    expect(all.filter((e) => e.type === "live_connected").map((e) => e.replacedPrevious).sort()).toEqual([false, true]);
+  });
 });
 
 describe("live channel", () => {

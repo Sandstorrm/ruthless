@@ -11,6 +11,7 @@ import type { components } from "@/generated/schema";
 import { type Command, pendingCommands, queueCommand, recordAck } from "./commands";
 import { authenticateDevice } from "./device-auth";
 import { notifyPanel } from "./panel-events";
+import { serverLog } from "./remove-device";
 import { liveClientMessageInput } from "./validate";
 
 export type LiveMessage = components["schemas"]["LiveMessage"];
@@ -21,6 +22,9 @@ interface Peer {
   deviceId: string;
   userId: string;
   alive: boolean;
+  connectedAt: number;
+  /** Why the server ended the connection, when it did (the close code alone cannot say). */
+  cause?: "no_pong";
 }
 
 interface Hub {
@@ -39,6 +43,15 @@ function hub(): Hub {
 export const toHeaders = (h: IncomingHttpHeaders) =>
   new Headers(Object.entries(h).flatMap(([k, v]): [string, string][] => (v === undefined ? [] : [[k, Array.isArray(v) ? v.join(", ") : v]])));
 
+/** Writes a server entry about a device's connection to its log. Never lets a logging problem touch the connection. */
+function note(db: Db, deviceId: string, type: string, data: Record<string, unknown>): void {
+  try {
+    serverLog(db, deviceId, type, data);
+  } catch (e) {
+    console.warn("Could not log", type, e);
+  }
+}
+
 /** Authenticates the device token and upgrades the connection. A second connection from a device replaces the first. */
 export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, db: Db = getDb()): void {
   const who = authenticateDevice(db, new Request("http://localhost/v1/live", { headers: toHeaders(req.headers) }));
@@ -49,7 +62,9 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
   const { wss, peers } = hub();
   wss.handleUpgrade(req, socket, head, (ws) => {
     for (const [other, p] of peers) if (p.deviceId === who.deviceId) other.close(1000, "replaced");
-    peers.set(ws, { ...who, alive: true });
+    const peer: Peer = { ...who, alive: true, connectedAt: Date.now() };
+    peers.set(ws, peer);
+    note(db, who.deviceId, "live_connected", { replacedPrevious: [...peers.values()].some((p) => p !== peer && p.deviceId === who.deviceId) });
     notifyPanel(); // The device is online now.
     ws.on("pong", () => {
       const p = peers.get(ws);
@@ -68,7 +83,14 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
       if (m.success) recordAck(db, who.deviceId, m.data.ack);
     });
     ws.on("error", () => ws.terminate());
-    ws.on("close", () => { peers.delete(ws); notifyPanel(); });
+    ws.on("close", (code, reason) => {
+      peers.delete(ws);
+      // 1005 and 1006 are "no close frame came": the network went, or the device's process did.
+      const text = String(reason);
+      const cause = peer.cause ?? (text === "replaced" || text === "removed" ? text : code === 1005 || code === 1006 ? "lost" : "closed");
+      note(db, who.deviceId, "live_disconnected", { cause, code, upMs: Date.now() - peer.connectedAt });
+      notifyPanel();
+    });
     sendPending(db, who.deviceId); // Anything queued while it was away.
   });
 }
@@ -80,6 +102,7 @@ export function installLive(): void {
   setInterval(() => {
     for (const [ws, p] of h.peers) {
       if (!p.alive) {
+        p.cause = "no_pong";
         ws.terminate();
         continue;
       }

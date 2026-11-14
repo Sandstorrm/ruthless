@@ -65,15 +65,19 @@ describe("heartbeat requests", () => {
     expect(heartbeatInput.safeParse({ batteryPercent: 5 }).success).toBe(false);
   });
 
-  it("a long interval keeps a quiet device online longer", () => {
+  it("a device is online only while its live connection is open, whatever the heartbeat setting", () => {
     const token = pairDevice(db, createPairingToken(db, userId).pairingToken)!;
     const seen = 1_000_000;
     authenticateDevice(db, new Request("http://x/", { headers: { authorization: `Bearer ${token.deviceToken}` } }), seen);
     const online = (after: number) => deviceCards(db, userId, seen + after).find((d) => d.id === token.deviceId)!.online;
-    const twenty = 20 * 60_000;
-    expect(online(twenty)).toBe(false);
+    expect(online(1_000)).toBe(false); // Seen a second ago over HTTP, but not connected.
     setHeartbeatMs(db, 3_600_000);
-    expect(online(twenty)).toBe(true);
+    expect(online(1_000)).toBe(false);
+  });
+
+  it("a Dock's quiet window is two and a half heartbeats, and at least 11 minutes", () => {
+    expect(onlineWithinMs(3_000)).toBe(11 * 60_000);
+    expect(onlineWithinMs(3_600_000)).toBe(9_000_000);
   });
 });
 

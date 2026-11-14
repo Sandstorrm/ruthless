@@ -87,14 +87,13 @@ export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCa
   const docked = dockedSerials(db, now);
   const latest = cachedGuard();
   const active = isNull(devices.removedAt);
-  const onlineWithin = onlineWithinMs(getHeartbeatMs(db));
   const rows = userId ? db.select().from(devices).where(and(eq(devices.userId, userId), active)).all() : db.select().from(devices).where(active).all();
   return rows.map((d) => {
     // Older Guards logged heartbeats; until a device sends the new kind, fall back to its last logged one.
     const beat = d.batteryPercent === null ? listLogs(db, { deviceId: d.id, type: "heartbeat", limit: 1 })[0]?.data : undefined;
     return {
       id: d.id, userId: d.userId, name: d.name, pairedAt: d.pairedAt, icon: d.icon, version: d.version, osVersion: d.osVersion, features: JSON.parse(d.features) as string[],
-      lastSeenAt: d.lastSeenAt, removalRequestedAt: d.removalRequestedAt, online: isLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < onlineWithin),
+      lastSeenAt: d.lastSeenAt, removalRequestedAt: d.removalRequestedAt, online: isLive(d.id),
       batteryPercent: d.batteryPercent ?? (typeof beat?.batteryPercent === "number" ? beat.batteryPercent : undefined),
       charging: d.charging ?? (typeof beat?.charging === "boolean" ? beat.charging : undefined),
       docked: d.serial !== null && docked.has(d.serial),

@@ -3,6 +3,7 @@ import { openDb, type Db } from "@/db";
 import { listCommands, recordAck } from "./commands";
 import * as live from "./live";
 import { holdScreenshot, parseCurrentApp, runLive, takeScreenshot } from "./live-tools";
+import { listLogs } from "./logs";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
 
@@ -96,6 +97,33 @@ describe("runLive", () => {
     const r = await runLive(db, a, { type: "screenshot" });
     expect(r.ok && takeScreenshot(r.commandId)).toEqual(jpeg);
     expect(id).not.toBe("");
+  });
+});
+
+describe("refused live actions are written down", () => {
+  const refused = (id: string) => listLogs(db, { deviceId: id, type: "live_refused", limit: 10 });
+
+  it("logs an offline refusal with how long ago the device was last seen, and one press logs once", async () => {
+    vi.spyOn(live, "isLive").mockReturnValue(false);
+    expect(await runLive(db, a, { type: "find_it" })).toMatchObject({ ok: false, reason: "offline" });
+    await runLive(db, a, { type: "find_it" }); // Pressed again at once: not another line.
+    await runLive(db, a, { type: "screenshot" }); // Another action is its own line.
+    const entries = refused(a);
+    expect(entries.map((e) => e.data.action).sort()).toEqual(["find_it", "screenshot"]);
+    expect(entries[0].data).toMatchObject({ reason: "offline" });
+    expect(entries[0].seq).toBeLessThan(0); // The server's entries sit outside the Guard's chain.
+  });
+
+  it("does not log the app-in-front poll that a dialog repeats every few seconds", async () => {
+    vi.spyOn(live, "isLive").mockReturnValue(false);
+    await runLive(db, a, { type: "current_app" });
+    expect(refused(a)).toHaveLength(0);
+  });
+
+  it("logs a command the Guard did not answer in time", async () => {
+    vi.spyOn(live, "isLive").mockReturnValue(true);
+    await runLive(db, b, { type: "find_it" }, 200);
+    expect(refused(b)).toMatchObject([{ data: { action: "find_it", reason: "timeout" } }]);
   });
 });
 

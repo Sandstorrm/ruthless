@@ -2,8 +2,9 @@
 // A screenshot is handed from the Guard to the panel through memory and never stored.
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db";
-import { commands } from "@/db/schema";
+import { commands, devices } from "@/db/schema";
 import { dispatchCommand, isLive } from "./live";
+import { serverLog } from "./remove-device";
 
 /** The most a screenshot upload may be. The Guard sends a scaled JPEG, far below this. */
 export const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
@@ -37,6 +38,29 @@ export function takeScreenshot(commandId: string): Buffer | null {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** The panel asks for the app in front every few seconds while a dialog is open; those are not worth a log entry each. */
+const QUIET_TYPES = new Set(["current_app"]);
+/** One refusal of a kind per device per half minute, so a button pressed again and again writes one line. */
+const REFUSED_EVERY_MS = 30_000;
+const lastRefused = new Map<string, number>();
+
+/**
+ * Writes down that a live action was turned away (`live_refused`), with how long ago the device was last seen: the
+ * panel's badge and this refusal can disagree, and this is what shows it. Outside the hash chain, like the server's other entries.
+ */
+function noteRefused(db: Db, deviceId: string, type: string, reason: "offline" | "timeout", now = Date.now()): void {
+  if (QUIET_TYPES.has(type)) return;
+  const key = `${deviceId}/${type}/${reason}`;
+  if (now - (lastRefused.get(key) ?? 0) < REFUSED_EVERY_MS) return;
+  lastRefused.set(key, now);
+  try {
+    const seen = db.select({ at: devices.lastSeenAt }).from(devices).where(eq(devices.id, deviceId)).get()?.at ?? null;
+    serverLog(db, deviceId, "live_refused", { action: type, reason, lastSeenMs: seen === null ? null : Math.max(0, now - seen) }, now);
+  } catch (e) {
+    console.warn("Could not log live_refused", e);
+  }
+}
+
 export type LiveResult = { ok: true; detail: string | null; commandId: string } | { ok: false; reason: "offline" | "not_found" | "timeout" | "refused" | "failed"; detail: string | null };
 
 /**
@@ -44,7 +68,10 @@ export type LiveResult = { ok: true; detail: string | null; commandId: string } 
  * refused rather than queued, and the command expires with the wait.
  */
 export async function runLive(db: Db, deviceId: string, input: { type: string; params?: Record<string, unknown> }, waitMs = LIVE_WAIT_MS): Promise<LiveResult> {
-  if (!isLive(deviceId)) return { ok: false, reason: "offline", detail: null };
+  if (!isLive(deviceId)) {
+    noteRefused(db, deviceId, input.type, "offline");
+    return { ok: false, reason: "offline", detail: null };
+  }
   const command = dispatchCommand(db, deviceId, { ...input, expiresAt: Date.now() + waitMs });
   if (!command) return { ok: false, reason: "not_found", detail: null };
   const until = Date.now() + waitMs;
@@ -54,7 +81,10 @@ export async function runLive(db: Db, deviceId: string, input: { type: string; p
       if (row.status === "done") return { ok: true, detail: row.detail, commandId: command.id };
       return { ok: false, reason: row.status === "rejected" ? "refused" : "failed", detail: row.detail };
     }
-    if (Date.now() >= until) return { ok: false, reason: "timeout", detail: null };
+    if (Date.now() >= until) {
+      noteRefused(db, deviceId, input.type, "timeout");
+      return { ok: false, reason: "timeout", detail: null };
+    }
     await sleep(150);
   }
 }

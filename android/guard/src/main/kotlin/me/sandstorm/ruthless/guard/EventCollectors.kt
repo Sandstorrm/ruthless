@@ -74,6 +74,13 @@ class EventCollectors(private val context: Context) {
             if (intent.action == Intent.ACTION_SCREEN_ON) onScreenOn()
             onScreenChanged()
         }
+        // Doze and power saving decide whether a background process keeps its network while the screen is off.
+        register(android.os.PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED) {
+            record("doze_changed", "idle" to context.getSystemService(android.os.PowerManager::class.java).isDeviceIdleMode)
+        }
+        register(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) {
+            record("power_save_changed", "on" to context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode)
+        }
         register(Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED) { intent ->
             val battery = batteryState()
             record(

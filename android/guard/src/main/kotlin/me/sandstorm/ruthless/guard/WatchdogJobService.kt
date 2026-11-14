@@ -20,7 +20,7 @@ class WatchdogJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         if (DeviceOwner(this).isOwner && !isServiceRunning(this)) {
             Log.w(TAG, "GuardService was not running, restarting")
-            GuardService.start(this)
+            GuardService.start(this, "watchdog")
         }
         return false
     }

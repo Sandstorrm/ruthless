@@ -60,6 +60,18 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `guard_update` | `from`, `to`. The Guard checked the APK of an `update_guard` command and started installing it. Written just before the install, which ends the process. |
 | `guard_updated` | `version`. The new Guard started after an `update_guard` install. |
 | `guard_update_failed` | `to`, `reason` (the installer's message). The install after a checked download did not go through; the command had already been acked `done`. |
+| `live_connected` | `replacedPrevious` (bool). Written by the server when the device's live connection opens. Negative `seq`, outside the hash chain. |
+| `live_disconnected` | `cause` (`replaced`, `no_pong`, `lost`, `closed`, `removed`), `code` (the WebSocket close code), `upMs`. Written by the server when the connection ends. `lost` is a close with no goodbye (the network, or the Guard's process). A server restart ends every connection without an entry; the next `live_connected` after it is the sign. Negative `seq`. |
+| `live_refused` | `action` (`find_it`, `screenshot`...), `reason` (`offline`: no live connection; `timeout`: sent but not answered), `lastSeenMs` (how long before, the device was last heard from by any request). Written by the server when a live action from the panel is turned away. At most one per device, action and reason every 30 s, and never for the app-in-front poll. Negative `seq`. |
+| `live_opened` | `afterFailures` (failed tries since it was last open), `downMs` (null if it was not down). The Guard's live channel opened. |
+| `live_closed` | `upMs`, `code`?, `reason`?, `error`?. The Guard's live channel ended after being open. |
+| `live_failed` | `error`, `httpCode`?. A try to open the live channel failed. Only the first of an outage is logged; the count comes with the next `live_opened`. |
+| `service_started` | `version`, `reason` (`boot`, `locked_boot`, `package_replaced`, `watchdog`, `restarted_by_system`, `other`), then what Android says about the Guard: `screenOn`, `doze`, `powerSave`, `batteryExempt`, `backgroundRestricted`, `standbyBucket`. Written each time the Guard's process starts its service. |
+| `doze_changed` | `idle` (bool). The tablet entered or left Doze. |
+| `power_save_changed` | `on` (bool). Power saving turned on or off. |
+| `guard_update_committed` | `to`, `sessionId`, and the same power facts as `service_started`. The Guard handed the install to Android. |
+| `guard_update_session` | `sessionId`, `event` (`active`, `inactive`, `finished`), `success`? (for `finished`). What Android does with the install session while this process lives. |
+| `guard_update_status` | `status` (the installer's status code, 0 is success, -1 waiting for the user), `message`?. Every answer of the installer, not only failures. |
 | `token_rotated` | `serverChanged` (bool). The Guard took a new device token (and Server address) from the Dock's nightly rotation. |
 | `installs_override` | `durationMs`: the PIN screen lifted Block installs for that long |
 | `grant` | `action` (`start`, `extend`, `revoke`), `package`, `minutes` (0 for a revoke), `endsAt` (trusted epoch ms; 0 for a revoke). A timed grant changed, from a command. |

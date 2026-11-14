@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -84,10 +86,31 @@ class GuardUpdater(private val context: Context, private val store: GuardStore, 
                 )
                 s.commit(result.intentSender)
             }
+            // Written down at once, with what could hold an install back: Android may finish it later than this (a screen that is off, Doze).
+            EventLog.record(context, "guard_update_committed", "to" to params.version, "sessionId" to id, *PowerState.snapshot(context))
+            watchSession(id)
         } catch (e: Exception) {
             Log.w(TAG, "Could not start the install", e)
             failed(context, store, "Could not start the install: ${e.message ?: e.javaClass.simpleName}")
         }
+    }
+
+    /** Writes down what Android does with the install session until the process ends: active or waiting, and how it finished. */
+    private fun watchSession(id: Int) {
+        val installer = context.packageManager.packageInstaller
+        installer.registerSessionCallback(object : PackageInstaller.SessionCallback() {
+            override fun onCreated(sessionId: Int) {}
+            override fun onBadgingChanged(sessionId: Int) {}
+            override fun onProgressChanged(sessionId: Int, progress: Float) {}
+            override fun onActiveChanged(sessionId: Int, active: Boolean) {
+                if (sessionId == id) EventLog.record(context, "guard_update_session", "sessionId" to id, "event" to if (active) "active" else "inactive")
+            }
+            override fun onFinished(sessionId: Int, success: Boolean) {
+                if (sessionId != id) return
+                EventLog.record(context, "guard_update_session", "sessionId" to id, "event" to "finished", "success" to success)
+                installer.unregisterSessionCallback(this)
+            }
+        }, Handler(Looper.getMainLooper()))
     }
 
     companion object {
@@ -120,6 +143,8 @@ class GuardUpdater(private val context: Context, private val store: GuardStore, 
 class UpdateResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        // Every answer is written down, not only a failure: a status that is neither (waiting for the user, say) explains a slow install.
+        EventLog.record(context, "guard_update_status", "status" to status, "message" to intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
         if (status == PackageInstaller.STATUS_SUCCESS) return
         val store = GuardStore(context)
         val why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"

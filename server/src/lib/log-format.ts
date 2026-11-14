@@ -33,6 +33,18 @@ const LABELS: Record<string, string> = {
   device_forgotten: "Device forgotten",
   device_renamed: "Renamed",
   device_moved: "Moved to another User",
+  live_connected: "Server: connected",
+  live_disconnected: "Server: disconnected",
+  live_refused: "Live action refused",
+  live_opened: "Live channel opened",
+  live_closed: "Live channel closed",
+  live_failed: "Live channel failed",
+  service_started: "Guard service started",
+  doze_changed: "Doze",
+  power_save_changed: "Power saving",
+  guard_update_committed: "Update handed to Android",
+  guard_update_status: "Update status",
+  guard_update_session: "Update session",
   flags_dismissed: "Flags dismissed",
   docked: "Docked",
   docking_checked: "Docking check",
@@ -142,6 +154,48 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return info(`An admin took back the ${str(data.type) === "restricted_day" ? "restricted day" : "time penalty"} for ${str(data.day) ?? "that day"}`);
     case "token_rotated":
       return info(data.serverChanged === true ? "The nightly token rotation ran, and the Server's address changed" : "The nightly token rotation ran");
+    case "live_connected":
+      return quiet(data.replacedPrevious === true ? "The tablet connected, taking over from an older connection" : "The tablet connected to the Server");
+    case "live_disconnected": {
+      const cause = str(data.cause);
+      const why = cause === "replaced" ? "A newer connection took over" : cause === "no_pong" ? "The tablet stopped answering the Server's pings" : cause === "lost" ? "The connection was lost with no goodbye (the network, or the Guard's process)" : cause === "removed" ? "The Server dropped it (removed)" : "The connection was closed";
+      return quiet(`${why}${num(data.upMs) !== undefined ? `, after ${duration(data.upMs as number)} connected` : ""}`);
+    }
+    case "live_refused": {
+      const action = str(data.action);
+      const name = action === "find_it" ? "Find it" : action === "screenshot" ? "Screenshot" : (action ?? "A live action").replace(/_/g, " ");
+      const seen = num(data.lastSeenMs);
+      return { label, summary: `${name} ${str(data.reason) === "timeout" ? "was sent but not answered in time" : "was refused: the tablet had no live connection"}${seen !== undefined ? ` (last heard from ${duration(seen)} before)` : ""}`, tone: "bad" };
+    }
+    case "live_opened": {
+      const fails = num(data.afterFailures);
+      return quiet(`The live channel opened${fails ? ` after ${fails} failed ${fails === 1 ? "try" : "tries"}` : ""}${num(data.downMs) ? `, ${duration(data.downMs as number)} after it went down` : ""}`);
+    }
+    case "live_closed":
+      return quiet(`The live channel closed after ${duration(num(data.upMs) ?? 0)}${num(data.code) !== undefined ? ` (code ${data.code}${str(data.reason) ? `, ${data.reason}` : ""})` : ""}`);
+    case "live_failed":
+      return quiet(`The live channel could not connect: ${str(data.error) ?? "unknown error"}${num(data.httpCode) ? ` (HTTP ${data.httpCode})` : ""}. Later tries in the same outage are not logged.`);
+    case "service_started": {
+      const bits = [
+        data.screenOn === true ? "screen on" : data.screenOn === false ? "screen off" : undefined,
+        data.doze === true ? "in Doze" : undefined,
+        data.powerSave === true ? "power saving on" : undefined,
+        data.batteryExempt === false ? "NOT exempt from battery optimization" : data.batteryExempt === true ? "exempt from battery optimization" : undefined,
+        data.backgroundRestricted === true ? "background restricted" : undefined,
+        str(data.standbyBucket) ? `standby bucket ${data.standbyBucket}` : undefined,
+      ].filter(Boolean);
+      return info(`The Guard service started (${(str(data.reason) ?? "unknown").replace(/_/g, " ")}), version ${num(data.version) ?? "?"}${bits.length ? `; ${bits.join(", ")}` : ""}`);
+    }
+    case "doze_changed":
+      return quiet(data.idle === true ? "The tablet went into Doze" : "The tablet left Doze");
+    case "power_save_changed":
+      return quiet(data.on === true ? "Power saving turned on" : "Power saving turned off");
+    case "guard_update_committed":
+      return info(`Version ${num(data.to) ?? "?"} was handed to Android to install (session ${num(data.sessionId) ?? "?"})`);
+    case "guard_update_status":
+      return info(`Android reported status ${num(data.status) ?? "?"} for the update${str(data.message) ? `: ${data.message}` : ""}`);
+    case "guard_update_session":
+      return quiet(`Install session ${num(data.sessionId) ?? "?"}: ${str(data.event) ?? "changed"}${data.success === true ? " (success)" : data.success === false ? " (failed)" : ""}`);
     case "guard_update":
       return info(`Installing Guard version ${num(data.to) ?? "?"}${num(data.from) !== undefined ? ` over version ${data.from}` : ""}`);
     case "guard_updated":

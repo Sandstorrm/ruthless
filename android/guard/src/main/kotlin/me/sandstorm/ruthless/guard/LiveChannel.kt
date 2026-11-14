@@ -1,5 +1,6 @@
 package me.sandstorm.ruthless.guard
 
+import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -28,6 +29,9 @@ fun liveUrl(serverUrl: String): String {
     return "$ws/v1/live"
 }
 
+/** How one connection ended: whether it opened, for how long, and what Android or the server said. */
+data class LiveEnd(val opened: Boolean, val upMs: Long, val code: Int?, val reason: String?, val error: String?, val httpCode: Int?)
+
 /**
  * The live channel to the server (`GET /v1/live`, a WebSocket). The server sends queued commands, and a policy change
  * is one of them (`sync_policy`). Each goes to [onCommand], which must not block (it runs on the socket's reader
@@ -43,16 +47,22 @@ class LiveChannel(private val store: GuardStore, private val onSignal: () -> Uni
 
     @Volatile private var socket: WebSocket? = null
 
-    /** Connects and suspends until the connection ends. Returns true if it opened first. Cancelling closes it. */
-    suspend fun connectAndWait(): Boolean {
-        val p = store.pairing ?: return false
+    /** Connects and suspends until the connection ends, and says how it went. Cancelling closes it. */
+    suspend fun connectAndWait(): LiveEnd {
+        val p = store.pairing ?: return LiveEnd(false, 0, null, null, "not paired", null)
         val ended = CompletableDeferred<Unit>()
         var opened = false
+        var openedAt = 0L
+        var endCode: Int? = null
+        var endReason: String? = null
+        var endError: String? = null
+        var endHttp: Int? = null
         val request = Request.Builder().url(liveUrl(p.serverUrl)).header("Authorization", "Bearer ${p.deviceToken}").build()
         val ws = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 Log.i(TAG, "Connected")
                 opened = true
+                openedAt = SystemClock.elapsedRealtime()
                 onSignal() // Catch up on anything missed while disconnected.
             }
 
@@ -66,16 +76,23 @@ class LiveChannel(private val store: GuardStore, private val onSignal: () -> Uni
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                // What the server said, kept for the log; onClosed fires next and ends the wait.
+                endCode = code
+                endReason = reason.ifEmpty { null }
                 webSocket.close(1000, null)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 Log.i(TAG, "Closed: $code $reason")
+                endCode = endCode ?: code
+                if (endReason == null) endReason = reason.ifEmpty { null }
                 ended.complete(Unit)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.i(TAG, "Failed: ${response?.code ?: t.message}")
+                endError = t.message ?: t.javaClass.simpleName
+                endHttp = response?.code
                 ended.complete(Unit)
             }
         })
@@ -86,7 +103,8 @@ class LiveChannel(private val store: GuardStore, private val onSignal: () -> Uni
             ws.cancel()
             if (socket === ws) socket = null
         }
-        return opened
+        val upMs = if (opened) SystemClock.elapsedRealtime() - openedAt else 0L
+        return LiveEnd(opened, upMs, endCode, endReason, endError, endHttp)
     }
 
     /** Sends an ack over the open connection. False means it was not queued to go out, so the caller keeps it for the HTTP fallback. */

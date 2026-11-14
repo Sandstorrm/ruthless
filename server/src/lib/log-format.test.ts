@@ -60,6 +60,17 @@ describe("describeEvent", () => {
     expect(describeEvent("network_changed", { connected: true, transport: "wifi" }, app).summary).toBe("Connected over Wi-Fi");
   });
 
+  it("describes the connection and what the install and power management did", () => {
+    expect(describeEvent("live_disconnected", { cause: "lost", code: 1006, upMs: 960_000 }, app).summary).toBe("The connection was lost with no goodbye (the network, or the Guard's process), after 16 min connected");
+    expect(describeEvent("live_refused", { action: "find_it", reason: "offline", lastSeenMs: 180_000 }, app)).toMatchObject({ summary: "Find it was refused: the tablet had no live connection (last heard from 3 min before)", tone: "bad" });
+    expect(describeEvent("live_opened", { afterFailures: 3, downMs: 90_000 }, app).summary).toBe("The live channel opened after 3 failed tries, 2 min after it went down");
+    expect(describeEvent("live_opened", { afterFailures: 0, downMs: null }, app).summary).toBe("The live channel opened");
+    expect(describeEvent("service_started", { version: 50, reason: "package_replaced", screenOn: false, doze: true, batteryExempt: false, standbyBucket: "rare" }, app).summary)
+      .toBe("The Guard service started (package replaced), version 50; screen off, in Doze, NOT exempt from battery optimization, standby bucket rare");
+    expect(describeEvent("guard_update_committed", { to: 50, sessionId: 12 }, app).summary).toBe("Version 50 was handed to Android to install (session 12)");
+    expect(describeEvent("guard_update_session", { sessionId: 12, event: "finished", success: true }, app).summary).toBe("Install session 12: finished (success)");
+  });
+
   it("falls back to key: value pairs for types it does not know", () => {
     expect(describeEvent("new_thing", { a: 1, b: "x" }, app)).toEqual({ label: "New thing", summary: "a: 1 · b: x", tone: "quiet" });
   });
