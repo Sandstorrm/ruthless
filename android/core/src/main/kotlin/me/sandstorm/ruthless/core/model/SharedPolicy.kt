@@ -16,6 +16,7 @@
 package me.sandstorm.ruthless.core.model
 
 import me.sandstorm.ruthless.core.model.AppSettings
+import me.sandstorm.ruthless.core.model.NewApps
 import me.sandstorm.ruthless.core.model.Restrictions
 import me.sandstorm.ruthless.core.model.Rule
 
@@ -38,6 +39,8 @@ import kotlinx.serialization.Contextual
  * @param mode whitelist: only apps in `apps` are allowed. blacklist: every app is allowed except those in `apps`. Default whitelist. Not overridable per User. 
  * @param apps 
  * @param blockedBehaviour What a blocked app looks like. One option for all Users. Default hidden.
+ * @param newApps 
+ * @param knownApps Apps the policy has already decided on. An app that is in none of `knownApps` and `apps` is new (see MERGE.md, \"New apps\"). The Server keeps this list up to date from the apps devices report, and writes a new app's access into the lists when it first sees it. Absent means no app is new yet: the Server fills it in from the first inventory it receives. 
  */
 @Serializable
 
@@ -87,7 +90,14 @@ data class SharedPolicy (
 
     /* What a blocked app looks like. One option for all Users. Default hidden. */
     @SerialName(value = "blockedBehaviour")
-    val blockedBehaviour: SharedPolicy.BlockedBehaviour? = null
+    val blockedBehaviour: SharedPolicy.BlockedBehaviour? = null,
+
+    @SerialName(value = "newApps")
+    val newApps: NewApps? = null,
+
+    /* Apps the policy has already decided on. An app that is in none of `knownApps` and `apps` is new (see MERGE.md, \"New apps\"). The Server keeps this list up to date from the apps devices report, and writes a new app's access into the lists when it first sees it. Absent means no app is new yet: the Server fills it in from the first inventory it receives.  */
+    @SerialName(value = "knownApps")
+    val knownApps: kotlin.collections.Set<kotlin.String>? = null
 
 ) {
 

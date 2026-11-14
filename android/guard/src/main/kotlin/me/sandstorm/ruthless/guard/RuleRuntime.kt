@@ -4,7 +4,6 @@ import android.content.Context
 import java.time.ZoneId
 import me.sandstorm.ruthless.core.model.GrantState
 import me.sandstorm.ruthless.core.policy.EffectivePolicy
-import me.sandstorm.ruthless.core.policy.mergePolicy
 import me.sandstorm.ruthless.core.rules.GrantWindows
 import me.sandstorm.ruthless.core.rules.Grants
 import me.sandstorm.ruthless.core.rules.Penalties
@@ -25,7 +24,7 @@ data class TimersSnapshot(val day: String, val usageMs: Map<String, Long>, val g
 class RuleRuntime(private val context: Context, private val store: GuardStore = GuardStore(context)) {
     @Volatile private var foreground: String? = null
 
-    private fun policy(): EffectivePolicy? = store.loadBundle()?.let { mergePolicy(it.shared, it.user) }
+    private fun policy(): EffectivePolicy? = store.loadBundle()?.let { effectivePolicy(it) }
     /** Whether time used under a timed grant counts towards daily limits (a setting in the panel, on by default). */
     private fun grantsCount(): Boolean = store.loadBundle()?.grantsCountTowardsLimits ?: true
     private fun zone(): ZoneId = ZoneId.systemDefault()

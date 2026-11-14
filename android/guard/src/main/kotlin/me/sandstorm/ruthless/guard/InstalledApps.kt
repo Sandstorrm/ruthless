@@ -16,7 +16,9 @@ class InstalledApps(context: Context) {
      * report `enabled = false` but are launchable, so they count.
      * Labels cost a lookup per app, so they are only read when [withLabels] is set.
      */
-    fun list(withLabels: Boolean = false): List<Candidate> {
+    fun list(withLabels: Boolean = false): List<Candidate> = read(withLabels).also { lastSeen = it }
+
+    private fun read(withLabels: Boolean): List<Candidate> {
         // Direct boot flags: before the first unlock a query only returns direct-boot-aware apps without them.
         val flags = (PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE).toLong()
         val launcher = pm.queryIntentActivities(
@@ -31,6 +33,11 @@ class InstalledApps(context: Context) {
                     label = if (withLabels) pm.getApplicationLabel(it).toString() else it.packageName,
                 )
             }
+    }
+
+    companion object {
+        /** What the last query found, so the rule engine can see which apps are new without asking the system every few seconds. Refreshed by every [list]. */
+        @Volatile var lastSeen: List<Candidate> = emptyList()
     }
 
     private fun isInstalled(ai: ApplicationInfo) =

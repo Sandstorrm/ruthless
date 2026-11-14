@@ -2,6 +2,7 @@ import { getDb } from "@/db";
 import { replaceDeviceApps } from "@/lib/apps";
 import { authenticateDevice } from "@/lib/device-auth";
 import { parseBody, unauthorized } from "@/lib/http";
+import { reconcileNewApps } from "@/lib/new-apps";
 import { appInventoryInput } from "@/lib/validate";
 
 export async function PUT(req: Request) {
@@ -11,5 +12,6 @@ export async function PUT(req: Request) {
   const body = await parseBody(req, appInventoryInput);
   if ("error" in body) return body.error;
   replaceDeviceApps(db, who.deviceId, body.data.apps);
+  reconcileNewApps(db);
   return new Response(null, { status: 204 });
 }

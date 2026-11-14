@@ -90,6 +90,9 @@ function write(db: Db, scope: string, input: { pin?: string }, affected: () => v
 /** Replaces the shared policy. Every User's bundle changes. Returns the new document. */
 export function setSharedPolicy(db: Db, input: SharedPolicyInput): SharedPolicy {
   db.transaction((tx) => {
+    // A page opened before the Server saw a new app still holds the old list: what the Server learned is never forgotten.
+    const stored = readRow(tx, SHARED)?.doc.knownApps;
+    if (Array.isArray(stored)) input = { ...input, knownApps: [...new Set([...(input.knownApps ?? []), ...(stored as string[])])].sort() };
     write(tx, SHARED, input, () => {
       const v = nextCounter(tx);
       tx.update(users).set({ bundleVersion: v }).run();

@@ -431,7 +431,7 @@ export interface components {
             /** @description Capability ids. Free strings, so a new Guard can report new ones without a schema change.
              *     Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
              *     offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
-             *     current_app, app_inventory, block_installs, timed_grants.
+             *     current_app, app_inventory, block_installs, timed_grants, new_apps.
              *      */
             features: string[];
         };
@@ -553,6 +553,37 @@ export interface components {
              * @enum {string}
              */
             blockedBehaviour?: "hidden" | "greyed";
+            newApps?: components["schemas"]["NewApps"];
+            /** @description Apps the policy has already decided on. An app that is in none of `knownApps` and `apps` is new (see MERGE.md,
+             *     "New apps"). The Server keeps this list up to date from the apps devices report, and writes a new app's
+             *     access into the lists when it first sees it. Absent means no app is new yet: the Server fills it in
+             *     from the first inventory it receives.
+             *      */
+            knownApps?: string[];
+        };
+        /** @description What an app gets when it is new to the policy (shared policy only, like `mode`). System apps with no launcher
+         *     icon are the exception: they always start as `always`.
+         *      */
+        NewApps: {
+            /**
+             * @description blocked: not allowed. allowed: allowed. always: allowed, and exempt from timers and penalties. Default blocked.
+             *
+             * @enum {string}
+             */
+            access?: "blocked" | "allowed" | "always";
+            timer?: components["schemas"]["NewAppsTimer"];
+        };
+        /** @description The limit and time windows every new app gets, whatever its access (as with any app, always-on apps ignore them). They become that app's own `daily_limit` and `schedule` rules. System apps with no launcher icon do not get them. */
+        NewAppsTimer: {
+            /** @description Minutes per day. Absent: no limit. */
+            limitMinutes?: number;
+            windows?: {
+                /** @enum {string} */
+                mode: "allow" | "block";
+                days: number[];
+                from: string;
+                to: string;
+            }[];
         };
         /** @description A User's policy, merged over the shared one. */
         UserPolicy: components["schemas"]["PolicyCommon"] & {

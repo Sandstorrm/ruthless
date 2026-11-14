@@ -369,7 +369,7 @@ components:
             Capability ids. Free strings, so a new Guard can report new ones without a schema change.
             Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
             offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
-            current_app, app_inventory, block_installs, timed_grants.
+            current_app, app_inventory, block_installs, timed_grants, new_apps.
     LiveMessage:
       type: object
       description: |
@@ -543,6 +543,49 @@ components:
               enum: [hidden, greyed]
               x-capability: app_hide
               description: What a blocked app looks like. One option for all Users. Default hidden.
+            newApps:
+              $ref: "#/components/schemas/NewApps"
+            knownApps:
+              type: array
+              uniqueItems: true
+              items: { type: string }
+              x-capability: new_apps
+              description: |
+                Apps the policy has already decided on. An app that is in none of `knownApps` and `apps` is new (see MERGE.md,
+                "New apps"). The Server keeps this list up to date from the apps devices report, and writes a new app's
+                access into the lists when it first sees it. Absent means no app is new yet: the Server fills it in
+                from the first inventory it receives.
+    NewApps:
+      type: object
+      description: |
+        What an app gets when it is new to the policy (shared policy only, like `mode`). System apps with no launcher
+        icon are the exception: they always start as `always`.
+      x-capability: new_apps
+      properties:
+        access:
+          type: string
+          enum: [blocked, allowed, always]
+          description: |
+            blocked: not allowed. allowed: allowed. always: allowed, and exempt from timers and penalties. Default blocked.
+        timer:
+          $ref: "#/components/schemas/NewAppsTimer"
+    NewAppsTimer:
+      type: object
+      description: The limit and time windows every new app gets, whatever its access (as with any app, always-on apps ignore them). They become that app's own `daily_limit` and `schedule` rules. System apps with no launcher icon do not get them.
+      properties:
+        limitMinutes: { type: integer, minimum: 0, maximum: 1440, description: "Minutes per day. Absent: no limit." }
+        windows:
+          type: array
+          items:
+            type: object
+            required: [mode, days, from, to]
+            properties:
+              mode: { type: string, enum: [allow, block] }
+              days:
+                type: array
+                items: { type: integer, minimum: 1, maximum: 7, description: "ISO weekday, 1 = Monday." }
+              from: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+              to: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
     UserPolicy:
       description: A User's policy, merged over the shared one.
       allOf:

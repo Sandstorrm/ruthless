@@ -79,11 +79,26 @@ const commonShape = {
   pin: z.string().regex(/^\d{4,8}$/).optional(),
 };
 
+const newApps: z.ZodType<S["NewApps"]> = z.strictObject({
+  access: z.enum(["blocked", "allowed", "always"]).optional(),
+  timer: z.strictObject({
+    limitMinutes: z.int().min(0).max(1440).optional(),
+    windows: z.array(z.strictObject({
+      mode: z.enum(["allow", "block"]),
+      days: z.array(z.int().min(1).max(7)).min(1).refine((d) => new Set(d).size === d.length, "days must be unique"),
+      from: time,
+      to: time,
+    })).max(50).optional(),
+  }).optional(),
+});
+
 export const sharedPolicyInput = z.strictObject({
   ...commonShape,
   mode: z.enum(["whitelist", "blacklist"]).optional(),
   apps: appIds.optional(),
   blockedBehaviour: z.enum(["hidden", "greyed"]).optional(),
+  newApps: newApps.optional(),
+  knownApps: appIds.optional(),
 });
 export type SharedPolicyInput = z.infer<typeof sharedPolicyInput>;
 

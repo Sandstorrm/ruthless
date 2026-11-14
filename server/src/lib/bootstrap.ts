@@ -11,11 +11,13 @@ import { dispatchCommand, installLive, isLive } from "./live";
 import { forgetExpiredRemovals } from "./remove-device";
 import { deleteOldLogs } from "./logs";
 import { ensureSharedPolicy } from "./policies";
+import { reconcileNewApps } from "./new-apps";
 
 /** Runs once at server start (see instrumentation.ts). */
 export function bootstrap(): void {
   const db = getDb();
   ensureSharedPolicy(db);
+  decideNewApps(db);
   applyEnvReset(db);
   ensureSetupCode(db);
   scheduleLogCleanup(db);
@@ -25,6 +27,16 @@ export function bootstrap(): void {
   installLive();
   installDockLive();
   console.log(`[ruthless] Server version ${process.env.RUTHLESS_VERSION ?? "unknown"} ready.`);
+}
+
+/** Apps devices reported before this feature existed (or while the Server was down) get decided now, not at the next report. */
+function decideNewApps(db: ReturnType<typeof getDb>): void {
+  try {
+    const n = reconcileNewApps(db);
+    if (n > 0) console.log(`[ruthless] Decided ${n} new app(s).`);
+  } catch (e) {
+    console.error("[ruthless] New apps check failed", e);
+  }
 }
 
 function scheduleLogCleanup(db: ReturnType<typeof getDb>): void {

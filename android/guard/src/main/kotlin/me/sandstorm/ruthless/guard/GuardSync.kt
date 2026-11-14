@@ -18,7 +18,6 @@ import me.sandstorm.ruthless.core.model.InstalledApp
 import me.sandstorm.ruthless.core.model.Platform
 import me.sandstorm.ruthless.core.model.PolicyBundle
 import me.sandstorm.ruthless.core.model.TimersReport
-import me.sandstorm.ruthless.core.policy.mergePolicy
 
 private const val TAG = "GuardSync"
 private const val DEFAULT_HEARTBEAT_MS = 5 * 60 * 1000
@@ -36,7 +35,7 @@ sealed interface SyncOutcome {
 }
 
 /** What this Guard can enforce. Only list what is implemented: the panel greys out the rest. */
-val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants", "volume_caps", "docking", "play_store_toggle", "find_it", "current_app")
+val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants", "volume_caps", "docking", "play_store_toggle", "find_it", "current_app", "new_apps")
 
 /**
  * Pairing, policy sync and enforcement. The server wins: whatever bundle it sends replaces the cached one.
@@ -200,9 +199,10 @@ class GuardSync(private val context: Context) {
     /** Enforces the last bundle the server sent, with the limits, schedules and grants on top, and the volume cap. Does nothing until the first policy has arrived. */
     fun enforceCached() = synchronized(enforceLock) {
         val bundle = store.loadBundle() ?: return@synchronized
+        installedApps.list() // First, so new apps are seen by the rules and the Enforcer alike.
         val view = rules.view()
         val docked = isDocked(bundle)
-        enforcer.enforce(mergePolicy(bundle.shared, bundle.user), view, docked, screenOn())
+        enforcer.enforce(effectivePolicy(bundle), view, docked, screenOn())
         volume.enforce()
         noteDocked(docked)
         lastEnforced = view?.signature
@@ -226,7 +226,7 @@ class GuardSync(private val context: Context) {
         if (enforcedAt == 0L || !openedAfterBlock(openedAt, enforcedAt)) return@synchronized
         val last = lastFlagged[pkg]
         if (last != null && openedAt - last in 0 until FLAG_COOLDOWN_MS) return@synchronized
-        val policy = mergePolicy(bundle.shared, bundle.user)
+        val policy = effectivePolicy(bundle)
         val view = rules.view()
         val docked = isDocked(bundle)
         val screenOn = screenOn()

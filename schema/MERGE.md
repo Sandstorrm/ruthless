@@ -13,7 +13,7 @@ General rule: a setting that is present in the User policy wins over the shared 
 | `appSettings` | Merged per app id. A User entry replaces the shared entry for that app only. |
 | `restrictions` | Merged key by key. `blockInstalls` defaults to on. |
 | `rules` | Merged by rule `id`. A User rule replaces the shared rule with the same id. `enabled: false` switches a shared rule off for that User. The effective list keeps only enabled rules, in this order: shared rules (replaced in place), then User-only rules in their own order. |
-| `mode`, `apps`, `blockedBehaviour` | Shared only. A User policy cannot change them. |
+| `mode`, `apps`, `blockedBehaviour`, `newApps`, `knownApps` | Shared only. A User policy cannot change them. |
 | `pin` | Never merged. The server picks the User's PIN if set, else the shared one, and sends only its hash as `pinHash`. A User with `pinOff` has none (`pinHash` null) whatever the shared policy says; `pinOff` itself is not sent to devices. |
 
 ## App access
@@ -29,6 +29,34 @@ A User's own lists always override the shared policy, whatever its mode. For eac
 Which apps are manageable: any app with a launchable home screen icon. Other system apps are left alone unless the effective `showSystemApps` is true.
 
 Always-on apps bypass timers and penalties only. They do not bypass blocking.
+
+## New apps
+
+`knownApps` is the list of apps the policy has already decided on, and `newApps` says what an app gets when it first turns up. Both are shared only (a User cannot change them; a User's own lists still override a new app like any other).
+
+An app is **new** when `knownApps` is present and the app is in neither `knownApps` nor the shared `apps`. With `knownApps` absent no app is new.
+
+A new app's level is:
+
+- **always** if it is a system app with no launcher icon (the ones the System apps filter reveals), whatever `newApps` says;
+- else `newApps.access`: `blocked` (the default), `allowed` or `always`.
+
+A new app is then treated as if it were in the lists like this, so the rules above apply to it unchanged:
+
+| Level | `apps` (whitelist mode) | `apps` (blacklist mode) | `alwaysOnApps` |
+|---|---|---|---|
+| blocked | not listed | listed | no |
+| allowed | listed | not listed | no |
+| always | listed | not listed | listed |
+
+Separately, `newApps.timer` (a limit and time windows, independent of the access) gives every new app its own rules, as timers on any app are independent of its access: a `daily_limit` `limit:<app>` for `limitMinutes`, and a `schedule` `window:<app>:new<i>` for each window. The exception is the system apps with no icon, which get none (they are always-on, and would only fill the policy with rules).
+
+Two parties apply this and must agree:
+
+- **The Guard** applies it at once to every installed app that is new, in memory, even offline.
+- **The Server** applies it when a device first reports an app (and once, to the first inventory it ever receives: every app in it is known, except system apps with no icon, which start as always). It writes the result into the shared policy and adds the app to `knownApps`, so from then on it is an ordinary app with its own row. Apps that are in `apps` but not in `knownApps` are only added to `knownApps`.
+
+Changing `newApps` later does not touch apps that are already known.
 
 ## Example
 

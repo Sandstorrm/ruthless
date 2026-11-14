@@ -1,6 +1,7 @@
 package me.sandstorm.ruthless.core.policy
 
 import me.sandstorm.ruthless.core.model.AppSettings
+import me.sandstorm.ruthless.core.model.NewApps
 import me.sandstorm.ruthless.core.model.Rule
 import me.sandstorm.ruthless.core.model.SharedPolicy
 import me.sandstorm.ruthless.core.model.UserPolicy
@@ -35,6 +36,10 @@ data class EffectivePolicy(
     val restrictions: EffectiveRestrictions,
     /** Enabled rules only. Shared rules first (replaced in place by a User rule with the same id), then User-only rules. */
     val rules: List<Rule>,
+    /** What a new app gets (`NewAppsPolicy.kt`). Shared only. */
+    val newApps: NewApps = NewApps(),
+    /** Apps already decided on; null means no app is new yet. Shared only. */
+    val knownApps: Set<String>? = null,
 )
 
 enum class AppAccess { ALLOWED, BLOCKED }
@@ -75,6 +80,8 @@ fun mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePolicy {
             allowUsbDebugging = u?.allowUsbDebugging ?: s?.allowUsbDebugging ?: d.allowUsbDebugging,
         ),
         rules = mergeRules(shared.rules ?: emptyList(), user.rules ?: emptyList()),
+        newApps = shared.newApps ?: NewApps(),
+        knownApps = shared.knownApps,
     )
 }
 
