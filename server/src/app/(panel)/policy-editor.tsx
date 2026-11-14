@@ -20,11 +20,11 @@ import { DataTable } from "./data-table";
 import { DockingCard, type DockingSection } from "./docking-card";
 import { SharedDocking, UserDockingSetting } from "./docking-settings";
 import { SharedVolume, UserVolumeSetting } from "./volume-settings";
-import { sharedLevelOf, userDocFrom, userLevelsFrom, withSharedLevel, type SharedLevel, type UserLevel } from "@/lib/policy-levels";
+import { sharedLevelOf, unlistedRows, userDocFrom, userLevelsFrom, withSharedLevel, type SharedLevel, type UserLevel } from "@/lib/policy-levels";
 
 type Props =
   | { scope: "shared"; initial: SharedPolicy; apps: InstalledApp[]; features: string[]; showPackages: boolean; pin: PinProps }
-  | { scope: "user"; userId: string; initial: UserPolicy; shared: SharedPolicy; apps: InstalledApp[]; features: string[]; showPackages: boolean; pin: PinProps; docking?: DockingSection };
+  | { scope: "user"; userId: string; initial: UserPolicy; shared: SharedPolicy; apps: InstalledApp[]; allApps: InstalledApp[]; features: string[]; showPackages: boolean; pin: PinProps; docking?: DockingSection };
 
 type PinProps = { scope: string; label: string; value?: string; off?: boolean; hint: string; inherited?: boolean };
 type Row = InstalledApp & { unknown?: boolean };
@@ -253,11 +253,11 @@ export function PolicyEditor(props: Props) {
     setState("idle");
   }
 
-  const known = new Set(props.apps.map((a) => a.id));
-  const unknown = [...new Set([...listed, ...sharedAlwaysOn, ...Object.keys(levels), ...sharedAlways])].filter((id) => !known.has(id));
+  // Ids the policy names that this list lacks (the Server adds every system app with no icon to Always, from any User's tablet).
+  const unlisted = unlistedRows([...listed, ...sharedAlwaysOn, ...Object.keys(levels), ...sharedAlways], props.apps, props.scope === "user" ? props.allApps : []);
   const q = query.trim().toLowerCase();
   // Apps named in the policy but never reported stay visible, so they can be removed.
-  const rows: Row[] = [...props.apps, ...unknown.map((id): Row => ({ id, label: id, launchable: true, system: false, unknown: true }))]
+  const rows: Row[] = [...props.apps, ...unlisted]
     .filter((a) => a.launchable || (a.system && showSystem))
     .filter((a) => !q || a.label.toLowerCase().includes(q) || a.id.toLowerCase().includes(q));
   /** Apps with no friendly name show the last part of the package name; the whole name goes under it. */

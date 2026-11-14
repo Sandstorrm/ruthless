@@ -63,3 +63,16 @@ export function userDocFrom(levels: Record<string, UserLevel>, sharedAlways: str
   const resolved = [...new Set([...sharedAlways, ...ids])].filter((id) => level(id) === "always" || (level(id) === "default" && sharedAlways.includes(id))).sort();
   return { whitelist, blacklist, alwaysOnApps: sameSet(resolved, sharedAlways) ? undefined : resolved };
 }
+
+type AppRow = { id: string; label: string; launchable: boolean; system: boolean };
+
+/**
+ * Rows for ids the policy names but this list's apps do not include. An app another device has reported keeps its real
+ * flags, so it follows the System apps filter like any other. An id nobody ever reported has no known icon, so it counts
+ * as a system app with no icon (what the Server adds to Always itself) and only shows while System apps is on.
+ */
+export function unlistedRows(ids: string[], known: AppRow[], elsewhere: AppRow[]): (AppRow & { unknown?: true })[] {
+  const have = new Set(known.map((a) => a.id));
+  const other = new Map(elsewhere.map((a) => [a.id, a]));
+  return [...new Set(ids)].filter((id) => !have.has(id)).map((id) => other.get(id) ?? { id, label: id, launchable: false, system: true, unknown: true as const });
+}

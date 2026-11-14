@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sharedLevelOf, userDocFrom, userLevelsFrom, withSharedLevel, type UserLevel } from "./policy-levels";
+import { sharedLevelOf, unlistedRows, userDocFrom, userLevelsFrom, withSharedLevel, type UserLevel } from "./policy-levels";
 
 describe("shared levels", () => {
   it("reads Blocked, Allowed and Always in both modes", () => {
@@ -47,5 +47,23 @@ describe("user levels", () => {
 
   it("allows an Always app even when the shared policy blocks it", () => {
     expect(userDocFrom({ a: "always" }, []).whitelist).toEqual(["a"]);
+  });
+});
+
+describe("unlistedRows", () => {
+  const app = (id: string, launchable: boolean, system: boolean) => ({ id, label: id.toUpperCase(), launchable, system });
+  it("skips ids the list already has", () => {
+    expect(unlistedRows(["a", "b"], [app("a", true, false)], [])).toEqual([{ id: "b", label: "b", launchable: false, system: true, unknown: true }]);
+  });
+  it("treats an id nobody reported as a system app with no icon, so the System apps filter hides it", () => {
+    const [row] = unlistedRows(["api35"], [], []);
+    expect(row.launchable).toBe(false);
+    expect(row.system).toBe(true);
+  });
+  it("keeps the real flags of an app only other devices reported", () => {
+    expect(unlistedRows(["x", "y"], [], [app("x", true, false), app("y", false, true)])).toEqual([app("x", true, false), app("y", false, true)]);
+  });
+  it("lists each id once", () => {
+    expect(unlistedRows(["a", "a"], [], [])).toHaveLength(1);
   });
 });
