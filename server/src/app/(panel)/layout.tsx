@@ -7,7 +7,10 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
     <ToastProvider>
       <div className="shell">
         <aside className="rail"><PanelNav /></aside>
-        <main className="panel">{children}</main>
+        <div className="stage">
+          <main className="panel">{children}</main>
+          <footer className="panel-version">Panel v{process.env.RUTHLESS_VERSION}</footer>
+        </div>
       </div>
     </ToastProvider>
   );

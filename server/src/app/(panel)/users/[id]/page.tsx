@@ -42,7 +42,6 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const apps = listApps(db, id);
   const effective = mergePolicy(getSharedPolicy(db), policy);
   const limits = Object.fromEntries(Object.entries(timersFromRules(effective.rules)).flatMap(([app, t]) => (t.limit === undefined ? [] : [[app, t.limit]])));
-  const quick = Object.fromEntries(Object.entries(effective.appSettings).flatMap(([app, s]) => (s.quickGrantMinutes?.length ? [[app, s.quickGrantMinutes]] : [])));
   return (
     <>
       <Link href="/" className="crumb"><Icon name="back" />Home</Link>
@@ -61,7 +60,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
         </div>
       </section>
       <h2>Timers</h2>
-      <TimersCard userId={id} apps={apps.filter((a) => a.launchable).map((a) => ({ id: a.id, label: a.label }))} limits={limits} quick={quick} initial={userTimers(db, id)} canGrant={features.includes("timed_grants")} grantsCount={getGrantsCount(db)} serverNow={Date.now()} />
+      <TimersCard userId={id} apps={apps.filter((a) => a.launchable).map((a) => ({ id: a.id, label: a.label }))} limits={limits} initial={userTimers(db, id)} canGrant={features.includes("timed_grants")} grantsCount={getGrantsCount(db)} serverNow={Date.now()} />
       <h2>Docking</h2>
       <DockingCard
         devices={devices.flatMap((d) => { const s = dockingStatus(db, d.id); return s ? [{ id: d.id, name: d.name, enabled: s.enabled, dockedSince: s.dockedSince, checks: s.checks, penalties: s.penalties }] : []; })}

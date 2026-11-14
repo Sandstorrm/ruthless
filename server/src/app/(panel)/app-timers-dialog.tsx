@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Segmented, SwitchRow } from "@/app/controls";
 import { Modal } from "@/app/confirm-dialog";
-import { DEFAULT_QUICK_GRANTS, describeTimers, describeWindow, newWindowId, parseMinutes, type AppTimers, type UserAppTimers, type Window, type WindowMode } from "@/lib/timer-rules";
+import { describeTimers, describeWindow, newWindowId, type AppTimers, type UserAppTimers, type Window, type WindowMode } from "@/lib/timer-rules";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -35,30 +35,17 @@ function WindowEditor({ app, window: w, onChange, onRemove }: { app: string; win
 
 const newWindow = (app: string): Window => ({ id: newWindowId(app), mode: "allow", days: [1, 2, 3, 4, 5], from: "15:00", to: "18:00" });
 
-function QuickGrants({ value, placeholder, onChange }: { value: number[]; placeholder: string; onChange: (v: number[]) => void }) {
-  const [text, setText] = useState(value.join(", "));
-  return (
-    <div className="setting">
-      <div><strong>Quick grant buttons</strong><small>Minutes for the buttons on the User page, separated by commas.</small></div>
-      <input type="text" inputMode="numeric" aria-label="Quick grant minutes" placeholder={placeholder} value={text} onChange={(e) => { setText(e.target.value); onChange(parseMinutes(e.target.value)); }} />
-    </div>
-  );
-}
-
 type Common = { open: boolean; app: string; label: string; disabled?: boolean; onClose: () => void };
-type SharedProps = Common & { scope: "shared"; value: AppTimers; onChange: (v: AppTimers) => void; quick: number[]; onQuick: (v: number[]) => void };
+type SharedProps = Common & { scope: "shared"; value: AppTimers; onChange: (v: AppTimers) => void };
 type UserProps = Common & {
   scope: "user";
   value: UserAppTimers;
   /** What the shared policy gives this app. */
   shared: AppTimers;
   onChange: (v: UserAppTimers) => void;
-  quick: number[];
-  sharedQuick: number[];
-  onQuick: (v: number[]) => void;
 };
 
-/** The timers of one app: a daily limit, time windows and the quick grant buttons. Edits go straight into the policy draft. */
+/** The timers of one app: a daily limit and time windows. Edits go straight into the policy draft. */
 export function AppTimersDialog(props: SharedProps | UserProps) {
   const { open, app, label, onClose } = props;
   return (
@@ -69,7 +56,7 @@ export function AppTimersDialog(props: SharedProps | UserProps) {
   );
 }
 
-function SharedBody({ app, value, onChange, quick, onQuick, disabled }: SharedProps) {
+function SharedBody({ app, value, onChange, disabled }: SharedProps) {
   const limited = value.limit !== undefined;
   return (
     <div className="timers-body">
@@ -88,12 +75,11 @@ function SharedBody({ app, value, onChange, quick, onQuick, disabled }: SharedPr
           onRemove={() => onChange({ ...value, windows: value.windows.filter((x) => x.id !== w.id) })} />
       ))}
       <button type="button" className="secondary" disabled={disabled} onClick={() => onChange({ ...value, windows: [...value.windows, newWindow(app)] })}>Add a window</button>
-      <QuickGrants value={quick} placeholder={DEFAULT_QUICK_GRANTS.join(", ")} onChange={onQuick} />
     </div>
   );
 }
 
-function UserBody({ app, value, shared, onChange, quick, sharedQuick, onQuick, disabled }: UserProps) {
+function UserBody({ app, value, shared, onChange, disabled }: UserProps) {
   const sharedLimit = shared.limit;
   const kind = value.limit.kind;
   return (
@@ -122,7 +108,6 @@ function UserBody({ app, value, shared, onChange, quick, sharedQuick, onQuick, d
           onRemove={() => onChange({ ...value, own: value.own.filter((x) => x.id !== w.id) })} />
       ))}
       <button type="button" className="secondary" disabled={disabled} onClick={() => onChange({ ...value, own: [...value.own, newWindow(app)] })}>Add a window for this User</button>
-      <QuickGrants value={quick} placeholder={(sharedQuick.length ? sharedQuick : DEFAULT_QUICK_GRANTS).join(", ")} onChange={onQuick} />
     </div>
   );
 }

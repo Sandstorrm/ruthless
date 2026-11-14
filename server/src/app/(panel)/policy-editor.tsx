@@ -10,7 +10,7 @@ import { useToast } from "@/app/toast";
 import type { InstalledApp } from "@/lib/apps";
 import { savePrefs } from "@/lib/prefs";
 import { appAccess, mergePolicy, type SharedPolicy, type UserPolicy } from "@/lib/merge";
-import { POLICY_SAVED, quickGrantsOf, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, withQuickGrants, type AppTimers, type UserAppTimers } from "@/lib/timer-rules";
+import { POLICY_SAVED, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, type AppTimers, type UserAppTimers } from "@/lib/timer-rules";
 import { rulesWithVolume, userRulesWithVolume, userVolumeFromRules, volumeFromRules, type UserVolume, type VolumeCap } from "@/lib/volume-rules";
 import { dockingFromRules, rulesWithDocking, userDockingFromRules, userRulesWithDocking, type DockingConfig, type UserDocking } from "@/lib/docking-rules";
 import { AppTimersDialog, summaryOf } from "./app-timers-dialog";
@@ -68,8 +68,6 @@ export function PolicyEditor(props: Props) {
   const initialUserRules = initialUser.rules ?? [];
   const [timers, setTimers] = useState(() => timersFromRules(initialSharedRules));
   const [userTimers, setUserTimers] = useState(() => userTimersFromRules(initialUserRules, initialSharedRules));
-  const [sharedQuick, setSharedQuick] = useState(() => quickGrantsOf(initialShared.appSettings));
-  const [userQuick, setUserQuick] = useState(() => quickGrantsOf(initialUser.appSettings));
   const [sharedReset, setSharedReset] = useState(initialShared.dailyResetTime ?? "04:00");
   const [userReset, setUserReset] = useState<string | undefined>(initialUser.dailyResetTime);
   const [timersApp, setTimersApp] = useState<string | null>(null);
@@ -101,8 +99,8 @@ export function PolicyEditor(props: Props) {
 
   const sharedRules = rulesWithDocking(rulesWithVolume(rulesFromTimers(timers, initialSharedRules), sharedVolume), sharedDocking);
   const timerFields = isShared
-    ? { rules: orUndefined(sharedRules), appSettings: withQuickGrants(initialShared.appSettings, sharedQuick), dailyResetTime: sharedReset === (initialShared.dailyResetTime ?? "04:00") ? initialShared.dailyResetTime : sharedReset }
-    : { rules: orUndefined(userRulesWithDocking(userRulesWithVolume(userRulesFromTimers(userTimers, initialUserRules, initialSharedRules), userVolume, initialSharedRules), userDocking, initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, userQuick), dailyResetTime: userReset };
+    ? { rules: orUndefined(sharedRules), appSettings: initialShared.appSettings, dailyResetTime: sharedReset === (initialShared.dailyResetTime ?? "04:00") ? initialShared.dailyResetTime : sharedReset }
+    : { rules: orUndefined(userRulesWithDocking(userRulesWithVolume(userRulesFromTimers(userTimers, initialUserRules, initialSharedRules), userVolume, initialSharedRules), userDocking, initialSharedRules)), appSettings: initialUser.appSettings, dailyResetTime: userReset };
   const draftShared: SharedPolicy = {
     ...initialShared, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, playStoreEnabled: sharedPlayStore,
     restrictions: withBlockInstalls(initialShared.restrictions, sharedInstalls),
@@ -123,8 +121,8 @@ export function PolicyEditor(props: Props) {
   const savedUserDoc = userDocFrom(initialLevels, sharedAlways);
   // The saved timers go through the same conversion as the draft, so only a real difference counts.
   const savedTimerFields = isShared
-    ? { rules: orUndefined(rulesWithDocking(rulesWithVolume(rulesFromTimers(timersFromRules(initialSharedRules), initialSharedRules), volumeFromRules(initialSharedRules)), dockingFromRules(initialSharedRules))), appSettings: withQuickGrants(initialShared.appSettings, quickGrantsOf(initialShared.appSettings)), dailyResetTime: initialShared.dailyResetTime }
-    : { rules: orUndefined(userRulesWithDocking(userRulesWithVolume(userRulesFromTimers(userTimersFromRules(initialUserRules, initialSharedRules), initialUserRules, initialSharedRules), userVolumeFromRules(initialUserRules, initialSharedRules), initialSharedRules), userDockingFromRules(initialUserRules, initialSharedRules), initialSharedRules)), appSettings: withQuickGrants(initialUser.appSettings, quickGrantsOf(initialUser.appSettings)), dailyResetTime: initialUser.dailyResetTime };
+    ? { rules: orUndefined(rulesWithDocking(rulesWithVolume(rulesFromTimers(timersFromRules(initialSharedRules), initialSharedRules), volumeFromRules(initialSharedRules)), dockingFromRules(initialSharedRules))), appSettings: initialShared.appSettings, dailyResetTime: initialShared.dailyResetTime }
+    : { rules: orUndefined(userRulesWithDocking(userRulesWithVolume(userRulesFromTimers(userTimersFromRules(initialUserRules, initialSharedRules), initialUserRules, initialSharedRules), userVolumeFromRules(initialUserRules, initialSharedRules), initialSharedRules), userDockingFromRules(initialUserRules, initialSharedRules), initialSharedRules)), appSettings: initialUser.appSettings, dailyResetTime: initialUser.dailyResetTime };
   const timersChanged = JSON.stringify(timerFields) !== JSON.stringify(savedTimerFields);
   const changed = timersChanged || (isShared
     ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== (initialShared.showSystemApps ?? false) || sharedInstalls !== initialSharedInstalls || sharedPlayStore !== (initialShared.playStoreEnabled ?? false)
@@ -157,8 +155,6 @@ export function PolicyEditor(props: Props) {
     setUserDocking(userDockingFromRules(initialUserRules, initialSharedRules));
     setSharedPlayStore(initialShared.playStoreEnabled ?? false);
     setUserPlayStore(initialPlayStore);
-    setSharedQuick(quickGrantsOf(initialShared.appSettings));
-    setUserQuick(quickGrantsOf(initialUser.appSettings));
     setSharedReset(initialShared.dailyResetTime ?? "04:00");
     setUserReset(initialUser.dailyResetTime);
     setState("idle");
@@ -371,12 +367,10 @@ export function PolicyEditor(props: Props) {
 
       {timersApp !== null && (isShared ? (
         <AppTimersDialog scope="shared" open app={timersApp} label={timersLabel} disabled={timersDisabled} onClose={() => setTimersApp(null)}
-          value={timers[timersApp] ?? emptyTimers} onChange={(v) => edit(setTimers)({ ...timers, [timersApp]: v })}
-          quick={sharedQuick[timersApp] ?? []} onQuick={(v) => edit(setSharedQuick)({ ...sharedQuick, [timersApp]: v })} />
+          value={timers[timersApp] ?? emptyTimers} onChange={(v) => edit(setTimers)({ ...timers, [timersApp]: v })} />
       ) : (
         <AppTimersDialog scope="user" open app={timersApp} label={timersLabel} disabled={timersDisabled} onClose={() => setTimersApp(null)}
-          value={userTimers[timersApp] ?? emptyUserTimers} shared={timersFromRules(initialSharedRules)[timersApp] ?? emptyTimers} onChange={(v) => edit(setUserTimers)({ ...userTimers, [timersApp]: v })}
-          quick={userQuick[timersApp] ?? []} sharedQuick={quickGrantsOf(initialShared.appSettings)[timersApp] ?? []} onQuick={(v) => edit(setUserQuick)({ ...userQuick, [timersApp]: v })} />
+          value={userTimers[timersApp] ?? emptyUserTimers} shared={timersFromRules(initialSharedRules)[timersApp] ?? emptyTimers} onChange={(v) => edit(setUserTimers)({ ...userTimers, [timersApp]: v })} />
       ))}
       <SaveBar visible={dirty || state === "saving" || state === "error"} status={state === "error" ? "error" : state === "saving" ? "saving" : "dirty"} onDiscard={discard} onSave={save} />
     </div>

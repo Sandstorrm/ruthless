@@ -567,7 +567,10 @@ export interface components {
             blacklist?: string[];
         };
         AppSettings: {
-            /** @description Quick buttons for timed grants, for example [15, 30]. */
+            /** @description Deprecated: nothing reads it. The panel once offered these as quick buttons for timed grants; Give extra
+             *     time is now a number field. It stays in the schema so policies that already hold it stay valid, and the
+             *     panel keeps it as it is when it saves.
+             *      */
             quickGrantMinutes?: number[];
         };
         /** @description Tamper protection. Merged key by key. Every field defaults to true except `allowUsbDebugging`. */

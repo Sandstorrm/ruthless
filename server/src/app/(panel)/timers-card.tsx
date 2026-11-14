@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useToast } from "@/app/toast";
-import { DEFAULT_QUICK_GRANTS, POLICY_SAVED } from "@/lib/timer-rules";
+import { POLICY_SAVED } from "@/lib/timer-rules";
 import type { UserTimers } from "@/lib/timers";
 
 interface AppRow {
@@ -12,6 +12,9 @@ interface AppRow {
 const MIN = 60_000;
 /** How often the numbers are fetched. The Guard reports usage about every 30 seconds while it changes. */
 const POLL_MS = 5_000;
+/** Where this browser remembers the minutes last typed in Give extra time. */
+const MINUTES_KEY = "ruthless.grantMinutes";
+const MAX_MINUTES = 24 * 60;
 
 /** "12 min", "1 h 5 min", "45 s". */
 function span(ms: number): string {
@@ -43,13 +46,11 @@ function Meter({ normal, granted, limit, extra, label }: { normal: number; grant
  * What is running for a User now: timed grants (with extend and end), time used today against each daily limit,
  * and buttons to grant an app for a while. A grant goes to all of the User's devices, as their limits are shared.
  */
-export function TimersCard({ userId, apps, limits, quick, initial, canGrant, grantsCount, serverNow }: {
+export function TimersCard({ userId, apps, limits, initial, canGrant, grantsCount, serverNow }: {
   userId: string;
   apps: AppRow[];
   /** Daily limit in minutes per app id, from the User's effective policy. */
   limits: Record<string, number>;
-  /** Quick grant minutes per app id, from the User's effective policy. */
-  quick: Record<string, number[]>;
   initial: UserTimers;
   canGrant: boolean;
   /** Whether time used under a grant counts towards a daily limit (Settings). */
@@ -61,6 +62,22 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant, gra
   const [data, setData] = useState(initial);
   const [now, setNow] = useState(serverNow);
   const [app, setApp] = useState(apps[0]?.id ?? "");
+  /** The minutes field, kept as typed. It remembers the last number in this browser (read after the first render, so the server's HTML and the browser's agree). */
+  const [minutesText, setMinutesText] = useState("15");
+  useEffect(() => {
+    try { const saved = localStorage.getItem(MINUTES_KEY); if (saved && /^\d+$/.test(saved)) setMinutesText(saved); } catch { /* No storage: the field starts at 15 each time. */ }
+  }, []);
+  const typeMinutes = (text: string) => {
+    const digits = text.replace(/\D/g, "").slice(0, 4);
+    setMinutesText(digits);
+    try { if (digits) localStorage.setItem(MINUTES_KEY, digits); } catch { /* Not remembered. */ }
+  };
+  const minutes = Number(minutesText);
+  const validMinutes = Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_MINUTES;
+  function give(e: FormEvent) {
+    e.preventDefault();
+    if (app && validMinutes) void send({ action: "start", app, minutes });
+  }
   const [busy, setBusy] = useState(false);
   /** What we just asked for, shown at once and dropped when the devices report it (or after a while). `endsAt` 0 means revoked. */
   const [pending, setPending] = useState<Record<string, { endsAt: number; at: number }>>({});
@@ -124,7 +141,6 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant, gra
   const known = new Set(apps.map((a) => a.id));
   const used = Object.entries(data.usageMs).filter(([id, ms]) => (known.has(id) && ms >= 1000) || id in limits).sort((a, b) => b[1] - a[1]);
   const reported = data.devices.length > 0;
-  const minutes = quick[app]?.length ? quick[app] : DEFAULT_QUICK_GRANTS;
 
   return (
     <section className="card timers-card">
@@ -150,14 +166,13 @@ export function TimersCard({ userId, apps, limits, quick, initial, canGrant, gra
         ) : apps.length === 0 ? (
           <p className="muted">No apps yet. They appear after a paired device syncs.</p>
         ) : (
-          <div className="grant-form">
+          <form className="grant-form" onSubmit={give}>
             <select aria-label="App to grant" value={app} onChange={(e) => setApp(e.target.value)}>
               {apps.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
             </select>
-            <div className="card-actions">
-              {minutes.map((m) => <button key={m} type="button" disabled={busy || !app} onClick={() => send({ action: "start", app, minutes: m })}>{m} min</button>)}
-            </div>
-          </div>
+            <label className="field narrow"><input inputMode="numeric" value={minutesText} onChange={(e) => typeMinutes(e.target.value)} placeholder=" " autoComplete="off" aria-label="Minutes to give" /><span>Minutes</span></label>
+            <button disabled={busy || !app || !validMinutes}>Give</button>
+          </form>
         )}
         <small className="muted">The app works for that long whatever blocks it, then closes at once. It goes to all of {`this User's`} devices.</small>
       </div>

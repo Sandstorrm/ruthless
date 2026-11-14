@@ -172,35 +172,5 @@ export function describeTimers(t: AppTimers | undefined): string {
   return parts.length ? parts.join(" · ") : "No limits";
 }
 
-/** "15, 30, 60" as minutes. Anything that is not a whole number from 1 to 1440 is dropped, and repeats are removed. */
-export function parseMinutes(text: string): number[] {
-  const out: number[] = [];
-  for (const part of text.split(/[\s,]+/)) {
-    const n = Number(part);
-    if (part && Number.isInteger(n) && n >= 1 && n <= 1440 && !out.includes(n)) out.push(n);
-  }
-  return out;
-}
-
-/** What the grant buttons offer when a policy sets nothing for an app. */
-export const DEFAULT_QUICK_GRANTS = [15, 30, 60];
-
-/** The quick grant minutes per app, from a policy's `appSettings`. */
-export function quickGrantsOf(settings: Record<string, AppSettings> | undefined): Record<string, number[]> {
-  return Object.fromEntries(Object.entries(settings ?? {}).filter(([, v]) => v.quickGrantMinutes?.length).map(([app, v]) => [app, v.quickGrantMinutes!]));
-}
-
-/** [settings] with each app's `quickGrantMinutes` set from [quick] (removed when empty). Other keys and apps are kept; undefined when nothing is left. */
-export function withQuickGrants(settings: Record<string, AppSettings> | undefined, quick: Record<string, number[]>): Record<string, AppSettings> | undefined {
-  const result: Record<string, AppSettings> = {};
-  for (const app of new Set([...Object.keys(settings ?? {}), ...Object.keys(quick)])) {
-    const { quickGrantMinutes: _old, ...rest } = settings?.[app] ?? {};
-    void _old;
-    const entry: AppSettings = quick[app]?.length ? { ...rest, quickGrantMinutes: quick[app] } : rest;
-    if (Object.keys(entry).length) result[app] = entry;
-  }
-  return Object.keys(result).length ? result : undefined;
-}
-
 /** Fired on `window` after a policy is saved, so other parts of the page (the Timers card) look at the devices again soon. */
 export const POLICY_SAVED = "ruthless:policy-saved";

@@ -23,13 +23,13 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
- * @param quickGrantMinutes Quick buttons for timed grants, for example [15, 30].
+ * @param quickGrantMinutes Deprecated: nothing reads it. The panel once offered these as quick buttons for timed grants; Give extra time is now a number field. It stays in the schema so policies that already hold it stay valid, and the panel keeps it as it is when it saves. 
  */
 @Serializable
 
 data class AppSettings (
 
-    /* Quick buttons for timed grants, for example [15, 30]. */
+    /* Deprecated: nothing reads it. The panel once offered these as quick buttons for timed grants; Give extra time is now a number field. It stays in the schema so policies that already hold it stay valid, and the panel keeps it as it is when it saves.  */
     @SerialName(value = "quickGrantMinutes")
     val quickGrantMinutes: kotlin.collections.List<kotlin.Int>? = null
 

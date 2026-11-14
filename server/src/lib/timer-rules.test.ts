@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Rule } from "./merge";
-import { describeDays, describeTimers, parseMinutes, quickGrantsOf, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, withQuickGrants, type AppTimers } from "./timer-rules";
+import { describeDays, describeTimers, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, type AppTimers } from "./timer-rules";
 
 const limit = (app: string, minutes: number, id = `limit:${app}`, enabled?: boolean): Rule => ({ id, type: "daily_limit", ...(enabled === false && { enabled }), params: { app, minutes } });
 const sched = (id: string, app: string, mode: "allow" | "block", days: number[], from: string, to: string, enabled?: boolean): Rule =>
@@ -79,23 +79,5 @@ describe("wording", () => {
     expect(describeTimers(undefined)).toBe("No limits");
     expect(describeTimers({ limit: 30, windows: [{ id: "w", mode: "allow", days: [1, 2, 3, 4, 5], from: "15:00", to: "18:00" }] })).toBe("30 min/day · Only Mon–Fri 15:00–18:00");
     expect(describeTimers({ limit: 0, windows: [] })).toBe("Blocked all day");
-  });
-
-  it("parses minutes", () => {
-    expect(parseMinutes("15, 30 60,15, 0, x, 2000, 1.5")).toEqual([15, 30, 60]);
-    expect(parseMinutes("")).toEqual([]);
-  });
-});
-
-describe("quick grants", () => {
-  it("reads them per app and skips empty lists", () => {
-    expect(quickGrantsOf({ yt: { quickGrantMinutes: [15, 30] }, tt: { quickGrantMinutes: [] }, maps: {} })).toEqual({ yt: [15, 30] });
-    expect(quickGrantsOf(undefined)).toEqual({});
-  });
-
-  it("writes them and removes an app that ends up empty", () => {
-    expect(withQuickGrants({ yt: { quickGrantMinutes: [5] }, tt: { quickGrantMinutes: [5] } }, { yt: [15], tt: [] })).toEqual({ yt: { quickGrantMinutes: [15] } });
-    expect(withQuickGrants(undefined, {})).toBeUndefined();
-    expect(withQuickGrants(undefined, { yt: [10] })).toEqual({ yt: { quickGrantMinutes: [10] } });
   });
 });
