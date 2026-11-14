@@ -8,6 +8,7 @@ import { useToast } from "@/app/toast";
 import type { DockCard } from "@/lib/panel";
 import { AddDock } from "../add-dock";
 import { useDocks, type DocksPayload } from "../docks-ui";
+import { DeviceTile } from "../device-tile";
 
 const ago = (ts: number | null) => {
   if (ts === null) return "never";
@@ -35,20 +36,18 @@ function DockRow({ dock: d, serverVersion, showDockNames }: { dock: DockCard; se
 
   return (
     <div className="dock-entry">
-      <div className="device">
-        <div className="device-main">
-          <span className="device-icon"><Icon name="desktop" /></span>
-          <div className="device-text">
-            <strong>{name}</strong>
-            {meta && <span className="meta">{meta}</span>}
-          </div>
-        </div>
-        <div className="device-side">
-          {d.version !== null && d.version < serverVersion && <span className="chip warn">Out of date</span>}
-          <span className={d.online ? "chip ok" : "chip"} title={d.online ? undefined : `Last seen ${ago(d.lastSeenAt)}`}>{d.online && <span className="dot" />}{d.online ? "Online" : "Offline"}</span>
-          <button className="icon-btn" aria-label={`Revoke ${name}`} title="Revoke this Dock" onClick={() => setConfirm(true)}><Icon name="unlink" /></button>
-        </div>
-      </div>
+      <DeviceTile
+        icon="desktop"
+        name={name}
+        meta={meta}
+        chips={
+          <>
+            {d.version !== null && d.version < serverVersion && <span className="chip warn">Out of date</span>}
+            <span className={d.online ? "chip ok" : "chip"} title={d.online ? undefined : `Last seen ${ago(d.lastSeenAt)}`}>{d.online && <span className="dot" />}{d.online ? "Online" : "Offline"}</span>
+          </>
+        }
+        actions={<button className="icon-btn" aria-label={`Revoke ${name}`} title="Revoke this Dock" onClick={() => setConfirm(true)}><Icon name="unlink" /></button>}
+      />
       <ConfirmDialog open={confirm} title={`Revoke ${name}?`} confirmLabel="Revoke" busy={busy} onConfirm={revoke} onCancel={() => setConfirm(false)}>
         <p>Its token stops working at once and it stops reporting tablets. A Dock can install apps on tablets over ADB, so revoke one you no longer trust. To use that computer again, add it as a new Dock.</p>
       </ConfirmDialog>

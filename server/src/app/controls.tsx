@@ -31,7 +31,9 @@ export function Segmented<T extends string>({ name, label, value, options, onCha
 }
 
 /** A labelled settings row with a switch on the right. */
-export function SwitchRow({ label, hint, checked, disabled, title, onChange }: {
+export function SwitchRow({ id, label, hint, checked, disabled, title, onChange }: {
+  /** Lets a link such as `/settings#id` find the row and flash it (see `FlashTarget`). */
+  id?: string;
   label: ReactNode;
   hint?: ReactNode;
   checked: boolean;
@@ -40,7 +42,7 @@ export function SwitchRow({ label, hint, checked, disabled, title, onChange }: {
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="setting" title={title}>
+    <label className="setting" id={id} title={title}>
       <div>
         <strong>{label}</strong>
         {hint && <small>{hint}</small>}

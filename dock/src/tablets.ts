@@ -106,6 +106,7 @@ export class TabletScanner {
         ...(f.batteryPercent !== undefined && { batteryPercent: f.batteryPercent }),
         ...(f.charging !== undefined && { charging: f.charging }),
         ...(f.accounts !== undefined && { accounts: f.accounts }),
+        ...(f.accountTypes?.length && { accountTypes: f.accountTypes }),
         ...(f.deviceOwner && { deviceOwner: f.deviceOwner }),
         guardInstalled: f.guardVersion !== undefined,
         ...(f.guardVersion !== undefined && { guardVersion: f.guardVersion }),

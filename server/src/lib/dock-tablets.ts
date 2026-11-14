@@ -16,6 +16,8 @@ export interface TabletCard {
   batteryPercent: number | null;
   charging: boolean | null;
   accounts: number | null;
+  /** The type of each signed-in account (`com.google`), when the Dock said. Never the names. */
+  accountTypes: string[] | null;
   guardVersion: number | null;
   busy: string | null;
   need: TabletNeed;
@@ -32,7 +34,7 @@ export function tabletCards(db: Db, dockId?: string): TabletCard[] {
       .where(and(eq(devices.serial, r.serial), isNull(devices.removedAt))).get() ?? null;
     return {
       dockId: r.dockId, serial: r.serial, adbSerial: r.adbSerial, state: r.state, name: r.name, model: r.model, androidVersion: r.androidVersion,
-      batteryPercent: r.batteryPercent, charging: r.charging, accounts: r.accounts, guardVersion: r.guardVersion, busy: r.busy, known: device, firstSeenAt: r.firstSeenAt,
+      batteryPercent: r.batteryPercent, charging: r.charging, accounts: r.accounts, accountTypes: r.accountTypes ? (JSON.parse(r.accountTypes) as string[]) : null, guardVersion: r.guardVersion, busy: r.busy, known: device, firstSeenAt: r.firstSeenAt,
       need: tabletNeed({ state: r.state, accounts: r.accounts, deviceOwner: r.deviceOwner, busy: r.busy, known: device }),
     };
   }).sort((a, b) => a.firstSeenAt - b.firstSeenAt || a.serial.localeCompare(b.serial));

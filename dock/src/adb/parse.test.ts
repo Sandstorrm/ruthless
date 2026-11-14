@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FACTS_SCRIPT, parseAccounts, parseBattery, parseDevices, parseDeviceOwner, parseFacts } from "./parse";
+import { FACTS_SCRIPT, parseAccounts, parseAccountTypes, parseBattery, parseDevices, parseDeviceOwner, parseFacts } from "./parse";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
@@ -42,7 +42,7 @@ describe("tablet facts (real output from an SM-X610 on Android 16)", () => {
 
   it("reads a tablet with an account, no Device Owner and no Guard, on a charger", () => {
     const f = parseFacts(fixture("fresh-tablet.txt"));
-    expect(f).toEqual({ serial: "RZ2Y700FRESH", name: "Anna", model: "SM-X610", androidVersion: "16", batteryPercent: 91, charging: true, accounts: 1 });
+    expect(f).toEqual({ serial: "RZ2Y700FRESH", name: "Anna", model: "SM-X610", androidVersion: "16", batteryPercent: 91, charging: true, accounts: 1, accountTypes: ["com.google"] });
     expect(f.deviceOwner).toBeUndefined();
   });
 
@@ -57,6 +57,13 @@ describe("tablet facts (real output from an SM-X610 on Android 16)", () => {
   it("adds up accounts over users, and says nothing when the output is not recognised", () => {
     expect(parseAccounts("User UserInfo{0:A}:\n  Accounts: 2\nUser UserInfo{10:B}:\n  Accounts: 1\n")).toBe(3);
     expect(parseAccounts("Permission Denial")).toBeUndefined();
+  });
+
+  it("names the type of each account, never the name, and skips the log lines that mention one", () => {
+    const text = "User UserInfo{0:A}:\n  Accounts: 2\n    Account {name=Facebook, type=com.facebook.auth.login}\n    Account {name=a@b.c, type=com.google}\n"
+      + "  description=Account {name=a@b.c, type=com.google} is added by com.google.android.gms date=2026/11/13 13:51:50 \n";
+    expect(parseAccountTypes(text)).toEqual(["com.facebook.auth.login", "com.google"]);
+    expect(parseAccountTypes("Accounts: 0")).toEqual([]);
   });
 
   it("is charging on any power source", () => {

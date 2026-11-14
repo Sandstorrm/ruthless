@@ -202,7 +202,7 @@ class GuardSync(private val context: Context) {
         val bundle = store.loadBundle() ?: return@synchronized
         val view = rules.view()
         val docked = isDocked(bundle)
-        enforcer.enforce(mergePolicy(bundle.shared, bundle.user), view, docked)
+        enforcer.enforce(mergePolicy(bundle.shared, bundle.user), view, docked, screenOn())
         volume.enforce()
         noteDocked(docked)
         lastEnforced = view?.signature
@@ -229,12 +229,13 @@ class GuardSync(private val context: Context) {
         val policy = mergePolicy(bundle.shared, bundle.user)
         val view = rules.view()
         val docked = isDocked(bundle)
-        val state = enforcer.desiredFor(pkg, policy, view, docked) ?: return@synchronized
+        val screenOn = screenOn()
+        val state = enforcer.desiredFor(pkg, policy, view, docked, screenOn) ?: return@synchronized
         if (state == Desired.ALLOWED) return@synchronized
         lastFlagged[pkg] = openedAt
         EventLog.record(
             context, "tamper", "kind" to "blocked_app_foreground", "package" to pkg,
-            "reason" to blockReasonOf(policy, pkg, view, docked), "state" to state.name.lowercase(),
+            "reason" to blockReasonOf(policy, pkg, view, docked, screenOn), "state" to state.name.lowercase(),
         )
     }
 
@@ -243,6 +244,9 @@ class GuardSync(private val context: Context) {
      * right now. The second part keeps a stale answer (a Server that cannot be reached) from outliving the charger.
      */
     private fun isDocked(bundle: PolicyBundle): Boolean = bundle.docked == true && charging()
+
+    /** Whether the screen is on, which keeps the Play Store hidden while docked (it only updates in the background). */
+    private fun screenOn(): Boolean = context.getSystemService(PowerManager::class.java).isInteractive
 
     private fun charging(): Boolean {
         val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

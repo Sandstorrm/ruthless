@@ -1,0 +1,1 @@
+ALTER TABLE `dock_tablets` ADD `account_types` text;

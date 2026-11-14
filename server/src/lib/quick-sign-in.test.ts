@@ -4,7 +4,7 @@ import { type Command, listDockCommands, pendingDockCommands, queueDockCommand, 
 import { createDockCode, pairDock, reportDockStatus } from "./docks";
 import { onDockAck, scrubSetupTokens } from "./dock-setup";
 import {
-  clearQuickSignIn, hasQuickPassword, isTypeableEmail, isTypeablePassword, quickSignInState, setQuickEmail, setQuickPassword, startTypeEmail, startTypePassword,
+  clearQuickSignIn, hasQuickPassword, isTypeableEmail, isTypeablePassword, quickSignInState, setQuickEmail, setQuickPassword, setQuickSignInEnabled, startTypeEmail, startTypePassword,
   TYPE_EMAIL_MIN_DOCK_VERSION, TYPE_PASSWORD_MIN_DOCK_VERSION,
 } from "./quick-sign-in";
 import { createPairingToken, pairDevice } from "./pairing";
@@ -25,14 +25,35 @@ const dispatch = (id: string, input: { type: string; params: Record<string, unkn
 
 describe("quick sign in", () => {
   it("keeps an email and a password, reports the email and only whether a password is set, and clears both", () => {
-    expect(quickSignInState(db)).toEqual({ email: null, passwordSet: false });
+    expect(quickSignInState(db)).toEqual({ enabled: false, email: null, passwordSet: false });
     setQuickPassword(db, "p@ss w0rd");
     setQuickEmail(db, "family@example.com");
     expect(hasQuickPassword(db)).toBe(true);
-    expect(quickSignInState(db)).toEqual({ email: "family@example.com", passwordSet: true });
+    expect(quickSignInState(db)).toEqual({ enabled: false, email: "family@example.com", passwordSet: true });
     expect(JSON.stringify(quickSignInState(db))).not.toContain("p@ss");
     clearQuickSignIn(db);
-    expect(quickSignInState(db)).toEqual({ email: null, passwordSet: false });
+    expect(quickSignInState(db)).toEqual({ enabled: false, email: null, passwordSet: false });
+  });
+
+  it("is off until switched on, and clearing the email and password does not switch it off", () => {
+    expect(quickSignInState(db).enabled).toBe(false);
+    setQuickSignInEnabled(db, true);
+    expect(quickSignInState(db).enabled).toBe(true);
+    setQuickPassword(db, "x");
+    clearQuickSignIn(db);
+    expect(quickSignInState(db)).toEqual({ enabled: true, email: null, passwordSet: false });
+    setQuickSignInEnabled(db, false);
+    expect(quickSignInState(db).enabled).toBe(false);
+  });
+
+  it("will not type anything while it is off, even with an email and password saved", () => {
+    const id = paired("T1");
+    setQuickEmail(db, "family@example.com");
+    setQuickPassword(db, "hunter2");
+    reportAs(TYPE_EMAIL_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    expect(startTypeEmail(db, id, dispatch)).toEqual({ error: "disabled" });
+    expect(startTypePassword(db, id, dispatch)).toEqual({ error: "disabled" });
+    expect(pendingDockCommands(db, dockId)).toHaveLength(0);
   });
 
   it("still finds a password saved before the rename, under its old setting key", () => {
@@ -58,6 +79,8 @@ describe("quick sign in", () => {
 });
 
 describe("startTypePassword", () => {
+  beforeEach(() => setQuickSignInEnabled(db, true));
+
   it("queues type_password for the Dock that sees the tablet docked, expiring soon", () => {
     const id = paired("T1");
     setQuickPassword(db, "hunter2");
@@ -84,6 +107,8 @@ describe("startTypePassword", () => {
 });
 
 describe("startTypeEmail", () => {
+  beforeEach(() => setQuickSignInEnabled(db, true));
+
   it("queues type_email, with the email in plain sight, for a Dock of version 38 or newer", () => {
     const id = paired("T1");
     setQuickEmail(db, "family@example.com");
@@ -104,6 +129,8 @@ describe("startTypeEmail", () => {
 });
 
 describe("the password inside a command", () => {
+  beforeEach(() => setQuickSignInEnabled(db, true));
+
   const queue = () => {
     const id = paired("T1");
     setQuickPassword(db, "hunter2");

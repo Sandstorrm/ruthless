@@ -119,6 +119,28 @@ export function requestDockScan(): number {
   return told;
 }
 
+/**
+ * The panel's Refresh button: tells one Dock to read every tablet again (`{"type":"scan","force":true}`) and waits for the
+ * report it sends back, up to `timeoutMs`. False when the Dock is not connected, or did not report in time (it may be stuck).
+ */
+export async function refreshDock(db: Db, dockId: string, timeoutMs = 10_000): Promise<{ error: "dock_offline" } | { refreshed: boolean }> {
+  const seenAt = () => db.select({ at: docks.lastSeenAt }).from(docks).where(eq(docks.id, dockId)).get()?.at ?? 0;
+  const before = seenAt();
+  let sent = false;
+  for (const [ws, p] of hub().peers) {
+    if (p.dockId !== dockId || ws.readyState !== ws.OPEN) continue;
+    ws.send(JSON.stringify({ type: "scan", force: true }));
+    sent = true;
+  }
+  if (!sent) return { error: "dock_offline" };
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (seenAt() > before) return { refreshed: true };
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return { refreshed: false };
+}
+
 /** Drops a Dock's live connection, for when it is revoked. */
 export function disconnectDock(dockId: string): void {
   for (const [ws, p] of hub().peers) if (p.dockId === dockId) ws.close(1008, "revoked");

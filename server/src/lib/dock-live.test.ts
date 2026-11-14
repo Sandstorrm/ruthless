@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { openDb, type Db } from "@/db";
 import { listDockCommands, pendingDockCommands } from "./commands";
-import { disconnectDock, dispatchDockCommand, handleDockUpgrade, isDockLive, requestDockScan } from "./dock-live";
+import { disconnectDock, dispatchDockCommand, handleDockUpgrade, isDockLive, refreshDock, requestDockScan } from "./dock-live";
 import { onPanelChange } from "./panel-events";
-import { createDockCode, pairDock, revokeDock } from "./docks";
+import { createDockCode, pairDock, reportDockStatus, revokeDock } from "./docks";
 import { ensureSharedPolicy } from "./policies";
 
 let db: Db;
@@ -90,6 +90,23 @@ describe("telling Docks to look now", () => {
     expect(requestDockScan()).toBe(2);
     expect(await gotA).toEqual({ type: "scan" });
     expect(await gotB).toEqual({ type: "scan" });
+  });
+
+  it("refreshes one Dock: asks it to scan with force, and says whether it reported back in time", async () => {
+    const a = dock(), b = dock();
+    expect(await refreshDock(db, a.dockId, 50)).toEqual({ error: "dock_offline" });
+    const wsA = await connect(a.dockToken);
+    await connect(b.dockToken);
+    await until(() => isDockLive(a.dockId) && isDockLive(b.dockId));
+    const gotA = nextMessage(wsA);
+    const silent = refreshDock(db, a.dockId, 300);
+    expect(await gotA).toEqual({ type: "scan", force: true });
+    expect(await silent).toEqual({ refreshed: false });
+    const again = nextMessage(wsA);
+    const answered = refreshDock(db, a.dockId, 2000);
+    expect(await again).toEqual({ type: "scan", force: true });
+    setTimeout(() => reportDockStatus(db, a.dockId, { version: 1, platform: "linux", tablets: [] }), 100);
+    expect(await answered).toEqual({ refreshed: true });
   });
 
   it("tells open panels when a Dock connects and when it goes away", async () => {

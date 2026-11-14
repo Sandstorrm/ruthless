@@ -79,7 +79,7 @@ export function PolicyEditor(props: Props) {
   // The docking rule is one `docking` rule, kept in `rules` as well.
   const [sharedDocking, setSharedDocking] = useState<DockingConfig | undefined>(() => dockingFromRules(initialSharedRules));
   const [userDocking, setUserDocking] = useState<UserDocking>(() => userDockingFromRules(initialUserRules, initialSharedRules));
-  // The Play Store is hidden unless this is on or the tablet is docked.
+  // The Play Store is hidden unless this is on, or the tablet is docked with the screen off.
   const [sharedPlayStore, setSharedPlayStore] = useState(initialShared.playStoreEnabled ?? false);
   const initialPlayStore: Tri = initialUser.playStoreEnabled === undefined ? "inherit" : initialUser.playStoreEnabled ? "on" : "off";
   const [userPlayStore, setUserPlayStore] = useState(initialPlayStore);
@@ -237,13 +237,13 @@ export function PolicyEditor(props: Props) {
               ]} />
             </div>
             <SwitchRow label="Show system apps" hint="List them too, so they can be blocked on purpose." title={unsupported("show_system_apps")} checked={sharedSystem} disabled={!supports("show_system_apps")} onChange={edit(setSharedSystem)} />
-            <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store or any other source. Allowed while docked, and over ADB." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
+            <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store or any other source. Allowed while docked with the screen off, and over ADB." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
             <div className="setting" title={unsupported("rules_engine")}>
               <div><strong>Daily reset</strong><small>When daily limits start counting again. It follows each device's own time zone.</small></div>
               <input type="time" aria-label="Daily reset time" value={sharedReset} disabled={timersDisabled} onChange={(e) => e.target.value && edit(setSharedReset)(e.target.value)} />
             </div>
             <SharedVolume value={sharedVolume} disabled={volumeDisabled} title={unsupported("volume_caps")} onChange={edit(setSharedVolume)} />
-            <SwitchRow label="Enable Play Store" hint="Off: the Play Store is hidden, and only shows while the tablet is docked so apps update overnight. On: it is always there." title={unsupported("play_store_toggle")} checked={sharedPlayStore} disabled={!supports("play_store_toggle")} onChange={edit(setSharedPlayStore)} />
+            <SwitchRow label="Enable Play Store" hint="Off: the Play Store is hidden, and only shows while the tablet is docked with the screen off, so apps update overnight but nobody can open it. On: it is always there." title={unsupported("play_store_toggle")} checked={sharedPlayStore} disabled={!supports("play_store_toggle")} onChange={edit(setSharedPlayStore)} />
             <SharedDocking value={sharedDocking} disabled={dockingDisabled} title={unsupported("docking")} onChange={edit(setSharedDocking)} />
           </>
         ) : (
@@ -260,7 +260,7 @@ export function PolicyEditor(props: Props) {
               ]} />
             </div>
             <div className="setting" title={unsupported("block_installs")}>
-              <div><strong>Block installs</strong><small>No app can be installed or added, except while docked and over ADB. Default follows the shared policy.</small></div>
+              <div><strong>Block installs</strong><small>No app can be installed or added, except while docked with the screen off, and over ADB. Default follows the shared policy.</small></div>
               <Segmented name="user-installs" label="Block installs" value={userInstalls} onChange={edit(setUserInstalls)} options={[
                 { value: "inherit", label: `Default ${initialSharedInstalls ? "On" : "Off"}`, disabled: !supports("block_installs") },
                 { value: "on", label: "On", disabled: !supports("block_installs") },
@@ -279,7 +279,7 @@ export function PolicyEditor(props: Props) {
             </div>
             <UserVolumeSetting value={userVolume} shared={volumeFromRules(initialSharedRules)} disabled={volumeDisabled} title={unsupported("volume_caps")} onChange={edit(setUserVolume)} />
             <div className="setting" title={unsupported("play_store_toggle")}>
-              <div><strong>Enable Play Store</strong><small>Off: hidden, except while docked. On: always there. Default follows the shared policy.</small></div>
+              <div><strong>Enable Play Store</strong><small>Off: hidden, except while docked with the screen off. On: always there. Default follows the shared policy.</small></div>
               <Segmented name="user-play-store" label="Enable Play Store" value={userPlayStore} onChange={edit(setUserPlayStore)} options={[
                 { value: "inherit", label: `Default ${initialShared.playStoreEnabled ? "On" : "Off"}`, disabled: !supports("play_store_toggle") },
                 { value: "on", label: "On", disabled: !supports("play_store_toggle") },

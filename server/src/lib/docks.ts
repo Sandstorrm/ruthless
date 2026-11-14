@@ -101,7 +101,7 @@ export function reportDockStatus(db: Db, dockId: string, status: DockStatus, now
       seen.add(t.serial);
       tx.insert(dockTablets).values({
         dockId, serial: t.serial, adbSerial: t.adbSerial, state: t.state, name: t.name ?? null, model: t.model ?? null, androidVersion: t.androidVersion ?? null,
-        batteryPercent: t.batteryPercent ?? null, charging: t.charging ?? null, accounts: t.accounts ?? null, deviceOwner: t.deviceOwner ?? null,
+        batteryPercent: t.batteryPercent ?? null, charging: t.charging ?? null, accounts: t.accounts ?? null, accountTypes: t.accountTypes ? JSON.stringify(t.accountTypes) : null, deviceOwner: t.deviceOwner ?? null,
         guardInstalled: t.guardInstalled ?? null, guardVersion: t.guardVersion ?? null, busy: t.busy ?? null,
         firstSeenAt: first.get(t.serial) ?? now, lastSeenAt: now,
       }).run();

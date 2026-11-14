@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Modal } from "@/app/confirm-dialog";
 import { Segmented } from "@/app/controls";
 import { Icon } from "@/app/icons";
@@ -9,10 +9,12 @@ import { QrCode } from "@/app/qr-code";
 import { LocalTime } from "@/app/local-time";
 import { useToast } from "@/app/toast";
 import { copyText } from "@/lib/clipboard";
-import { NEED_TEXT } from "@/lib/dock-need";
+import { needText } from "@/lib/dock-need";
 import type { TabletCard } from "@/lib/dock-tablets";
 import type { DockCard } from "@/lib/panel";
 import { tabletName } from "./docks-ui";
+import { DeviceTile } from "./device-tile";
+import { RefreshTabletButton } from "./refresh-tablet-button";
 import { DEVICE_ICONS, type DeviceIcon } from "@/lib/device-icons";
 import { guardApkUrl, isLoopback, pairingPayload } from "@/lib/server-url";
 
@@ -73,18 +75,16 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
   }, [token, before, userId]);
 
   // While the dialog is open, keep the Docks and the tablets they see fresh.
+  const loadDocks = useCallback(async () => {
+    const res = await fetch("/api/admin/docks", { cache: "no-store" }).catch(() => null);
+    if (res?.ok) setDocks(((await res.json()) as { docks: DockCard[] }).docks);
+  }, []);
   useEffect(() => {
     if (!open) return;
-    let stopped = false;
-    const load = async () => {
-      const res = await fetch("/api/admin/docks", { cache: "no-store" }).catch(() => null);
-      if (stopped || !res?.ok) return;
-      setDocks(((await res.json()) as { docks: DockCard[] }).docks);
-    };
-    void load();
-    const timer = setInterval(load, working ? 1500 : 2500);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [open, working]);
+    void loadDocks();
+    const timer = setInterval(loadDocks, working ? 1500 : 2500);
+    return () => clearInterval(timer);
+  }, [open, working, loadDocks]);
 
   // Follow the install or pair the Dock was asked for, until it answers.
   useEffect(() => {
@@ -174,7 +174,7 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
             <p className="waiting"><span className="loader" />Dock is looking for new devices.</p>
             <div className="devices">
               {unpaired.length === 0 && <p className="muted">Nothing new yet. Plug a tablet into the Dock's computer.</p>}
-              {unpaired.map((t) => <UnpairedRow key={`${t.dockId}/${t.serial}`} tablet={t} working={working} failure={failure?.serial === t.serial ? failure.detail : undefined} onAsk={ask} />)}
+              {unpaired.map((t) => <UnpairedRow key={`${t.dockId}/${t.serial}`} tablet={t} working={working} failure={failure?.serial === t.serial ? failure.detail : undefined} onAsk={ask} onRefreshed={() => void loadDocks()} />)}
             </div>
             <div className="card-actions">
               <button type="button" className="link" onClick={close}>Cancel</button>
@@ -229,26 +229,24 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
 }
 
 /** A tablet the Dock found that no device is paired with: install the Guard on it, or pair it once the Guard is there. */
-function UnpairedRow({ tablet: t, working, failure, onAsk }: { tablet: TabletCard; working: Working | null; failure?: string; onAsk: (kind: "install" | "pair", t: TabletCard) => void }) {
+function UnpairedRow({ tablet: t, working, failure, onAsk, onRefreshed }: { tablet: TabletCard; working: Working | null; failure?: string; onAsk: (kind: "install" | "pair", t: TabletCard) => void; onRefreshed: () => void }) {
   const mine = working?.serial === t.serial;
   const meta = [t.androidVersion ? `Android ${t.androidVersion}` : undefined, t.batteryPercent !== null ? `${t.batteryPercent}%${t.charging ? " charging" : ""}` : undefined].filter(Boolean).join(" · ");
   const action = t.need === "new" ? "install" : t.need === "set_up" ? "pair" : null;
-  const text = mine || t.need === "busy" ? (t.busy ?? "Working...") : t.need === "set_up" ? "The Guard is installed. Ready to pair." : t.need === "new" ? "The Guard is not installed." : NEED_TEXT[t.need];
+  const text = mine || t.need === "busy" ? (t.busy ?? "Working...") : t.need === "set_up" ? "The Guard is installed. Ready to pair." : t.need === "new" ? "The Guard is not installed." : needText(t.need, t.accountTypes);
   return (
-    <div className="device">
-      <div className="device-main">
-        <span className="device-icon"><Icon name="tablet" /></span>
-        <div className="device-text">
-          <strong>{tabletName(t)}</strong>
-          {meta && <span className="meta">{meta}</span>}
-          <span className="meta">{text}</span>
-          {failure && <span className="meta error" role="alert">{failure}</span>}
-        </div>
-      </div>
-      <div className="device-side">
-        {(mine || t.need === "busy") && <span className="chip info"><span className="loader" />{mine && working?.kind === "pair" ? "Pairing" : "Working"}</span>}
-        {action && !mine && t.need !== "busy" && <button disabled={working !== null} onClick={() => onAsk(action, t)}>{action === "install" ? "Install Guard" : "Pair"}</button>}
-      </div>
-    </div>
+    <DeviceTile
+      icon="tablet"
+      name={tabletName(t)}
+      meta={meta}
+      notes={<><span className="meta">{text}</span>{failure && <span className="meta error" role="alert">{failure}</span>}</>}
+      chips={(mine || t.need === "busy") ? <span className="chip info"><span className="loader" />{mine && working?.kind === "pair" ? "Pairing" : "Working"}</span> : undefined}
+      actions={
+        <>
+          <RefreshTabletButton dockId={t.dockId} name={tabletName(t)} onDone={onRefreshed} />
+          {action && !mine && t.need !== "busy" && <button disabled={working !== null} onClick={() => onAsk(action, t)}>{action === "install" ? "Install Guard" : "Pair"}</button>}
+        </>
+      }
+    />
   );
 }

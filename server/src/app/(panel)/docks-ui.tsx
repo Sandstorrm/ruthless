@@ -1,13 +1,15 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Modal } from "@/app/confirm-dialog";
 import { Segmented } from "@/app/controls";
 import { Icon } from "@/app/icons";
 import { useToast } from "@/app/toast";
-import { canSetUp, NEED_TEXT, type TabletNeed } from "@/lib/dock-need";
+import { canSetUp, needText, type TabletNeed } from "@/lib/dock-need";
 import type { TabletCard } from "@/lib/dock-tablets";
 import type { DockCard } from "@/lib/panel";
+import { DeviceTile } from "./device-tile";
+import { RefreshTabletButton } from "./refresh-tablet-button";
 
 export interface DocksPayload {
   docks: DockCard[];
@@ -20,21 +22,19 @@ export interface UserChoice {
   devices: { id: string; name: string }[];
 }
 
-/** The Docks and the tablets they see, refreshed every few seconds while the page is open. */
-export function useDocks(initial: DocksPayload, everyMs = 4000): DocksPayload {
+/** The Docks and the tablets they see, refreshed every few seconds while the page is open. `reload` reads them now. */
+export function useDocks(initial: DocksPayload, everyMs = 4000): DocksPayload & { reload: () => Promise<void> } {
   const [data, setData] = useState(initial);
   useEffect(() => setData(initial), [initial]);
+  const reload = useCallback(async () => {
+    const res = await fetch("/api/admin/docks", { cache: "no-store" }).catch(() => null);
+    if (res?.ok) setData((await res.json()) as DocksPayload);
+  }, []);
   useEffect(() => {
-    let stopped = false;
-    const timer = setInterval(async () => {
-      if (document.hidden) return;
-      const res = await fetch("/api/admin/docks", { cache: "no-store" }).catch(() => null);
-      if (stopped || !res?.ok) return;
-      setData((await res.json()) as DocksPayload);
-    }, everyMs);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [everyMs]);
-  return data;
+    const timer = setInterval(() => { if (!document.hidden) void reload(); }, everyMs);
+    return () => clearInterval(timer);
+  }, [everyMs, reload]);
+  return { ...data, reload };
 }
 
 const CHIP: Record<TabletNeed, { label: string; tone: string; pulse?: boolean }> = {
@@ -53,8 +53,8 @@ const CHIP: Record<TabletNeed, { label: string; tone: string; pulse?: boolean }>
 /** What the tablet calls itself (Device name in its Settings), else its model, else its serial. */
 export const tabletName = (t: TabletCard) => t.name ?? t.model ?? t.serial;
 
-/** One tablet a Dock can see: what it is, what it needs, and the button when it can be set up. */
-export function TabletRow({ tablet: t, dockName, dockOnline, onSetup }: { tablet: TabletCard; dockName?: string; dockOnline: boolean; onSetup: (t: TabletCard) => void }) {
+/** One tablet a Dock can see: what it is, what it needs, a button to read it again, and the button when it can be set up. */
+export function TabletRow({ tablet: t, dockName, dockOnline, onSetup, onRefreshed }: { tablet: TabletCard; dockName?: string; dockOnline: boolean; onSetup: (t: TabletCard) => void; onRefreshed?: () => void }) {
   // A Guard that is Device Owner but paired with nobody is not "set up" yet from the Server's side.
   const unpaired = t.need === "set_up" && !t.known;
   const chip: { label: string; tone: string; pulse?: boolean } = unpaired ? { label: "Not paired", tone: "info" } : CHIP[t.need];
@@ -64,23 +64,25 @@ export function TabletRow({ tablet: t, dockName, dockOnline, onSetup }: { tablet
     t.known ? `Known as ${t.known.name}` : undefined,
     dockName ? `Seen by ${dockName}` : undefined,
   ].filter(Boolean).join(" · ");
+  const startable = canSetUp(t.need) || unpaired;
+  const open = () => onSetup(t);
   return (
-    <div className="device">
-      <div className="device-main">
-        <span className="device-icon"><Icon name="tablet" /></span>
-        <div className="device-text">
-          <strong>{tabletName(t)}</strong>
-          {meta && <span className="meta">{meta}</span>}
-          {/* A tablet that is simply ready needs no sentence: the badge says it is plugged in. */}
-          {t.need !== "new" && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this tablet is not paired with a User." : NEED_TEXT[t.need]}</span>}
-        </div>
-      </div>
-      <div className="device-side">
-        <span className={`chip ${chip.tone}`}>{t.need === "busy" && <span className="loader" />}{chip.pulse && <span className="dot" />}{chip.label}</span>
-        {canSetUp(t.need) && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={() => onSetup(t)}>Set up tablet</button>}
-        {unpaired && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={() => onSetup(t)}>Pair tablet</button>}
-      </div>
-    </div>
+    <DeviceTile
+      icon="tablet"
+      clickable={startable && dockOnline}
+      name={startable && dockOnline ? <button type="button" className="device-open" onClick={open}>{tabletName(t)}</button> : tabletName(t)}
+      meta={meta}
+      // A tablet that is simply ready needs no sentence: the badge says it is plugged in.
+      notes={t.need !== "new" && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this tablet is not paired with a User." : needText(t.need, t.accountTypes)}</span>}
+      chips={<span className={`chip ${chip.tone}`}>{t.need === "busy" && <span className="loader" />}{chip.pulse && <span className="dot" />}{chip.label}</span>}
+      actions={
+        <>
+          {dockOnline && <RefreshTabletButton dockId={t.dockId} name={tabletName(t)} onDone={onRefreshed} />}
+          {canSetUp(t.need) && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={open}>Set up tablet</button>}
+          {unpaired && <button disabled={!dockOnline} title={dockOnline ? undefined : "This Dock is offline"} onClick={open}>Pair tablet</button>}
+        </>
+      }
+    />
   );
 }
 
@@ -185,7 +187,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
       : body.error === "dock_offline" ? "The Dock is offline."
       : body.error === "already_paired" ? "This tablet is already paired with a device."
       : body.error === "unknown_user" ? "That User no longer exists."
-      : body.error === "not_ready" && body.need ? NEED_TEXT[body.need]
+      : body.error === "not_ready" && body.need ? needText(body.need, tablet.accountTypes)
       : "Could not start the setup.",
     );
   }

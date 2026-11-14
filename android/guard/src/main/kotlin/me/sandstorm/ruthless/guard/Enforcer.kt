@@ -20,20 +20,20 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
 
     /**
      * Brings every manageable app in line with [policy] and the [rules] (limits, schedules, grants), and [docked]
-     * (the Play Store shows and installs are allowed while docked). Only changes what
+     * (installs are allowed, and the Play Store shows, only while docked with the screen off, [screenOn] false). Only changes what
      * differs, so it is cheap to call often.
      * Returns without doing anything when the Guard is not Device Owner.
      */
     @Synchronized
-    fun enforce(policy: EffectivePolicy, rules: RuleView? = null, docked: Boolean = false) {
+    fun enforce(policy: EffectivePolicy, rules: RuleView? = null, docked: Boolean = false, screenOn: Boolean = false) {
         if (!owner.isOwner) {
             Log.w(TAG, "Not Device Owner, nothing enforced")
             return
         }
-        // Docked tablets may install and update (the Play Store runs overnight), see schema/RULES.md.
-        applyInstallRestriction(policy.restrictions.blockInstalls && !installsOverridden() && !docked)
+        // A docked tablet with its screen off may install and update (the Play Store runs overnight), see schema/RULES.md.
+        applyInstallRestriction(policy.restrictions.blockInstalls && !installsOverridden() && !installsLifted(docked, screenOn))
         val apps = installed.list()
-        val desired = desiredStates(policy, apps, protectedPackages(), rules, docked)
+        val desired = desiredStates(policy, apps, protectedPackages(), rules, docked, screenOn)
         val touched = HashSet(store.touchedPackages)
 
         // Apps we changed before that the policy no longer manages go back to normal.
@@ -49,9 +49,9 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
     }
 
     /** The state [pkg] should be in right now, or null when the policy does not manage it (the Guard, the home app, keyboards, system apps with no icon). Null too when the Guard is not Device Owner, which enforces nothing. */
-    fun desiredFor(pkg: String, policy: EffectivePolicy, rules: RuleView?, docked: Boolean): Desired? {
+    fun desiredFor(pkg: String, policy: EffectivePolicy, rules: RuleView?, docked: Boolean, screenOn: Boolean): Desired? {
         if (!owner.isOwner) return null
-        return desiredStates(policy, installed.list().filter { it.packageName == pkg }, protectedPackages(), rules, docked)[pkg]
+        return desiredStates(policy, installed.list().filter { it.packageName == pkg }, protectedPackages(), rules, docked, screenOn)[pkg]
     }
 
     /** The PIN screen lifted "Block installs" for a few minutes and they have not passed yet. A restart ends it. */

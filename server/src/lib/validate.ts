@@ -182,6 +182,7 @@ const dockTablet: z.ZodType<S["DockTablet"]> = z.strictObject({
   batteryPercent: z.int().min(-1).max(100).optional(),
   charging: z.boolean().optional(),
   accounts: z.int().min(0).max(1000).optional(),
+  accountTypes: z.array(short(128)).max(50).optional(),
   deviceOwner: short(255).optional(),
   guardInstalled: z.boolean().optional(),
   guardVersion: z.int().min(0).optional(),

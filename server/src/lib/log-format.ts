@@ -31,6 +31,8 @@ const LABELS: Record<string, string> = {
   removal_started: "Guard removal",
   removal_requested: "Removal requested",
   device_forgotten: "Device forgotten",
+  device_renamed: "Renamed",
+  device_moved: "Moved to another User",
   flags_dismissed: "Flags dismissed",
   docked: "Docked",
   docking_checked: "Docking check",
@@ -60,7 +62,7 @@ export function duration(ms: number): string {
 
 const RULE_REASONS: Record<string, string> = { daily_limit: "its daily limit", schedule: "its schedule", restricted_day: "a restricted day" };
 
-const BLOCKED_WHY: Record<string, string> = { ...RULE_REASONS, policy: "the app lists", play_store: "the Play Store setting" };
+const BLOCKED_WHY: Record<string, string> = { ...RULE_REASONS, policy: "the app lists", play_store: "the Play Store setting", play_store_screen_on: "the Play Store only shows while docked with the screen off" };
 
 const TAMPER: Record<string, (d: Data, app: (pkg: string) => string) => string> = {
   time_changed: (d) => `The clock was moved ${num(d.deltaMs) !== undefined && num(d.deltaMs)! < 0 ? "back" : "forward"} by ${duration(Math.abs(num(d.deltaMs) ?? 0))}.`,
@@ -120,8 +122,12 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return { label, summary: data.online ? "Removal requested from the panel. The device was online and is removing its Guard." : "Removal requested from the panel. The device was offline: it has 24 hours to reconnect and remove its Guard.", tone: "bad" };
     case "device_forgotten":
       return { label, summary: str(data.reason) === "admin" ? "The admin stopped waiting for the device to remove itself, so the server forgot it." : "The device did not reconnect within 24 hours of the removal request, so the server forgot it.", tone: "bad" };
+    case "device_renamed":
+      return info(`Renamed from ${str(data.from) ?? "its old name"} to ${str(data.to) ?? "a new name"}`);
+    case "device_moved":
+      return info(`Moved from ${str(data.fromUser) ?? "another User"} to ${str(data.toUser) ?? "another User"}`);
     case "docked":
-      return info(data.docked === true ? "Counted as docked: the Play Store shows and installs are allowed" : "No longer counted as docked");
+      return info(data.docked === true ? "Counted as docked: installs are allowed and the Play Store shows while the screen is off" : "No longer counted as docked");
     case "docking_checked": {
       const result = str(data.result);
       const stay = num(data.stayMinutes);

@@ -130,7 +130,7 @@ export function disconnectUser(userId: string): void {
   for (const [ws, p] of hub().peers) if (p.userId === userId) ws.close(1008, "removed");
 }
 
-/** Drops a device's live connection, for when the Guard was removed from it. */
+/** Drops a device's live connection, for when the Guard was removed from it or the device moved to another User (it reconnects at once and pulls its policy). */
 export function disconnectDevice(deviceId: string): void {
   for (const [ws, p] of hub().peers) if (p.deviceId === deviceId) ws.close(1000, "removed");
 }

@@ -54,6 +54,9 @@ class EventCollectors(private val context: Context) {
     /** Called when the screen turns on, so the timer loop stops waiting. */
     var onScreenOn: () -> Unit = {}
 
+    /** The screen went on or off: the Play Store is hidden while it is on, even docked, so enforcement has to run. */
+    var onScreenChanged: () -> Unit = {}
+
     /** Called with every batch of foreground usage that [pollUsage] reads, before the poll position moves on. The timers count from it. */
     var onUsage: (UsageSnapshot) -> Unit = {}
     /** An app came to the front (not another screen of the one already there): package and event time, wall clock ms. Read from the same usage events as the log, so it is a few seconds late at most. */
@@ -69,6 +72,7 @@ class EventCollectors(private val context: Context) {
         register(Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF) { intent ->
             record(if (intent.action == Intent.ACTION_SCREEN_ON) "screen_on" else "screen_off")
             if (intent.action == Intent.ACTION_SCREEN_ON) onScreenOn()
+            onScreenChanged()
         }
         register(Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED) { intent ->
             val battery = batteryState()

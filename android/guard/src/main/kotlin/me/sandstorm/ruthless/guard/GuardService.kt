@@ -113,6 +113,7 @@ class GuardService : Service() {
             // Docking: the Play Store and installs follow the charger, and the Server hears of it at once (a heartbeat of its own), so it can ask the Docks and the panel can show it.
             it.onPowerChanged = { enforceNow.trySend(Unit); heartbeatNow.trySend(Unit) }
             it.onScreenOn = { timerKick.trySend(Unit) }
+            it.onScreenChanged = { enforceNow.trySend(Unit) }
             it.onUsage = sync.rules::count
             it.onAppOpened = sync::checkOpened // A blocked app that gets to the front is logged as tamper.
             it.start()

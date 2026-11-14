@@ -310,7 +310,9 @@ export interface paths {
          *     posts it to `/v1/dock/commands/ack` when the socket is gone. A command stays queued until acked, so the Dock
          *     runs each id at most once and answers a repeat with the ack it already gave. A Dock counts as online while
          *     this socket is open. The Server also sends `{"type":"scan"}` when a Guard reports its charger going in or
-         *     out: the Dock looks at its tablets and reports at once. A Dock that does not know a message type ignores it.
+         *     out: the Dock looks at its tablets and reports at once. `{"type":"scan","force":true}` is the panel's Refresh
+         *     button: the Dock also reads every tablet's facts again (battery, accounts, Device Owner) instead of reusing
+         *     what it read in the last 30 seconds. A Dock that does not know a message type or a field ignores it.
          *
          */
         get: operations["connectDockLive"];
@@ -801,6 +803,8 @@ export interface components {
             charging?: boolean;
             /** @description Accounts signed in on the tablet. Device Owner cannot be set while there are any. */
             accounts?: number;
+            /** @description The account type of each signed-in account (`com.google`, `com.facebook.auth.login`), never the account name. Some apps keep an account that Settings does not list, so the panel names the types to tell the admin what to remove. */
+            accountTypes?: string[];
             /** @description The Device Owner component, when there is one. */
             deviceOwner?: string;
             guardInstalled?: boolean;

@@ -105,7 +105,7 @@ describe("the status the Dock sends", () => {
     // (it once rejected a Dock for sending `name`, which the unit tests missed because they skip validation).
     const full: Required<components["schemas"]["DockTablet"]> = {
       serial: "S1", adbSerial: "usb-1", state: "device", name: "Anna", model: "SM-X610", androidVersion: "16", batteryPercent: 87, charging: true,
-      accounts: 0, deviceOwner: "me.sandstorm.ruthless.guard/.GuardAdminReceiver", guardInstalled: true, guardVersion: 28, busy: "Installing the Guard",
+      accounts: 1, accountTypes: ["com.google"], deviceOwner: "me.sandstorm.ruthless.guard/.GuardAdminReceiver", guardInstalled: true, guardVersion: 28, busy: "Installing the Guard",
     };
     const r = dockStatusInput.safeParse({ version: 28, platform: "linux", tablets: [full] });
     expect(r.success).toBe(true);

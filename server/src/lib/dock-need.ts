@@ -59,3 +59,25 @@ export const NEED_TEXT: Record<TabletNeed, string> = {
   reprovision: "Known to the Server, but the Guard is gone. Set it up again.",
   new: "A new tablet. Ready to set up.",
 };
+
+/** What panel readers call an account type, for the ones a tablet is likely to hold. Anything else is shown as its raw type. */
+const ACCOUNT_NAMES: Record<string, string> = {
+  "com.google": "Google",
+  "com.facebook.auth.login": "Facebook",
+  "com.osp.app.signin": "Samsung",
+  "com.microsoft.workaccount": "Microsoft",
+  "com.android.exchange": "Exchange",
+  "com.whatsapp": "WhatsApp",
+};
+
+/** Account types that Settings > Accounts lists. Any other type may be an account an app keeps for itself, which Settings hides. */
+const LISTED_IN_SETTINGS = new Set(["com.google", "com.osp.app.signin", "com.microsoft.workaccount", "com.android.exchange"]);
+
+/** The sentence for a tablet's need. For `accounts` it says which kinds of account are signed in, and where to look for the hidden ones. */
+export function needText(need: TabletNeed, accountTypes?: string[] | null): string {
+  if (need !== "accounts" || !accountTypes?.length) return NEED_TEXT[need];
+  const names = [...new Set(accountTypes.map((t) => ACCOUNT_NAMES[t] ?? t))];
+  const hidden = accountTypes.some((t) => !LISTED_IN_SETTINGS.has(t));
+  return `${names.join(", ")} ${names.length === 1 && accountTypes.length === 1 ? "account is" : "accounts are"} signed in. Remove ${accountTypes.length === 1 ? "it" : "them"} in Settings > Accounts, or factory reset, so the Guard can become Device Owner.`
+    + (hidden ? " An account an app keeps for itself does not show in Settings: uninstall or disable that app (Settings > Apps), then refresh." : "");
+}

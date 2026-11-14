@@ -10,7 +10,7 @@ import { SetupDialog, TabletRow, useDocks, type DocksPayload, type UserChoice } 
  * until it is paired, and after that it is on its User's card. Shows nothing when there are none.
  */
 export function HomeTablets({ initial, users, showDockNames }: { initial: DocksPayload; users: UserChoice[]; showDockNames: boolean }) {
-  const { docks } = useDocks(initial);
+  const { docks, reload } = useDocks(initial);
   const [target, setTarget] = useState<TabletCard | null>(null);
   const rows = docks.flatMap((d) => d.tablets.filter(showOnHome).map((t) => ({ d, t })));
   if (rows.length === 0 && target === null) return null;
@@ -22,7 +22,7 @@ export function HomeTablets({ initial, users, showDockNames }: { initial: DocksP
           <div>
             <strong>{rows.some((r) => r.t.need === "new") ? "New tablet detected via Dock" : "Tablets found by a Dock"}</strong>
             <div className="devices">
-              {rows.map(({ d, t }) => <TabletRow key={`${d.id}/${t.serial}`} tablet={t} dockName={showDockNames ? d.name : undefined} dockOnline={d.online} onSetup={setTarget} />)}
+              {rows.map(({ d, t }) => <TabletRow key={`${d.id}/${t.serial}`} tablet={t} dockName={showDockNames ? d.name : undefined} dockOnline={d.online} onSetup={setTarget} onRefreshed={() => void reload()} />)}
             </div>
           </div>
         </section>

@@ -31,7 +31,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const db = await requirePanel();
   const qsi = quickSignInState(db);
-  const signIn = { email: qsi.email !== null, password: qsi.passwordSet };
+  const signIn = { enabled: qsi.enabled, email: qsi.email !== null, password: qsi.passwordSet };
   const { showPackages } = await readPrefs();
   const user = db.select().from(users).where(eq(users.id, id)).get();
   const policy = getUserPolicy(db, id);

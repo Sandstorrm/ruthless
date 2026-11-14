@@ -4,6 +4,7 @@ import { Icon } from "@/app/icons";
 import { useToast } from "@/app/toast";
 
 const WHY: Record<string, string> = {
+  disabled: "Quick sign in is off. Switch it on under Settings first.",
   nothing_saved: "Save it under Settings > Quick sign in first.",
   not_docked: "The tablet has to be in a Dock that is online and up to date.",
   dock_offline: "The Dock is offline.",

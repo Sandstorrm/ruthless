@@ -7,6 +7,7 @@ import me.sandstorm.ruthless.core.rules.BlockReason
 import me.sandstorm.ruthless.core.rules.RuleVerdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EnforcementTest {
@@ -108,6 +109,25 @@ class EnforcementTest {
         assertEquals(Desired.ALLOWED, desiredStates(on, listOf(store), emptySet())[PLAY_STORE])
     }
 
+    @Test fun dockedThePlayStoreIsOnlyShownWhileTheScreenIsOff() {
+        val p = policy(SharedPolicy(version = 1, apps = emptySet()))
+        assertEquals(Desired.ALLOWED, desiredStates(p, listOf(store), emptySet(), docked = true, screenOn = false)[PLAY_STORE])
+        assertEquals(Desired.HIDDEN, desiredStates(p, listOf(store), emptySet(), docked = true, screenOn = true)[PLAY_STORE])
+        // Not docked: hidden whatever the screen does.
+        assertEquals(Desired.HIDDEN, desiredStates(p, listOf(store), emptySet(), docked = false, screenOn = false)[PLAY_STORE])
+        // Switched on in the policy: always there, screen or not.
+        val on = policy(SharedPolicy(version = 1, apps = emptySet(), playStoreEnabled = true))
+        assertEquals(Desired.ALLOWED, desiredStates(on, listOf(store), emptySet(), docked = true, screenOn = true)[PLAY_STORE])
+        assertEquals(Desired.ALLOWED, desiredStates(on, listOf(store), emptySet(), docked = false, screenOn = true)[PLAY_STORE])
+    }
+
+    @Test fun installsAreOnlyLiftedWhileDockedWithTheScreenOff() {
+        assertTrue(installsLifted(docked = true, screenOn = false))
+        assertFalse(installsLifted(docked = true, screenOn = true))
+        assertFalse(installsLifted(docked = false, screenOn = false))
+        assertFalse(installsLifted(docked = false, screenOn = true))
+    }
+
     @Test fun anOpenPlayStoreStillObeysARestrictedDay() {
         val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST))
         val d = desiredStates(p, listOf(store), emptySet(), view(restricted = true), docked = true)
@@ -123,6 +143,7 @@ class EnforcementTest {
         assertEquals("restricted_day", blockReasonOf(open, "b", view(restricted = true)))
         assertEquals("schedule", blockReasonOf(open, "a", view(blocked = mapOf("a" to BlockReason.SCHEDULE))))
         assertEquals("play_store", blockReasonOf(open, PLAY_STORE, null))
+        assertEquals("play_store_screen_on", blockReasonOf(open, PLAY_STORE, null, docked = true, screenOn = true))
         assertEquals("restricted_day", blockReasonOf(open, PLAY_STORE, view(restricted = true), docked = true))
     }
 

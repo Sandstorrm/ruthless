@@ -12,6 +12,8 @@ import { deleteSetting, getSetting, setSetting } from "./settings";
 
 export const PASSWORD_KEY = "family_password";
 export const EMAIL_KEY = "quick_sign_in_email";
+/** Quick sign in is off until it is switched on (asked for by the user 2026-11-13). Saved credentials are kept while it is off. */
+export const ENABLED_KEY = "quick_sign_in_enabled";
 
 /** The first Dock version that knows `type_password`. An older Dock would reject it. */
 export const TYPE_PASSWORD_MIN_DOCK_VERSION = 34;
@@ -33,16 +35,18 @@ export const hasQuickPassword = (db: Db) => getSetting(db, PASSWORD_KEY) !== und
 export const setQuickPassword = (db: Db, password: string) => setSetting(db, PASSWORD_KEY, password);
 export const getQuickEmail = (db: Db) => getSetting(db, EMAIL_KEY);
 export const setQuickEmail = (db: Db, email: string) => setSetting(db, EMAIL_KEY, email);
-/** Forgets both. */
+export const isQuickSignInEnabled = (db: Db) => getSetting(db, ENABLED_KEY) === "1";
+export const setQuickSignInEnabled = (db: Db, enabled: boolean) => (enabled ? setSetting(db, ENABLED_KEY, "1") : deleteSetting(db, ENABLED_KEY));
+/** Forgets the email and password. Whether it is switched on stays as it was. */
 export function clearQuickSignIn(db: Db) {
   deleteSetting(db, PASSWORD_KEY);
   deleteSetting(db, EMAIL_KEY);
 }
 
-/** What the panel needs to know: whether each is saved, and the email itself. */
-export const quickSignInState = (db: Db) => ({ email: getQuickEmail(db) ?? null, passwordSet: hasQuickPassword(db) });
+/** What the panel needs to know: whether it is switched on, whether each is saved, and the email itself. */
+export const quickSignInState = (db: Db) => ({ enabled: isQuickSignInEnabled(db), email: getQuickEmail(db) ?? null, passwordSet: hasQuickPassword(db) });
 
-export type TypeError = { error: "unknown_device" } | { error: "nothing_saved" } | { error: "not_docked" } | { error: "dock_offline" };
+export type TypeError = { error: "disabled" } | { error: "unknown_device" } | { error: "nothing_saved" } | { error: "not_docked" } | { error: "dock_offline" };
 
 type Dispatch = (dockId: string, input: { type: string; params: Record<string, unknown>; expiresAt: number }) => Command | null;
 
@@ -51,6 +55,7 @@ type Dispatch = (dockId: string, input: { type: string; params: Record<string, u
  * the tablet first; the Dock types into whatever has focus.
  */
 function startTyping(db: Db, deviceId: string, kind: "email" | "password", dispatch: Dispatch, now: number): { command: Command; dockId: string } | TypeError {
+  if (!isQuickSignInEnabled(db)) return { error: "disabled" };
   const device = db.select({ serial: devices.serial }).from(devices).where(eq(devices.id, deviceId)).get();
   if (!device) return { error: "unknown_device" };
   const value = getSetting(db, kind === "email" ? EMAIL_KEY : PASSWORD_KEY);

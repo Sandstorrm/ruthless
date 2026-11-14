@@ -60,6 +60,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
   let lastSentAt = 0;
   let reporting = false;
   let reportAgain = false;
+  let reportAgainForced = false;
   let reportEveryMs = DEFAULT_REPORT_MS;
   let adbReady = false;
   let lastReportAt: number | null = null;
@@ -138,26 +139,27 @@ export function runDock(opts: ServiceOptions): DockHandle {
     });
   };
 
-  const live = new LiveChannel(api, onCommand, () => { log("Connected to the Server."); void report(true); }, revoked, () => void rescan());
+  const live = new LiveChannel(api, onCommand, () => { log("Connected to the Server."); void report(true); }, revoked, (force) => void rescan(force));
 
   /** Looks at the tablets and tells the Server if anything changed. The loop does this every few seconds, and the Server asks for it at once when a Guard's charger goes in or out. */
-  async function rescan(): Promise<void> {
+  async function rescan(force = false): Promise<void> {
     if (adbReady) {
       try {
         const before = JSON.stringify(scanner.tablets);
-        await scanner.scan();
+        await scanner.scan(force);
         if (JSON.stringify(scanner.tablets) !== before) log(describe(scanner.tablets));
       } catch (e) {
         warn(`Could not list tablets: ${e instanceof Error ? e.message : e}`);
       }
     }
-    await report();
+    await report(force); // A refresh is answered even when nothing changed, so the panel knows the Dock is alive.
   }
 
   /** Tells the Server what this Dock sees, when it changed or it has been a while. A report asked for while one is going out is sent when that one is done. */
   async function report(force = false): Promise<void> {
     if (reporting) {
       reportAgain = true;
+      reportAgainForced ||= force;
       return;
     }
     reporting = true;
@@ -184,7 +186,9 @@ export function runDock(opts: ServiceOptions): DockHandle {
       reporting = false;
       if (reportAgain) {
         reportAgain = false;
-        void report();
+        const again = reportAgainForced;
+        reportAgainForced = false;
+        void report(again);
       }
     }
   }

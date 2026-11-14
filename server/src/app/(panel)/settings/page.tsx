@@ -7,6 +7,7 @@ import { getSetting } from "@/lib/settings";
 import { quickSignInState } from "@/lib/quick-sign-in";
 import { getTimeZone } from "@/lib/zone-time";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { FlashTarget } from "@/app/flash-target";
 import { LogoutButton } from "../logout-button";
 import { PageHero } from "../page-hero";
 import { AppearanceSettings } from "./appearance-settings";
@@ -26,6 +27,7 @@ export default async function SettingsPage() {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <>
+      <FlashTarget />
       <PageHero title="Settings" tone="blend" kind="settings">Make the panel yours, and sign out.</PageHero>
       <h2>Appearance</h2>
       <AppearanceSettings initial={theme} />
@@ -36,7 +38,7 @@ export default async function SettingsPage() {
       <h2>Devices</h2>
       <HeartbeatSettings savedMs={getHeartbeatMs(db)} />
       <GrantSettings count={getGrantsCount(db)} />
-      <QuickSignInSettings email={quickSignInState(db).email} passwordSet={quickSignInState(db).passwordSet} />
+      <QuickSignInSettings {...quickSignInState(db)} />
       <h2>Docks</h2>
       <DocksSettings initial={{ docks: dockCards(db), serverVersion: Number(process.env.RUTHLESS_VERSION) }} serverUrlSet={!!getSetting(db, SERVER_URL_KEY)} showDockNames={showDockNames} />
       <h2>Session</h2>

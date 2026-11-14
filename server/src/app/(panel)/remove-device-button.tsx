@@ -5,8 +5,8 @@ import { ConfirmDialog } from "@/app/confirm-dialog";
 import { Icon } from "@/app/icons";
 import { useToast } from "@/app/toast";
 
-/** Asks a device to remove its Guard. What happens next depends on whether it is online, and the dialog says which. */
-export function RemoveDeviceButton({ deviceId, name, online }: { deviceId: string; name: string; online: boolean }) {
+/** Asks a device to remove its Guard. `label` makes it a text button (in the device dialog) instead of the bare icon. What happens next depends on whether it is online, and the dialog says which. */
+export function RemoveDeviceButton({ deviceId, name, online, label }: { deviceId: string; name: string; online: boolean; label?: string }) {
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -27,7 +27,9 @@ export function RemoveDeviceButton({ deviceId, name, online }: { deviceId: strin
 
   return (
     <>
-      <button className="icon-btn" aria-label={`Remove ${name}`} title="Remove this device" onClick={() => setOpen(true)}><Icon name="unlink" /></button>
+      {label
+        ? <button type="button" className="danger" onClick={() => setOpen(true)}><Icon name="unlink" />{label}</button>
+        : <button className="icon-btn" aria-label={`Remove ${name}`} title="Remove this device" onClick={() => setOpen(true)}><Icon name="unlink" /></button>}
       <ConfirmDialog open={open} title={`Remove ${name}?`} confirmLabel="Remove" busy={busy} onConfirm={remove} onCancel={() => setOpen(false)}>
         {online ? (
           <p>The Guard uninstalls itself now: it unblocks every app, gives up control of the tablet and asks the person holding it to confirm the uninstall. The device then leaves this User. Its logs stay.</p>

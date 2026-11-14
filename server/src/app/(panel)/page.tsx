@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const db = await requirePanel();
   const quick = quickSignInState(db);
-  const signIn = { email: quick.email !== null, password: quick.passwordSet };
+  const signIn = { enabled: quick.enabled, email: quick.email !== null, password: quick.passwordSet };
   await latestGuard(); // So each device row knows whether its Guard is out of date.
   const cards = userCards(db);
   const { showDockNames } = await readPrefs();

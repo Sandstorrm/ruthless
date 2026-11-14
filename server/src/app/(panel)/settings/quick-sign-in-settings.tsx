@@ -1,22 +1,42 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { SwitchRow } from "@/app/controls";
 import { useToast } from "@/app/toast";
+
+/** What the password field shows when one is saved and nothing is being typed. A fixed number of dots, so its length is not given away. */
+const DOTS = "•".repeat(10);
 
 /**
  * Quick sign in: one email and password for every tablet, such as a shared family Google account for the Play Store.
- * They are typed into a tablet by the Dock ("Type email" and "Type password" in the device's Live menu). The email is shown
- * and can be edited; the password is never shown again after saving, the panel only learns whether one is saved.
+ * Off until it is switched on. They are typed into a tablet by the Dock ("Type email" and "Type password" in the device's Live menu).
+ * The email is shown and can be edited; the password is never shown again after saving (the field shows dots when one is saved).
+ * `id="quick-sign-in"` is what the Live dialog's Sign in button links to.
  */
-export function QuickSignInSettings({ email: savedEmail, passwordSet }: { email: string | null; passwordSet: boolean }) {
+export function QuickSignInSettings({ enabled: savedEnabled, email: savedEmail, passwordSet }: { enabled: boolean; email: string | null; passwordSet: boolean }) {
   const router = useRouter();
   const toast = useToast();
+  const [enabled, setEnabled] = useState(savedEnabled);
   const [email, setEmail] = useState(savedEmail ?? "");
   const [password, setPassword] = useState("");
+  const [focused, setFocused] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const saved = savedEmail !== null || passwordSet;
   const changed = (email !== (savedEmail ?? "") && email !== "") || password !== "";
+
+  async function toggle(next: boolean) {
+    setEnabled(next);
+    setBusy(true);
+    const res = await fetch("/api/admin/settings/quick-sign-in", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: next }) }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) {
+      setEnabled(!next);
+      return toast("Could not save.");
+    }
+    toast(next ? "Quick sign in is on." : "Quick sign in is off.");
+    router.refresh();
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -51,31 +71,44 @@ export function QuickSignInSettings({ email: savedEmail, passwordSet }: { email:
 
   return (
     <form className="card" onSubmit={submit}>
-      <div className="setting">
-        <div>
-          <strong>Quick sign in</strong>
-          <small>
-            An email and password for every device, so you can sign a tablet in without typing on it. It can be a family account: one Google account shared by the
-            tablets, for the Play Store. On a tablet in a Dock, tap into the field, then open the device&apos;s Live menu and press Type email or Type password and the Dock types it
-            over ADB, so it never touches the clipboard. {saved ? `${savedEmail ? "The email is saved. " : ""}${passwordSet ? "The password is saved and not shown again." : "No password is saved."}` : "Nothing is saved."}
+      <SwitchRow
+        id="quick-sign-in"
+        label="Quick sign in"
+        hint="One email and password for every device, so you can sign a tablet in without typing on it. It can be a family account: one Google account shared by the tablets, for the Play Store. With a tablet in a Dock, tap into the field on it, then open the device's Live menu and press Type email or Type password. The Dock types it over ADB, so it never touches the clipboard."
+        checked={enabled}
+        disabled={busy}
+        onChange={toggle}
+      />
+      {enabled && (
+        <>
+          <label className="field">
+            <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setMessage(""); }} placeholder=" " autoComplete="off" spellCheck={false} autoCapitalize="none" />
+            <span>Email</span>
+          </label>
+          <label className="field">
+            <input
+              type="password"
+              value={passwordSet && !focused && password === "" ? DOTS : password}
+              onChange={(e) => { setPassword(e.target.value); setMessage(""); }}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              placeholder=" "
+              autoComplete="new-password"
+              spellCheck={false}
+            />
+            <span>Password</span>
+          </label>
+          <small className="muted">
+            {saved ? `${savedEmail ? "The email is saved. " : ""}${passwordSet ? "The password is saved and not shown again: tap the dots to type a new one." : "No password is saved."}` : "Nothing is saved."}
           </small>
-        </div>
-        <span className={saved ? "chip ok" : "chip"}>{saved ? "Saved" : "Not saved"}</span>
-      </div>
-      <label className="field">
-        <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setMessage(""); }} placeholder=" " autoComplete="off" spellCheck={false} autoCapitalize="none" />
-        <span>Email</span>
-      </label>
-      <label className="field">
-        <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setMessage(""); }} placeholder=" " autoComplete="new-password" spellCheck={false} />
-        <span>{passwordSet ? "New password (leave empty to keep it)" : "Password"}</span>
-      </label>
-      {message && <small className="error" role="alert">{message}</small>}
-      <div className="card-actions">
-        <span className="grow" />
-        {saved && <button type="button" className="secondary" disabled={busy} onClick={clear}>Clear</button>}
-        <button type="submit" disabled={busy || !changed}>Save</button>
-      </div>
+          {message && <small className="error" role="alert">{message}</small>}
+          <div className="card-actions">
+            <span className="grow" />
+            {saved && <button type="button" className="secondary" disabled={busy} onClick={clear}>Clear</button>}
+            <button type="submit" disabled={busy || !changed}>Save</button>
+          </div>
+        </>
+      )}
     </form>
   );
 }

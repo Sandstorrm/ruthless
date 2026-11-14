@@ -20,8 +20,8 @@ export class LiveChannel {
     private readonly onCommand: (command: Command) => void,
     private readonly onConnected: () => void,
     private readonly onRevoked: () => void,
-    /** The Server says a Guard's charger went in or out: look at the tablets now. */
-    private readonly onScan: () => void = () => {},
+    /** The Server says a Guard's charger went in or out, or the admin pressed Refresh (`force`): look at the tablets now. */
+    private readonly onScan: (force: boolean) => void = () => {},
   ) {}
 
   start(): void {
@@ -68,9 +68,9 @@ export class LiveChannel {
     ws.on("message", (data) => {
       this.lastHeard = Date.now();
       try {
-        const m = JSON.parse(String(data)) as { type?: string; command?: Command };
+        const m = JSON.parse(String(data)) as { type?: string; command?: Command; force?: unknown };
         if (m.type === "command" && m.command) this.onCommand(m.command);
-        else if (m.type === "scan") this.onScan();
+        else if (m.type === "scan") this.onScan(m.force === true);
       } catch {
         // Not for us.
       }

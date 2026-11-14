@@ -188,11 +188,21 @@ tr:hover .app-icon, .app-icon:hover { clip-path: var(--shape); rotate: var(--til
 .devices { display: grid; gap: 0.5rem; }
 .device { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem 1rem; border-radius: var(--shape-xl); background: color-mix(in srgb, var(--md-surface) 72%, transparent); color: var(--md-on-surface); }
 .device .icon { color: var(--md-on-surface-variant); }
+.device { position: relative; }
+/* A card that opens something: the name is a real button, and its click area is stretched over the whole card. Buttons in .device-side sit above it. */
+.device.clickable { transition: background-color var(--t-effects); }
+.device.clickable:hover { background: color-mix(in srgb, var(--md-surface) 92%, var(--md-primary) 8%); }
+button.device-open { position: static; display: inline; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-weight: 700; letter-spacing: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; transform: none; transition: none; }
+button.device-open::before { display: none; }
+button.device-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--shape-xl); cursor: pointer; }
+button.device-open:focus-visible { outline: none; }
+button.device-open:focus-visible::after { outline: 3px solid var(--md-primary); outline-offset: -3px; }
+.device-side button, .device-side a { z-index: 1; }
 /* The name block and the status chips sit side by side when there is room; in a narrow card the chips drop to their own line. */
 .device-main { flex: 1 1 11rem; min-width: 0; display: flex; align-items: center; gap: 0.75rem; }
 .device-text { min-width: 0; display: grid; }
 .device-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-left: auto; max-width: 100%; }
-.device-side button:not(.icon-btn) { height: 2.25rem; padding: 0 1rem; font-size: 0.875rem; }
+.device-side button:not(.icon-btn), .device-side a.secondary { height: 2.25rem; padding: 0 1rem; font-size: 0.875rem; }
 .device .meta { color: var(--md-on-surface-variant); font-size: 0.8125rem; }
 .card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .alert { display: flex; gap: 0.875rem; align-items: flex-start; padding: 1rem 1.25rem; margin-bottom: 1.25rem; border-radius: var(--shape-xl); background: var(--md-error-container); color: var(--md-on-error-container); }
@@ -289,6 +299,12 @@ dialog::backdrop { background: rgb(0 0 0 / 0.4); animation: fade 250ms var(--spr
 dialog h2, .card dialog h2 { margin: 0 0 1.25rem; }
 dialog.wide { width: min(40rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); }
 dialog .card-actions { justify-content: flex-end; margin-top: 1.5rem; }
+/* The row a link such as /settings#id points at, flashed for a second (see FlashTarget). The shadow pads it without moving anything. */
+.flash { border-radius: var(--shape-md); animation: flash 1.2s ease-out; }
+@keyframes flash {
+  0%, 55% { background-color: color-mix(in srgb, var(--md-primary) 24%, transparent); box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--md-primary) 24%, transparent); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0.5rem transparent; }
+}
 @keyframes pop { from { opacity: 0; transform: scale(0.85); } }
 @keyframes fade { from { opacity: 0; } }
 button.danger.solid { background: var(--md-error); color: var(--md-on-error); }
@@ -518,3 +534,20 @@ button.secondary.on, .card[data-tone] dialog button.secondary.on { background: v
 .live-signin .live-actions { margin-top: 0.25rem; }
 .live-ok { color: var(--md-primary); }
 .live-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+
+/* The device dialog: live tools on top, then what can be changed. */
+.dialog-section { display: grid; gap: 1rem; }
+.dialog-section + .dialog-section { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--md-outline-variant); }
+.dialog-section h3 { margin: 0; font-size: 1rem; }
+.dialog-section .live-app, .dialog-section .live-actions { margin: 0; }
+.dialog-section .live-signin { margin-top: 0; }
+.device-edit { display: grid; gap: 0.75rem; }
+dialog .device-edit .card-actions { margin-top: 0; }
+.device-move { display: grid; gap: 0.5rem; }
+.move-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.move-row .field { flex: 1 1 12rem; min-width: 0; }
+.device-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem 1rem; margin: 0; }
+.device-facts div { display: grid; }
+.device-facts dt { font-size: 0.75rem; color: var(--md-on-surface-variant); }
+.device-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.device-danger { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }

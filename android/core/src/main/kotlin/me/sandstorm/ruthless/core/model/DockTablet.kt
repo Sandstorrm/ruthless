@@ -32,6 +32,7 @@ import kotlinx.serialization.Contextual
  * @param batteryPercent 
  * @param charging 
  * @param accounts Accounts signed in on the tablet. Device Owner cannot be set while there are any.
+ * @param accountTypes The account type of each signed-in account (`com.google`, `com.facebook.auth.login`), never the account name. Some apps keep an account that Settings does not list, so the panel names the types to tell the admin what to remove.
  * @param deviceOwner The Device Owner component, when there is one.
  * @param guardInstalled 
  * @param guardVersion 
@@ -70,6 +71,10 @@ data class DockTablet (
     /* Accounts signed in on the tablet. Device Owner cannot be set while there are any. */
     @SerialName(value = "accounts")
     val accounts: kotlin.Int? = null,
+
+    /* The account type of each signed-in account (`com.google`, `com.facebook.auth.login`), never the account name. Some apps keep an account that Settings does not list, so the panel names the types to tell the admin what to remove. */
+    @SerialName(value = "accountTypes")
+    val accountTypes: kotlin.collections.List<kotlin.String>? = null,
 
     /* The Device Owner component, when there is one. */
     @SerialName(value = "deviceOwner")

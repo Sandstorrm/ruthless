@@ -24,6 +24,8 @@ export interface TabletFacts {
   batteryPercent?: number;
   charging?: boolean;
   accounts?: number;
+  /** The type of each account signed in (`com.google`), never its name. */
+  accountTypes?: string[];
   deviceOwner?: string;
   guardVersion?: number;
 }
@@ -71,6 +73,11 @@ export function parseAccounts(text: string): number | undefined {
   return counts.length > 0 ? counts.reduce((a, b) => a + b, 0) : undefined;
 }
 
+/** `dumpsys account`: the type of each account (`type=com.google`), over every user. Names are left out on purpose. */
+export function parseAccountTypes(text: string): string[] {
+  return [...text.matchAll(/^\s*Account \{name=.*?, type=([^}\s]+)\}\s*$/gm)].map((m) => m[1]);
+}
+
 /**
  * `dumpsys device_policy`: the Device Owner's component as `package/class`, or undefined when there is none.
  * The block reads `Device Owner:` followed by an indented `admin=ComponentInfo{package/class}` (the wording around it varies by Android version).
@@ -100,6 +107,7 @@ export function parseFacts(text: string): TabletFacts {
     ...(s.release?.trim() && { androidVersion: s.release.trim() }),
     ...parseBattery(s.battery ?? ""),
     ...(parseAccounts(s.accounts ?? "") !== undefined && { accounts: parseAccounts(s.accounts ?? "") }),
+    ...(parseAccounts(s.accounts ?? "") ? { accountTypes: parseAccountTypes(s.accounts ?? "") } : {}),
     ...(parseDeviceOwner(s.owner ?? "") && { deviceOwner: parseDeviceOwner(s.owner ?? "") }),
     ...(version && { guardVersion: Number(version[1]) }),
   };

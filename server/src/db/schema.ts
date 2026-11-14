@@ -74,6 +74,8 @@ export const dockTablets = sqliteTable(
     batteryPercent: integer("battery_percent"),
     charging: integer("charging", { mode: "boolean" }),
     accounts: integer("accounts"),
+    /** JSON array of the account types signed in, when the Dock said. */
+    accountTypes: text("account_types"),
     deviceOwner: text("device_owner"),
     guardInstalled: integer("guard_installed", { mode: "boolean" }),
     guardVersion: integer("guard_version"),

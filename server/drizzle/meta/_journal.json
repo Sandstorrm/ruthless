@@ -99,6 +99,13 @@
       "when": 1794540145575,
       "tag": "0013_docking",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1794621404933,
+      "tag": "0014_dock_tablet_account_types",
+      "breakpoints": true
     }
   ]
 }
