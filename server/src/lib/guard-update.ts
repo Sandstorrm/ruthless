@@ -25,21 +25,21 @@ const MAX_ATTEMPTS = 3;
 
 type Dispatch = (id: string, input: { type: string; params: Record<string, unknown>; expiresAt: number }) => Command | null;
 
-interface Tries {
+export interface Tries {
   attempts: number;
   lastAt: number;
   pending: boolean;
 }
 
 /** What was already sent that [match]es: how many times, when last, and whether one still waits. */
-function tries(db: Db, where: ReturnType<typeof eq>, type: string, match: (params: { version?: number; serial?: string }) => boolean): Tries {
+export function tries(db: Db, where: ReturnType<typeof eq>, type: string, match: (params: { version?: number; serial?: string }) => boolean): Tries {
   const rows = db.select({ params: commands.params, issuedAt: commands.issuedAt, status: commands.status }).from(commands)
     .where(and(where, eq(commands.type, type))).orderBy(desc(commands.issuedAt)).limit(50).all()
     .filter((r) => { try { return match(JSON.parse(r.params ?? "{}")); } catch { return false; } });
   return { attempts: rows.length, lastAt: rows[0]?.issuedAt ?? 0, pending: rows.some((r) => r.status === "pending") };
 }
 
-const wait = (t: Tries, now: number) => t.pending || t.attempts >= MAX_ATTEMPTS || now - t.lastAt < RETRY_MS;
+export const wait = (t: Tries, now: number) => t.pending || t.attempts >= MAX_ATTEMPTS || now - t.lastAt < RETRY_MS;
 
 export interface UpdateOptions {
   latest: GuardBuild;

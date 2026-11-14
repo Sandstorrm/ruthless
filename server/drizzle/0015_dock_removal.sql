@@ -1,0 +1,1 @@
+ALTER TABLE `docks` ADD `removal_requested_at` integer;

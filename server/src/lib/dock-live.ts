@@ -8,6 +8,7 @@ import { getDb, type Db } from "@/db";
 import { docks } from "@/db/schema";
 import { type Command, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
 import { authenticateDock } from "./docks";
+import { onUninstallDockAck } from "./dock-removal";
 import { onDockAck } from "./dock-setup";
 import { startUninstall } from "./dock-uninstall";
 import { toHeaders, type LiveMessage } from "./live";
@@ -59,7 +60,11 @@ export function handleDockUpgrade(req: IncomingMessage, socket: Duplex, head: Bu
         return;
       }
       const m = liveClientMessageInput.safeParse(raw);
-      if (m.success) onDockAck(db, who.dockId, recordDockAck(db, who.dockId, m.data.ack), (id) => startUninstall(db, id, (dockId, input) => dispatchDockCommand(db, dockId, input)));
+      if (m.success) {
+        const acked = recordDockAck(db, who.dockId, m.data.ack);
+        onDockAck(db, who.dockId, acked, (id) => startUninstall(db, id, (dockId, input) => dispatchDockCommand(db, dockId, input)));
+        if (onUninstallDockAck(db, who.dockId, acked)) notifyPanel(); // It is removing itself: forgotten now.
+      }
     });
     ws.on("error", () => ws.terminate());
     ws.on("close", () => { peers.delete(ws); notifyPanel(); });

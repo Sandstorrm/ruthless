@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { installService, SERVICE_FILE, unitFile, type Exec } from "./install";
+import { installService, SERVICE_FILE, SUDOERS_FILE, sudoersFile, UNINSTALL_SCRIPT, uninstallScript, unitFile, type Exec } from "./install";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -30,7 +31,77 @@ describe("unitFile", () => {
     expect(u).toContain("User=dock");
     expect(u).toContain('ExecStart="/usr/bin/node" "/h/d/dock.mjs" --data "/h/d" --no-tui');
     expect(u).toContain("RestartPreventExitStatus=3");
+    expect(u).toContain("Environment=RUTHLESS_DOCK_SERVICE=1");
     expect(u).toContain("WantedBy=multi-user.target");
+  });
+});
+
+describe("the uninstaller", () => {
+  const script = uninstallScript("/home/dock/.local/share/ruthless-dock");
+
+  it("takes the service away, and only with --service-only leaves the Dock's files to the Dock", () => {
+    expect(script).toContain("DIR='/home/dock/.local/share/ruthless-dock'");
+    expect(script).toContain("systemctl disable ruthless-dock");
+    expect(script).toContain(`rm -f '${SERVICE_FILE}' '${SUDOERS_FILE}'`);
+    expect(script.indexOf('"--service-only"')).toBeLessThan(script.indexOf("systemctl stop ruthless-dock"));
+    expect(script.indexOf('"--service-only"')).toBeLessThan(script.indexOf("rmdir"));
+  });
+
+  it("only deletes named files in the Dock's folder, and not through a symlink", () => {
+    expect(script).toContain("for f in dock.json dock.json.tmp acks.json acks.json.tmp dock.log dock.mjs dock.mjs.bak dock.new.mjs;");
+    expect(script).toContain("for d in adb-home apk platform-tools;");
+    expect(script).toContain('[ ! -L "$DIR" ]');
+    expect(script).not.toMatch(/rm -rf "\$DIR"/);
+  });
+
+  it("refuses to run as anyone but root", () => {
+    expect(script).toContain('[ "$(id -u)" -eq 0 ]');
+  });
+
+  it("is valid sh, also with a path that has a quote in it", () => {
+    for (const dir of ["/h/ruthless-dock", "/h/it's here/ruthless-dock"]) {
+      const f = join(tmp(), "u.sh");
+      writeFileSync(f, uninstallScript(dir));
+      expect(() => execFileSync("sh", ["-n", f])).not.toThrow();
+    }
+  });
+
+  it("lets the Dock's user run it with no password with --service-only, and nothing else", () => {
+    expect(sudoersFile("dock")).toBe(`dock ALL=(root) NOPASSWD: ${UNINSTALL_SCRIPT} --service-only\n`);
+  });
+
+  it("runs end to end in a sandbox: --service-only keeps the files, a plain run deletes them", () => {
+    // A fake root, systemctl and the paths of a real install, all inside a temp folder.
+    const root = tmp();
+    const dir = join(root, "data");
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    mkdirSync(join(dir, "adb-home"), { recursive: true });
+    for (const f of ["dock.json", "dock.mjs", "dock.log", "keep-me.txt"]) writeFileSync(join(dir, f), "x");
+    const unit = join(root, "unit.service"), sudoers = join(root, "sudoers");
+    writeFileSync(unit, "u");
+    writeFileSync(sudoers, "s");
+    writeFileSync(join(bin, "systemctl"), `#!/bin/sh\necho "$@" >> '${join(root, "calls")}'\n`, { mode: 0o755 });
+    writeFileSync(join(bin, "id"), "#!/bin/sh\necho 0\n", { mode: 0o755 });
+    const make = () => {
+      const f = join(root, "uninstall.sh");
+      writeFileSync(f, uninstallScript(dir).replace(`'${SERVICE_FILE}' '${SUDOERS_FILE}'`, `'${unit}' '${sudoers}'`), { mode: 0o755 });
+      return f;
+    };
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+
+    const first = make();
+    execFileSync("sh", [first, "--service-only"], { env });
+    expect(existsSync(unit) || existsSync(sudoers)).toBe(false);
+    expect(existsSync(first)).toBe(false); // It removes itself.
+    expect(existsSync(join(dir, "dock.json"))).toBe(true); // The Dock deletes its own files.
+    expect(readFileSync(join(root, "calls"), "utf8")).not.toContain("stop");
+
+    writeFileSync(unit, "u");
+    const second = make();
+    execFileSync("sh", [second], { env });
+    expect(readdirSync(dir)).toEqual(["keep-me.txt"]); // Only the Dock's own files go; the folder stays while something else is in it.
+    expect(readFileSync(join(root, "calls"), "utf8")).toContain("stop ruthless-dock");
   });
 });
 
@@ -50,6 +121,12 @@ describe("installService", () => {
     expect(readFileSync(join(target, "adb-home", ".android", "adbkey"), "utf8")).toBe("key");
     expect(calls).toEqual([
       `sudo tee ${SERVICE_FILE} <<[Unit]`,
+      `sudo tee ${UNINSTALL_SCRIPT} <<#!/bin/sh`,
+      `sudo chmod 0755 ${UNINSTALL_SCRIPT}`,
+      `sudo tee ${SUDOERS_FILE}.new <<dock ALL=(root) NOPASSWD: ${UNINSTALL_SCRIPT} --service-only`,
+      `sudo chmod 0440 ${SUDOERS_FILE}.new`,
+      `sudo visudo -cf ${SUDOERS_FILE}.new`,
+      `sudo mv ${SUDOERS_FILE}.new ${SUDOERS_FILE}`,
       "sudo systemctl daemon-reload",
       "sudo systemctl enable ruthless-dock",
       "beforeStart",
@@ -70,7 +147,7 @@ describe("installService", () => {
     const from = preview();
     const target = join(tmp(), "inst");
     let unit = "";
-    await installService(base({ dataDir: from, bundle: join(from, "dock.mjs"), target, isRoot: true, exec: (_c, _a, input) => { if (input) unit = input; } }));
+    await installService(base({ dataDir: from, bundle: join(from, "dock.mjs"), target, isRoot: true, exec: (_c, a, input) => { if (input && a[0] === SERVICE_FILE) unit = input; } }));
     expect(unit).toContain(`"${join(target, "dock.mjs")}" --data "${target}"`);
   });
 

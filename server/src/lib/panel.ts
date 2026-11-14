@@ -12,6 +12,8 @@ import { isDockLive } from "./dock-live";
 import { tabletCards, type TabletCard } from "./dock-tablets";
 import { cachedGuard, isOutdated } from "./guard-build";
 import { isLive } from "./live";
+import { forgetExpiredDockRemovals } from "./dock-removal";
+import { DOCK_SELF_MIN_VERSION } from "./docks";
 import { forgetExpiredRemovals } from "./remove-device";
 import { listFlags, listLogs } from "./logs";
 import { parsePrefs, PREFS_COOKIE, type Prefs } from "./prefs";
@@ -127,15 +129,21 @@ export interface DockCard {
   pairedAt: number;
   lastSeenAt: number | null;
   online: boolean;
+  /** When the admin asked the Dock to uninstall itself; it is forgotten once it says it is doing so, or after 24 hours. */
+  removalRequestedAt: number | null;
+  /** The Dock is new enough to update and remove itself from the panel (version 65 or newer). */
+  canSelfManage: boolean;
   tablets: TabletCard[];
 }
 
 /** A Dock counts as online while its live socket is open, and otherwise for as long as a device would: the heartbeat timer of Settings. */
 export function dockCards(db: Db, now = Date.now()): DockCard[] {
+  forgetExpiredDockRemovals(db, now); // Also swept hourly, like the devices'.
   const within = onlineWithinMs(getHeartbeatMs(db));
   return db.select().from(docks).where(isNull(docks.revokedAt)).orderBy(docks.pairedAt).all().map((d) => ({
     id: d.id, name: d.name, platform: d.platform, hostname: d.hostname, version: d.version, adbVersion: d.adbVersion, adbSource: d.adbSource,
-    pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt,
+    pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt, removalRequestedAt: d.removalRequestedAt,
+    canSelfManage: d.version !== null && d.version >= DOCK_SELF_MIN_VERSION,
     online: isDockLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < within),
     tablets: tabletCards(db, d.id),
   }));

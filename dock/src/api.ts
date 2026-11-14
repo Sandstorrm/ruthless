@@ -12,6 +12,7 @@ export type PairTabletParams = S["PairTabletParams"];
 export type UninstallGuardParams = S["UninstallGuardParams"];
 export type RotateTokenParams = S["RotateTokenParams"];
 export type UpdateGuardAdbParams = S["UpdateGuardAdbParams"];
+export type UpdateDockParams = S["UpdateDockParams"];
 export type TypePasswordParams = S["TypePasswordParams"];
 export type TypeEmailParams = S["TypeEmailParams"];
 

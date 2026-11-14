@@ -6,10 +6,12 @@ import type { DockConfig } from "./config";
 import { LiveChannel } from "./live";
 import { RealAdb } from "./adb/real";
 import type { Adb } from "./adb/types";
-import { log, warn } from "./log";
+import { log, stopLogToFile, warn } from "./log";
 import { installGuard, pairTablet, rotateToken, setupTablet, typeEmail, typePassword, uninstallGuard, updateGuard } from "./provision";
-import { BadParams, CommandRunner, readInstallParams, readPairParams, readRotateParams, readSetupParams, readTypeEmailParams, readTypePasswordParams, readUninstallParams, readUpdateParams } from "./runner";
+import { BadParams, CommandRunner, readInstallParams, readPairParams, readRotateParams, readSetupParams, readTypeEmailParams, readTypePasswordParams, readUninstallParams, readUpdateDockParams, readUpdateParams } from "./runner";
 import { TabletScanner } from "./tablets";
+import { checkUninstall, removeDock, type UninstallOptions } from "./uninstall";
+import { runsAsService, updateDock, type UpdateOptions } from "./update";
 import { probeUsb, type UsbProbe } from "./usb";
 import { VERSION } from "./version";
 
@@ -26,6 +28,13 @@ export interface ServiceOptions {
   adb?: Adb;
   /** Finds Android devices with USB debugging off; the real one reads the USB tree on Linux. */
   usb?: UsbProbe;
+  /** The bundle that is running, which an update replaces. Defaults to the script node was started with. */
+  bundle?: string;
+  /** Test doubles for the update and the removal: how they download, check and run commands, and whether this is a service. */
+  update?: Partial<Pick<UpdateOptions, "fetchFn" | "check" | "service">>;
+  uninstall?: Partial<Pick<UninstallOptions, "run" | "scriptExists" | "isRoot" | "service">>;
+  /** Called instead of exiting the process, once an update or a removal is done. For tests. */
+  exit?: (code: number) => void;
 }
 
 /** What the terminal interface shows. Read it again whenever it may have changed. */
@@ -66,7 +75,16 @@ export function runDock(opts: ServiceOptions): DockHandle {
   let lastReportAt: number | null = null;
   let reportError: string | null = null;
 
+  const exit = opts.exit ?? ((code: number) => process.exit(code));
+  /** Set once this Dock has said it is removing itself: the Server revokes it at that moment, and that is not news. */
+  let removing = false;
+  /** Set by `stop`: the loops end, so nothing starts adb again while this Dock is being removed. */
+  let stopped = false;
+  /** What to do once a command's ack is out (restart, or finish removing). */
+  const afterAck = new Map<string, () => Promise<void>>();
+
   const revoked = () => {
+    if (removing) return;
     warn("The Server no longer accepts this Dock. It was revoked in the Admin panel. Stopping.");
     void adb.stop().finally(() => process.exit(EXIT_REVOKED));
   };
@@ -120,6 +138,34 @@ export function runDock(opts: ServiceOptions): DockHandle {
       ours();
       return uninstallGuard(deps, p);
     },
+    update_dock: async (params, command) => {
+      const p = readUpdateDockParams(params);
+      const service = opts.update?.service ?? runsAsService();
+      const detail = await updateDock({ serverUrl: config.serverUrl, bundle: opts.bundle ?? process.argv[1]!, current: VERSION, params: p, service, ...opts.update });
+      // Only a Dock that really changed restarts; a repeat that finds it already current just answers.
+      if (p.version > VERSION) afterAck.set(command.id, async () => { log("Restarting on the new version."); await stop(); exit(0); });
+      return detail;
+    },
+    uninstall_dock: async (params, command) => {
+      void params;
+      const o = { dataDir, service: opts.uninstall?.service ?? runsAsService(), ...opts.uninstall };
+      await checkUninstall(o); // Throws, for the panel, if it could not remove itself.
+      removing = true;
+      afterAck.set(command.id, async () => {
+        log("Removing this Dock from this computer.");
+        await stop();
+        stopLogToFile();
+        try {
+          await removeDock(o);
+        } catch (e) {
+          // The Server has already forgotten this Dock, so there is nothing to come back to: say what is left to do.
+          console.error(`Ruthless Dock: could not finish removing itself: ${e instanceof Error ? e.message : e}`);
+          return exit(1);
+        }
+        exit(3); // 3 is "revoked": the service is not started again.
+      });
+      return "Removing itself now.";
+    },
   }, join(dataDir, "acks.json"));
 
   const sendAck = async (ack: CommandAck) => {
@@ -135,14 +181,30 @@ export function runDock(opts: ServiceOptions): DockHandle {
     void runner.run(command).then((ack) => {
       log(`Command ${command.type}: ${ack.status}${ack.detail ? ` (${ack.detail})` : ""}`);
       void report(true);
-      return sendAck(ack);
+      return sendAck(ack).then(async () => {
+        const after = afterAck.get(command.id);
+        afterAck.delete(command.id);
+        if (after && ack.status === "done") {
+          await new Promise((r) => setTimeout(r, 1000)); // The ack goes out on the socket; give it a moment before this process goes.
+          await after();
+        } else if (ack.status !== "done" && command.type === "uninstall_dock") removing = false;
+      });
     });
   };
 
   const live = new LiveChannel(api, onCommand, () => { log("Connected to the Server."); void report(true); }, revoked, (force) => void rescan(force));
 
   /** Looks at the tablets and tells the Server if anything changed. The loop does this every few seconds, and the Server asks for it at once when a Guard's charger goes in or out. */
-  async function rescan(force = false): Promise<void> {
+  const scansRunning = new Set<Promise<void>>();
+  function rescan(force = false): Promise<void> {
+    const p = scanOnce(force);
+    scansRunning.add(p);
+    void p.finally(() => scansRunning.delete(p));
+    return p;
+  }
+
+  async function scanOnce(force: boolean): Promise<void> {
+    if (stopped) return;
     if (adbReady) {
       try {
         const before = JSON.stringify(scanner.tablets);
@@ -157,6 +219,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
 
   /** Tells the Server what this Dock sees, when it changed or it has been a while. A report asked for while one is going out is sent when that one is done. */
   async function report(force = false): Promise<void> {
+    if (removing) return; // The Server has forgotten this Dock, or is about to.
     if (reporting) {
       reportAgain = true;
       reportAgainForced ||= force;
@@ -208,14 +271,17 @@ export function runDock(opts: ServiceOptions): DockHandle {
   };
 
   const loop = async () => {
-    for (;;) {
+    while (!stopped) {
       await rescan();
       await new Promise((r) => setTimeout(r, SCAN_MS));
     }
   };
 
   const stop = async () => {
+    stopped = true;
     live.stop();
+    // A scan that is already running would start adb's server again after it was stopped.
+    await Promise.allSettled([...scansRunning]);
     await adb.stop();
   };
   const quit = () => void stop().finally(() => process.exit(0));

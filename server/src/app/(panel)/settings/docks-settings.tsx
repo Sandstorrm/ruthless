@@ -1,14 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ConfirmDialog } from "@/app/confirm-dialog";
-import { Icon } from "@/app/icons";
-import { useToast } from "@/app/toast";
 import type { DockCard } from "@/lib/panel";
 import { AddDock } from "../add-dock";
 import { useDocks, type DocksPayload } from "../docks-ui";
 import { DeviceTile } from "../device-tile";
+import { ForgetDockButton } from "../forget-dock-button";
+import { RemoveDockButton } from "../remove-dock-button";
+import { UpdateDockButton } from "../update-dock-button";
 
 const ago = (ts: number | null) => {
   if (ts === null) return "never";
@@ -17,22 +15,11 @@ const ago = (ts: number | null) => {
 };
 
 function DockRow({ dock: d, serverVersion, showDockNames }: { dock: DockCard; serverVersion: number; showDockNames: boolean }) {
-  const router = useRouter();
-  const toast = useToast();
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
   // The name is only shown when the Show Dock names setting is on; the version reads like the Guard's and the panel's.
   const name = showDockNames ? d.name : "Dock";
   const meta = [d.version !== null ? `Dock v${d.version}` : undefined, d.platform ?? undefined].filter(Boolean).join(" · ");
-
-  async function revoke() {
-    setBusy(true);
-    const res = await fetch(`/api/admin/docks/${d.id}`, { method: "DELETE" });
-    setBusy(false);
-    setConfirm(false);
-    toast(res.ok ? `${name} revoked.` : "Could not revoke the Dock.");
-    router.refresh();
-  }
+  const outdated = d.version !== null && d.version < serverVersion;
+  const removing = d.removalRequestedAt !== null;
 
   return (
     <div className="dock-entry">
@@ -40,17 +27,21 @@ function DockRow({ dock: d, serverVersion, showDockNames }: { dock: DockCard; se
         icon="desktop"
         name={name}
         meta={meta}
+        notes={outdated && !d.canSelfManage && <span className="meta">Too old to update from here. Update it by hand once.</span>}
         chips={
           <>
-            {d.version !== null && d.version < serverVersion && <span className="chip warn">Out of date</span>}
+            {removing && <span className="chip warn" title="Waiting for the Dock to remove itself">Removing</span>}
+            {outdated && <span className="chip warn">Out of date</span>}
             <span className={d.online ? "chip ok" : "chip"} title={d.online ? undefined : `Last seen ${ago(d.lastSeenAt)}`}>{d.online && <span className="dot" />}{d.online ? "Online" : "Offline"}</span>
           </>
         }
-        actions={<button className="icon-btn" aria-label={`Revoke ${name}`} title="Revoke this Dock" onClick={() => setConfirm(true)}><Icon name="unlink" /></button>}
+        actions={
+          <>
+            {outdated && d.canSelfManage && d.online && !removing && d.version !== null && <UpdateDockButton dockId={d.id} name={name} version={serverVersion} />}
+            {removing ? <ForgetDockButton dockId={d.id} name={name} /> : <RemoveDockButton dockId={d.id} name={name} online={d.online} canSelfManage={d.canSelfManage} />}
+          </>
+        }
       />
-      <ConfirmDialog open={confirm} title={`Revoke ${name}?`} confirmLabel="Revoke" busy={busy} onConfirm={revoke} onCancel={() => setConfirm(false)}>
-        <p>Its token stops working at once and it stops reporting tablets. A Dock can install apps on tablets over ADB, so revoke one you no longer trust. To use that computer again, add it as a new Dock.</p>
-      </ConfirmDialog>
     </div>
   );
 }

@@ -57,6 +57,8 @@ export const docks = sqliteTable("docks", {
   lastSeenAt: integer("last_seen_at"),
   /** Set when the admin revoked it. Its token stops working and it no longer shows. */
   revokedAt: integer("revoked_at"),
+  /** Set when the admin asked the Dock to uninstall itself. It is revoked when it says it is doing that, or after 24 hours. */
+  removalRequestedAt: integer("removal_requested_at"),
 });
 
 /** The tablets a Dock last reported (`PUT /v1/dock/status`), replaced as a whole on every report. */

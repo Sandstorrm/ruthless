@@ -1,13 +1,15 @@
 import { getDb } from "@/db";
 import { deleteOldCommands, expireCommands } from "./commands";
 import { applyEnvReset, ensureSetupCode } from "./admin-auth";
-import { dispatchDockCommand, installDockLive } from "./dock-live";
+import { dispatchDockCommand, installDockLive, isDockLive } from "./dock-live";
 import { checkDocking, deleteOldDocking, syncDocked } from "./docking";
 import { claimDockedDevices, revokeStaleRotations, rotateTokensDue } from "./token-rotation";
 import { scrubSetupTokens } from "./dock-setup";
 import { latestGuard } from "./guard-build";
 import { queueGuardUpdates } from "./guard-update";
 import { dispatchCommand, installLive, isLive } from "./live";
+import { forgetExpiredDockRemovals } from "./dock-removal";
+import { latestDock, queueDockUpdates } from "./dock-update";
 import { forgetExpiredRemovals } from "./remove-device";
 import { deleteOldLogs } from "./logs";
 import { ensureSharedPolicy } from "./policies";
@@ -24,6 +26,7 @@ export function bootstrap(): void {
   scheduleRemovalSweep(db);
   scheduleCommandSweep(db);
   scheduleGuardUpdates(db);
+  scheduleDockUpdates(db);
   installLive();
   installDockLive();
   console.log(`[ruthless] Server version ${process.env.RUTHLESS_VERSION ?? "unknown"} ready.`);
@@ -62,6 +65,8 @@ function scheduleRemovalSweep(db: ReturnType<typeof getDb>): void {
     try {
       const gone = forgetExpiredRemovals(db);
       if (gone.length > 0) console.log(`[ruthless] Forgot ${gone.length} device(s) that did not reconnect to be removed.`);
+      const docks = forgetExpiredDockRemovals(db);
+      if (docks.length > 0) console.log(`[ruthless] Forgot ${docks.length} Dock(s) that did not reconnect to be removed.`);
     } catch (e) {
       console.error("[ruthless] Removal sweep failed", e);
     }
@@ -103,6 +108,22 @@ function scheduleGuardUpdates(db: ReturnType<typeof getDb>): void {
       if (sent.live + sent.adb > 0) console.log(`[ruthless] Guard v${latest.version}: update sent live to ${sent.live} and over ADB to ${sent.adb}.`);
     } catch (e) {
       console.error("[ruthless] Guard update sweep failed", e);
+    }
+  };
+  void run();
+  setInterval(() => void run(), 60 * 1000).unref();
+}
+
+/** Every minute: online Docks that report an older version than the hosted bundle are told to update (see dock-update.ts). */
+function scheduleDockUpdates(db: ReturnType<typeof getDb>): void {
+  const run = async () => {
+    try {
+      const latest = await latestDock();
+      if (!latest) return;
+      const sent = queueDockUpdates(db, { latest, isLive: isDockLive, dispatch: (id, input) => dispatchDockCommand(db, id, input) });
+      if (sent > 0) console.log(`[ruthless] Dock v${latest.version}: update sent to ${sent} Dock(s).`);
+    } catch (e) {
+      console.error("[ruthless] Dock update sweep failed", e);
     }
   };
   void run();

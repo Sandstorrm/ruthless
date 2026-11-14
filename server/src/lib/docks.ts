@@ -3,12 +3,19 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Db } from "@/db";
+import type { Command } from "./commands";
 import { dockTablets, docks, tokens } from "@/db/schema";
 import type { components } from "@/generated/schema";
 import { bearer, hashToken, newToken } from "./tokens";
 
 export type DockStatus = components["schemas"]["DockStatus"];
 export type DockTablet = components["schemas"]["DockTablet"];
+
+/** The first Dock version that knows `update_dock` and `uninstall_dock`. Older ones have to be updated by hand once. */
+export const DOCK_SELF_MIN_VERSION = 65;
+
+/** How the Server hands a command to a Dock (queued, and sent at once when it is online). */
+export type DockDispatch = (dockId: string, input: { type: string; params: Record<string, unknown>; expiresAt: number }) => Command | null;
 
 /** The code ends up in shell history, so it stays valid for a short time and works once. */
 export const DOCK_CODE_TTL_MS = 10 * 60 * 1000;

@@ -3,13 +3,57 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, realpathSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 export const SERVICE_NAME = "ruthless-dock";
 export const SERVICE_FILE = `/etc/systemd/system/${SERVICE_NAME}.service`;
 
+/** Where the root-owned uninstaller goes, and the sudoers rule that lets the Dock's user run it (and only it, and only with `--service-only`) with no password. */
+export const UNINSTALL_SCRIPT = "/usr/local/sbin/ruthless-dock-uninstall";
+export const SUDOERS_FILE = `/etc/sudoers.d/${SERVICE_NAME}`;
+
+/** What the Dock keeps in its data folder, by name. The uninstallers delete these and nothing else in the folder. */
+export const DOCK_FILES = ["dock.json", "dock.json.tmp", "acks.json", "acks.json.tmp", "dock.log", "dock.mjs", "dock.mjs.bak", "dock.new.mjs"];
+export const DOCK_DIRS = ["adb-home", "apk", "platform-tools"];
+
+/** For putting a value inside single quotes in `sh`. */
+const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
+
 /** Where an installed Dock lives. */
 export const installDir = () => join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "ruthless-dock");
+
+/**
+ * The uninstaller. Root owns it, so the Dock's user cannot change what it does. With `--service-only` (what the Dock runs
+ * when the panel asks, allowed with no password by the sudoers rule) it only takes the service away: the Dock deletes its own
+ * files and exits. Run by hand as root it also stops the Dock and deletes its files, for a Dock the panel cannot reach.
+ */
+export function uninstallScript(dir: string): string {
+  return `#!/bin/sh
+# Removes the Ruthless Dock from this computer. Written by \`dock.mjs --install\`; only root can change it.
+#   sudo ruthless-dock-uninstall                  removes the service and the Dock's files
+#   sudo ruthless-dock-uninstall --service-only   removes the service only (the Dock runs this when the panel removes it)
+set -u
+DIR=${q(dir)}
+[ "$(id -u)" -eq 0 ] || { echo "Run this as root: sudo $0" >&2; exit 1; }
+systemctl disable ${SERVICE_NAME} >/dev/null 2>&1 || true
+rm -f ${q(SERVICE_FILE)} ${q(SUDOERS_FILE)}
+systemctl daemon-reload || true
+if [ "\${1:-}" = "--service-only" ]; then
+  rm -f "$0"
+  exit 0
+fi
+systemctl stop ${SERVICE_NAME} >/dev/null 2>&1 || true
+if [ -d "$DIR" ] && [ ! -L "$DIR" ]; then
+  for f in ${DOCK_FILES.join(" ")}; do rm -f "$DIR/$f"; done
+  for d in ${DOCK_DIRS.join(" ")}; do rm -rf "$DIR/$d"; done
+  rmdir "$DIR" 2>/dev/null || echo "Left $DIR: other files are in it."
+fi
+rm -f "$0"
+echo "The Ruthless Dock is removed from this computer. If the panel still lists it, remove it there too (Settings > Docks)."
+`;
+}
+
+export const sudoersFile = (user: string) => `${user} ALL=(root) NOPASSWD: ${UNINSTALL_SCRIPT} --service-only\n`;
 
 export function unitFile(opts: { node: string; bundle: string; dir: string; user: string }): string {
   return `[Unit]
@@ -20,6 +64,7 @@ Wants=network-online.target
 [Service]
 User=${opts.user}
 ExecStart="${opts.node}" "${opts.bundle}" --data "${opts.dir}" --no-tui
+Environment=RUTHLESS_DOCK_SERVICE=1
 Restart=always
 RestartSec=5
 # Exit status 3 means the Server revoked this Dock; starting it again would not help.
@@ -35,7 +80,7 @@ export type Exec = (cmd: string, args: string[], input?: string) => void;
 
 const realExec: Exec = (cmd, args, input) => {
   // stdio is the terminal's, so sudo can ask for a password; only a unit file goes in on stdin.
-  execFileSync(cmd, args, { input, stdio: [input === undefined ? "inherit" : "pipe", "inherit", "inherit"] });
+  execFileSync(cmd, args, { input, stdio: [input === undefined ? "inherit" : "pipe", input === undefined ? "inherit" : "ignore", "inherit"] });
 };
 
 export interface InstallOptions {
@@ -77,9 +122,19 @@ export async function installService(o: InstallOptions): Promise<void> {
 
   say(`Writing ${SERVICE_FILE} (this may ask for your password) ...`);
   run("tee", [SERVICE_FILE], unitFile({ node: o.node ?? process.execPath, bundle, dir, user: o.user ?? userInfo().username }));
+  // The way out: a root-owned uninstaller, and permission for this user to run it with --service-only and nothing else.
+  say(`Writing ${UNINSTALL_SCRIPT} and ${SUDOERS_FILE} ...`);
+  run("tee", [UNINSTALL_SCRIPT], uninstallScript(dir));
+  run("chmod", ["0755", UNINSTALL_SCRIPT]);
+  const staged = `${SUDOERS_FILE}.new`; // sudo ignores a file with a dot in its name until it has been checked and renamed.
+  run("tee", [staged], sudoersFile(o.user ?? userInfo().username));
+  run("chmod", ["0440", staged]);
+  run("visudo", ["-cf", staged]);
+  run("mv", [staged, SUDOERS_FILE]);
   run("systemctl", ["daemon-reload"]);
   run("systemctl", ["enable", SERVICE_NAME]);
   await o.beforeStart?.();
   run("systemctl", ["restart", SERVICE_NAME]);
   say("The Dock is installed and running as a service. It starts on boot.");
+  say(`To remove it later: Remove in the panel's Settings > Docks, or on this computer: sudo ${basename(UNINSTALL_SCRIPT)}`);
 }

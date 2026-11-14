@@ -37,6 +37,11 @@ export function logToFile(path: string): void {
   }
 }
 
+/** Stops writing to the file, for a Dock that is deleting its files. */
+export function stopLogToFile(): void {
+  file = null;
+}
+
 /** Off while a full-screen interface owns the terminal. */
 export function logToConsole(on: boolean): void {
   toConsole = on;

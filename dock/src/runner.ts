@@ -2,11 +2,12 @@
 // command until it has an ack, so a repeat gets the ack it got before; the ledger is on disk so that holds across restarts.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypeEmailParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
+import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypeEmailParams, TypePasswordParams, UninstallGuardParams, UpdateDockParams, UpdateGuardAdbParams } from "./api";
 
 const KEEP = 200;
 
-export type Handler = (params: Record<string, unknown>) => Promise<string | void>;
+/** A handler gets the command's params, and the command itself for the few that act after their ack. */
+export type Handler = (params: Record<string, unknown>, command: Command) => Promise<string | void>;
 
 /** A handler throws this for parameters it cannot use; the ack says `rejected`. */
 export class BadParams extends Error {}
@@ -42,7 +43,7 @@ export class CommandRunner {
     const handler = this.handlers[command.type];
     if (!handler) return ack("rejected", `This Dock does not run "${command.type}".`);
     try {
-      return ack("done", (await handler(command.params ?? {})) || undefined);
+      return ack("done", (await handler(command.params ?? {}, command)) || undefined);
     } catch (e) {
       if (e instanceof BadParams) return ack("rejected", e.message);
       return ack("failed", e instanceof Error ? e.message : String(e));
@@ -97,6 +98,14 @@ export function readUninstallParams(p: Record<string, unknown>): UninstallGuardP
   const serial = str(p.serial);
   if (!serial) throw new BadParams("uninstall_guard needs serial.");
   return { serial };
+}
+
+/** Checks the parameters of `update_dock`. */
+export function readUpdateDockParams(p: Record<string, unknown>): UpdateDockParams {
+  const sha256 = str(p.sha256);
+  if (typeof p.version !== "number" || !Number.isInteger(p.version) || p.version < 1 || !sha256) throw new BadParams("update_dock needs version and sha256.");
+  if (!SHA256.test(sha256)) throw new BadParams("sha256 is not a SHA-256.");
+  return { version: p.version, sha256 };
 }
 
 /** Checks the parameters of `update_guard_adb`. */
