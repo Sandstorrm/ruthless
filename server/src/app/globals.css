@@ -574,8 +574,19 @@ dialog .dd-title h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
 .dd-name { flex-wrap: nowrap; }
 .dd-name .field { flex: 1; }
 .dd-name .field input:not([type=checkbox]):not([type=radio]) { background: var(--md-surface-container-highest); }
-/* `background-color`, not `background`: the shorthand would wipe the arrow image the global select style draws, which is all Firefox shows (Chrome draws its own picker icon). The right padding stays the global one, which leaves room for the arrow. */
-.dd-select { height: 2.5rem; max-width: 100%; padding-block: 0; padding-left: 1rem; border: 0; border-radius: 1.25rem; background-color: var(--md-surface-container-highest); color: inherit; font: inherit; font-size: 0.9375rem; }
+/* The dropdowns of the device dialog. Chrome draws these itself (appearance: base-select, with its own picker icon and themed menu), so only the box is set here.
+   Where that is not supported (Firefox) the select is stripped to a plain box and gets its own arrow, which does not depend on the global select style: that one is a `background` shorthand that this rule's colour would otherwise fight. */
+.dd-select { height: 2.5rem; max-width: 100%; padding-block: 0; padding-inline: 1rem; border: 0; border-radius: 1.25rem; background-color: var(--md-surface-container-highest); color: var(--md-on-surface); font: inherit; font-size: 0.9375rem; cursor: pointer; }
+@supports not (appearance: base-select) {
+  .dd-select {
+    appearance: none; -moz-appearance: none; padding-inline-end: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f9099' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 1.25rem;
+  }
+  .dd-select:hover { background-color: color-mix(in srgb, var(--md-on-surface) 8%, var(--md-surface-container-highest)); }
+  .dd-select:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+  .dd-select option { background: var(--md-surface-container-high); color: var(--md-on-surface); }
+}
 .dd-note { padding: 0 1rem 0.75rem; margin: 0; font-size: 0.8125rem; color: var(--md-on-surface-variant); }
 .dd-note.live-error { color: var(--md-error); }
 .dd-note.live-ok { color: var(--md-primary); }
