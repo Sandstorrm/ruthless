@@ -191,7 +191,11 @@ export function PolicyEditor(props: Props) {
   const hiddenSystem = props.apps.filter((a) => !a.launchable && a.system).map((a) => a.id);
   const needsSystem = (p: ReturnType<typeof mergePolicy>) => hiddenSystem.some((id) => levelIn(p, id) !== "always");
   const needsSystemNow = needsSystem(mergePolicy(draftSharedBase, isShared ? { version: 0 } : draftUserBase));
-  const needsSystemSaved = needsSystem(mergePolicy(initialShared, initialUser));
+  // The saved side goes through the same normalising as the draft (`userDocFrom`). Against the stored document it would differ
+  // for a User whose lists the editor writes differently (an own Always entry the shared list does not allow), which showed
+  // the Save bar from the start, and Discard could not clear it.
+  const savedUserDoc = userDocFrom(initialLevels, sharedAlways);
+  const needsSystemSaved = needsSystem(mergePolicy(initialShared, isShared ? initialUser : { ...initialUser, ...savedUserDoc }));
   const sharedSystem = needsSystemNow === needsSystemSaved ? initialShared.showSystemApps : needsSystemNow;
   // For a User, matching the shared policy clears their own value, so nothing stray is saved.
   const userSystem: Tri = needsSystemNow === needsSystemSaved ? initialSystem : needsSystemNow === (initialShared.showSystemApps ?? false) ? "inherit" : needsSystemNow ? "on" : "off";
@@ -203,7 +207,6 @@ export function PolicyEditor(props: Props) {
 
   // Unsaved means the draft differs from what is saved, so putting a change back removes the save bar.
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
-  const savedUserDoc = userDocFrom(initialLevels, sharedAlways);
   // The saved timers go through the same conversion as the draft, so only a real difference counts.
   const savedTimerFields = isShared
     ? { rules: orUndefined(rulesWithDocking(rulesWithVolume(rulesFromTimers(timersFromRules(initialSharedRules), initialSharedRules), volumeFromRules(initialSharedRules)), dockingFromRules(initialSharedRules))), appSettings: initialShared.appSettings, dailyResetTime: initialShared.dailyResetTime }
@@ -252,6 +255,20 @@ export function PolicyEditor(props: Props) {
     setUserReset(initialUser.dailyResetTime);
     setState("idle");
   }
+
+  // The saved policy can change under an open editor without any edit of yours: the Server decides on apps a tablet just
+  // reported (new apps, system apps with no icon), a Save is read back, or the page refreshes itself. The drafts above
+  // were read once, so they would differ from the new saved policy and show the Save bar. While nothing is edited the
+  // drafts follow the saved policy; with edits in progress they are kept (the bar is then true).
+  const savedSig = JSON.stringify([props.initial, isShared ? null : initialShared, props.pin]);
+  const [seen, setSeen] = useState({ sig: savedSig, dirty: false });
+  if (seen.sig !== savedSig) {
+    setSeen({ sig: savedSig, dirty: seen.dirty });
+    if (!seen.dirty) discard();
+  }
+  useEffect(() => {
+    setSeen((s) => (s.dirty === dirty ? s : { ...s, dirty }));
+  }, [dirty]);
 
   // Ids the policy names that this list lacks (the Server adds every system app with no icon to Always, from any User's tablet).
   const unlisted = unlistedRows([...listed, ...sharedAlwaysOn, ...Object.keys(levels), ...sharedAlways], props.apps, props.scope === "user" ? props.allApps : []);
