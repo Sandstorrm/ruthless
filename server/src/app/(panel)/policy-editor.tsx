@@ -10,6 +10,8 @@ import { PinRow, sendPinChoice, validPin, type PinMode } from "./pin-row";
 import { useToast } from "@/app/toast";
 import type { InstalledApp } from "@/lib/apps";
 import { appShape } from "@/lib/app-shape";
+import { isNeverBlocked } from "@/lib/protected-apps";
+import { useLeaveGuard } from "@/app/leave-guard";
 import { savePrefs } from "@/lib/prefs";
 import { appAccess, mergePolicy, type SharedPolicy, type UserPolicy } from "@/lib/merge";
 import { newWindowId, POLICY_SAVED, rulesFromTimers, timersFromRules, userRulesFromTimers, userTimersFromRules, type AppTimers, type UserAppTimers } from "@/lib/timer-rules";
@@ -220,12 +222,8 @@ export function PolicyEditor(props: Props) {
   const pinChanged = pinMode !== savedPinMode || (pinMode === "on" && pinDigits !== savedPinDigits);
   const dirty = (policyChanged || pinChanged) && state !== "saved";
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  // Leaving with edits not saved: closing or reloading the tab asks (the browser's own prompt), and so does a click on a link inside the panel.
+  const leaveDialog = useLeaveGuard(dirty);
 
   function discard() {
     setMode(initialShared.mode ?? "whitelist");
@@ -271,7 +269,7 @@ export function PolicyEditor(props: Props) {
   }, [dirty]);
 
   // Ids the policy names that this list lacks (the Server adds every system app with no icon to Always, from any User's tablet).
-  const unlisted = unlistedRows([...listed, ...sharedAlwaysOn, ...Object.keys(levels), ...sharedAlways], props.apps, props.scope === "user" ? props.allApps : []);
+  const unlisted = unlistedRows([...listed, ...sharedAlwaysOn, ...Object.keys(levels), ...sharedAlways].filter((id) => !isNeverBlocked(id)), props.apps, props.scope === "user" ? props.allApps : []);
   const q = query.trim().toLowerCase();
   // Apps named in the policy but never reported stay visible, so they can be removed.
   const rows: Row[] = [...props.apps, ...unlisted]
@@ -387,7 +385,7 @@ export function PolicyEditor(props: Props) {
                 { value: "greyed", label: "Greyed out", disabled: !supports("app_suspend") },
               ]} />
             </div>
-            <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store or any other source. Allowed while docked with the screen off, and over ADB." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
+            <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked with the screen off; the PIN screen on the tablet can lift it for 5 minutes." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
             <SwitchRow label="Disable Play Store" hint={storeHint} title={unsupported("play_store_toggle")} checked={!sharedPlayStore} disabled={!supports("play_store_toggle")} onChange={(disabled) => edit(setSharedPlayStore)(!disabled)} />
             <div className="setting" title={unsupported("rules_engine")}>
               <div><strong>Daily reset</strong><small>When daily limits start counting again. It follows each device's own time zone.</small></div>
@@ -402,7 +400,7 @@ export function PolicyEditor(props: Props) {
               Shared policy: {draftShared.mode ?? "whitelist"}, blocked apps are {draftShared.blockedBehaviour ?? "hidden"}. Set on the <Link href="/policy">Policy</Link> page. Default below means whatever the shared policy says for that app.
             </p>
             <div className="setting" title={unsupported("block_installs")}>
-              <div><strong>Block installs</strong><small>No app can be installed or added, except while docked with the screen off, and over ADB. Default follows the shared policy.</small></div>
+              <div><strong>Block installs</strong><small>No app can be installed or added, over ADB included. Allowed while docked with the screen off; the PIN screen can lift it for 5 minutes. Default follows the shared policy.</small></div>
               <Segmented name="user-installs" label="Block installs" value={userInstalls} onChange={edit(setUserInstalls)} options={[
                 { value: "inherit", label: `Default ${initialSharedInstalls ? "On" : "Off"}`, disabled: !supports("block_installs") },
                 { value: "on", label: "On", disabled: !supports("block_installs") },
@@ -596,6 +594,7 @@ export function PolicyEditor(props: Props) {
         <AppTimersDialog scope="user" open app="bulk" label="Timers for all shown apps" disabled={timersDisabled} onClose={() => setBulkOpen(false)}
           value={bulkUser} shared={NO_TIMERS} onChange={setBulkUser} bulk={{ count: visible.length, onApply: applyBulkTimers }} />
       ))}
+      {leaveDialog}
       <SaveBar visible={dirty || state === "saving" || state === "error"} status={state === "error" ? "error" : state === "saving" ? "saving" : "dirty"} onDiscard={discard} onSave={save} />
     </div>
   );

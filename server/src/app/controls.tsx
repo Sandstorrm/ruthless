@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
 import { SLIDE_OUT_MS, Snackbar, useStickySlot } from "./toast";
@@ -87,9 +88,26 @@ export function SaveBar(props: SaveBarProps) {
   return createPortal(bar, slot);
 }
 
-/** The box that holds a page's filters: the Logs filters and the Policy app filters. A form when it has a `method` (the Logs filters send it), else a plain group. */
+/**
+ * The box that holds a page's filters: the Logs filters and the Policy app filters. A form when it has a `method` (the Logs
+ * filters send it), else a plain group.
+ *
+ * The form does not reload the page: it goes to the same page with the filled-in fields as the query (empty ones are left
+ * out, so the address stays short), as a normal panel navigation. It is rebuilt whenever the query changes, so its fields
+ * always show what the page is showing, including after a link such as Reset empties them.
+ */
 export function FilterBar({ method, children }: { method?: "GET"; children: ReactNode }) {
-  return method ? <form className="filters" method={method}>{children}</form> : <div className="filters" role="search">{children}</div>;
+  const router = useRouter();
+  const path = usePathname();
+  const query = useSearchParams().toString();
+  if (!method) return <div className="filters" role="search">{children}</div>;
+  function send(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    for (const [key, value] of new FormData(e.currentTarget)) if (typeof value === "string" && value.trim() !== "") params.set(key, value.trim());
+    router.push(params.size > 0 ? `${path}?${params}` : path);
+  }
+  return <form key={query} className="filters" method={method} onSubmit={send}>{children}</form>;
 }
 
 /** The search box of a FilterBar. Controlled with `value` and `onChange` (filters live as you type), or with a `name` and `defaultValue` inside a form. */

@@ -19,7 +19,7 @@ export type DropdownVariant = "pill" | "outlined" | "field";
  * Controlled (`value` and `onChange`) or not (`defaultValue`). With a `name` it also holds a hidden input, so it takes
  * part in a form; `submitOnChange` then sends that form when an option is picked (the filters on the Logs page).
  */
-export function Dropdown<T extends string>({ value, defaultValue, options, onChange, label, name, submitOnChange, disabled, variant = "pill", className }: {
+export function Dropdown<T extends string>({ value, defaultValue, options, onChange, label, name, submitOnChange, clears, disabled, variant = "pill", className }: {
   value?: T;
   defaultValue?: T;
   options: DropdownOption<T>[];
@@ -28,6 +28,8 @@ export function Dropdown<T extends string>({ value, defaultValue, options, onCha
   label: string;
   name?: string;
   submitOnChange?: boolean;
+  /** Names of other fields of the form that this choice makes meaningless (the Device filter, once the User changes). They are emptied before the form is sent. */
+  clears?: string[];
   disabled?: boolean;
   variant?: DropdownVariant;
   className?: string;
@@ -65,7 +67,9 @@ export function Dropdown<T extends string>({ value, defaultValue, options, onCha
     if (value === undefined) setOwn(next);
     if (hidden.current) hidden.current.value = next; // Before the form is sent; the re-render would only say the same.
     onChange?.(next);
-    if (submitOnChange) hidden.current?.form?.requestSubmit();
+    const form = hidden.current?.form;
+    if (form) for (const field of clears ?? []) { const el = form.elements.namedItem(field); if (el instanceof HTMLInputElement) el.value = ""; }
+    if (submitOnChange) form?.requestSubmit();
   }
 
   function keys(e: KeyboardEvent) {

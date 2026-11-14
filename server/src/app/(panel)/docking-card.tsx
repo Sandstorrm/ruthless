@@ -4,7 +4,6 @@ import { Fragment, useState } from "react";
 import { LocalTime } from "@/app/local-time";
 import { useToast } from "@/app/toast";
 import type { DeviceCard } from "@/lib/panel";
-import { AutoRefresh } from "./auto-refresh";
 import type { SignInState } from "./device-dialog";
 import { DeviceRow } from "./device-row";
 import { DockingChoice } from "./docking-choice";
@@ -47,7 +46,6 @@ export function DockingCard({ devices, canDock, signIn }: DockingSection) {
 
   return (
     <div className="docking-card">
-      <AutoRefresh everyMs={10000} />
       {!canDock && <p className="muted">No device of this User reports the docking capability yet. Update its Guard.</p>}
       {devices.length === 0 && <p className="muted">No devices yet.</p>}
       {devices.map((d) => {

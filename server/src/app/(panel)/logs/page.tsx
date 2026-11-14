@@ -2,8 +2,9 @@ import Link from "next/link";
 import { FilterBar, SearchField } from "@/app/controls";
 import { Dropdown } from "@/app/dropdown";
 import { Icon } from "@/app/icons";
-import { users } from "@/db/schema";
-import { listFlags, listLogs } from "@/lib/logs";
+import { devices as deviceRows, users } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { countFlags, listFlags, listLogs, logCursor, parseLogCursor } from "@/lib/logs";
 import { LocalTime } from "@/app/local-time";
 import { listApps } from "@/lib/apps";
 import { describeEvent, eventLabel, EVENT_TYPES } from "@/lib/log-format";
@@ -15,7 +16,6 @@ import { PageHero } from "../page-hero";
 export const dynamic = "force-dynamic";
 
 const PAGE = 100;
-const intParam = (v: string | undefined) => (v && /^\d+$/.test(v) ? Number(v) : undefined);
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
 
 const LOG_COLUMNS = [
@@ -42,27 +42,32 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
     return !label || label === pkg ? pkg : prefs.showPackages ? `${label} (${pkg})` : label;
   };
   const userId = first(sp.userId);
-  const deviceId = first(sp.deviceId);
+  const requestedDevice = first(sp.deviceId);
   const type = first(sp.type);
   const text = first(sp.q);
-  const before = intParam(first(sp.before));
+  const cursor = parseLogCursor(first(sp.cursor));
+
+  // A device of another User (the User filter changed, or an old link) would show nothing under a Device box that cannot say so; drop it.
+  const deviceId = requestedDevice && userId && db.select({ userId: deviceRows.userId }).from(deviceRows).where(eq(deviceRows.id, requestedDevice)).get()?.userId !== userId ? undefined : requestedDevice;
 
   const allUsers = db.select().from(users).orderBy(users.name).all();
   const names = new Map(allUsers.map((u) => [u.id, u.name]));
   const devices = deviceCards(db, userId);
-  const entries = listLogs(db, { userId, deviceId, type, text, before, limit: PAGE + 1 });
+  const entries = listLogs(db, { userId, deviceId, type, text, cursor, limit: PAGE + 1 });
   const more = entries.length > PAGE;
   const shown = entries.slice(0, PAGE);
   const flags = listFlags(db, { userId, deviceId, limit: 50 });
+  const flagTotal = countFlags(db, { userId, deviceId });
 
   const keep = { userId, deviceId, type, q: text };
-  const nextHref = `/logs?${new URLSearchParams(Object.entries({ ...keep, before: String(shown.at(-1)?.ts) }).filter((e): e is [string, string] => !!e[1]))}`;
+  const last = shown.at(-1);
+  const nextHref = `/logs?${new URLSearchParams(Object.entries({ ...keep, cursor: last && logCursor(last) }).filter((e): e is [string, string] => !!e[1]))}`;
 
   return (
     <>
       <PageHero title="Logs" tone="secondary" kind="logs">Everything the tablets report, newest first. Pick a User or an event type to narrow it down.</PageHero>
       <FilterBar method="GET">
-        <Dropdown variant="outlined" label="User" name="userId" defaultValue={userId ?? ""} submitOnChange options={[{ value: "", label: "All Users" }, ...allUsers.map((u) => ({ value: u.id, label: u.name }))]} />
+        <Dropdown variant="outlined" label="User" name="userId" defaultValue={userId ?? ""} submitOnChange clears={["deviceId"]} options={[{ value: "", label: "All Users" }, ...allUsers.map((u) => ({ value: u.id, label: u.name }))]} />
         <Dropdown variant="outlined" label="Device" name="deviceId" defaultValue={deviceId ?? ""} submitOnChange options={[{ value: "", label: "All devices" }, ...devices.map((d) => ({ value: d.id, label: d.name }))]} />
         <Dropdown variant="outlined" label="Event type" name="type" defaultValue={type ?? ""} submitOnChange options={[{ value: "", label: "All events" }, ...EVENT_TYPES.map((t) => ({ value: t, label: eventLabel(t) }))]} />
         <SearchField name="q" defaultValue={text ?? ""} placeholder="Search events" label="Search events" />
@@ -75,6 +80,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
           <Icon name="alert" />
           <div>
             <strong>Log chain problems</strong>
+            {flagTotal > flags.length && <p><b>{flagTotal} open, the latest {flags.length} listed.</b></p>}
             <p>The log chain on these devices has a gap or a break. The entries are kept, because a broken chain is worth reading. Dismissing only stops this alert; the flags and entries stay, and the dismissal is logged.</p>
             <ul>
               {flags.map((f) => (
@@ -83,7 +89,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
                 </li>
               ))}
             </ul>
-            <div className="card-actions"><DismissFlagsButton userId={userId} deviceId={deviceId} label={userId || deviceId ? "Dismiss these" : "Dismiss all"} /></div>
+            <div className="card-actions"><DismissFlagsButton userId={userId} deviceId={deviceId} label={`${userId || deviceId ? "Dismiss these" : "Dismiss all"}${flagTotal > flags.length ? ` ${flagTotal}` : ""}`} /></div>
           </div>
         </section>
       )}

@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
 import { deviceApps, devices } from "@/db/schema";
 import type { components } from "@/generated/schema";
+import { isNeverBlocked } from "./protected-apps";
 
 export type InstalledApp = components["schemas"]["InstalledApp"];
 
@@ -15,6 +16,11 @@ export function replaceDeviceApps(db: Db, deviceId: string, apps: InstalledApp[]
       tx.insert(deviceApps).values(unique.slice(i, i + 100).map((a) => ({ deviceId, appId: a.id, label: a.label || a.id, launchable: a.launchable, system: a.system }))).run();
     }
   });
+}
+
+/** The apps the panel lets someone set a level or a timer for: `apps` without the ones the Guard never blocks. */
+export function policyApps(apps: InstalledApp[]): InstalledApp[] {
+  return apps.filter((a) => !isNeverBlocked(a.id));
 }
 
 /** The union of the apps reported by a User's devices, by name. With no `userId`, every device. */

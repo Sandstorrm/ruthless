@@ -15,7 +15,7 @@ import { isLive } from "./live";
 import { forgetExpiredDockRemovals } from "./dock-removal";
 import { DOCK_SELF_MIN_VERSION } from "./docks";
 import { forgetExpiredRemovals } from "./remove-device";
-import { listFlags, listLogs } from "./logs";
+import { countFlagsByUser, listLogs } from "./logs";
 import { parsePrefs, PREFS_COOKIE, type Prefs } from "./prefs";
 
 /** Sends the visitor to setup or login when they cannot see the panel. Call it at the top of every panel page. */
@@ -108,8 +108,7 @@ export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCa
 }
 
 export function userCards(db: Db, now = Date.now()): UserCard[] {
-  const flagsByUser = new Map<string, number>();
-  for (const f of listFlags(db, { limit: 500 })) flagsByUser.set(f.userId, (flagsByUser.get(f.userId) ?? 0) + 1);
+  const flagsByUser = countFlagsByUser(db);
   return db.select().from(users).orderBy(users.name).all().map((u) => ({
     id: u.id, name: u.name, devices: deviceCards(db, u.id, now), tamperFlags: flagsByUser.get(u.id) ?? 0,
   }));

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/db";
-import { listApps, replaceDeviceApps } from "./apps";
+import { listApps, policyApps, replaceDeviceApps } from "./apps";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, deleteUser, ensureSharedPolicy, getUserPolicy } from "./policies";
 
@@ -52,5 +52,12 @@ describe("deleteUser", () => {
     expect(listApps(db)).toEqual([]);
     expect(getUserPolicy(db, ada)).toBeUndefined();
     expect(deleteUser(db, ada)).toBe(false);
+  });
+});
+
+describe("policyApps", () => {
+  it("leaves out the packages the Guard never blocks", () => {
+    const app = (id: string) => ({ id, label: id, launchable: true, system: false });
+    expect(policyApps([app("me.sandstorm.ruthless.guard"), app("android"), app("com.android.systemui"), app("com.example.game")]).map((a) => a.id)).toEqual(["com.example.game"]);
   });
 });

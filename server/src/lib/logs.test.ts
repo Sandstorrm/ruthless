@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, sqliteOf, type Db } from "@/db";
 import { canonicalJson, entryHash, GENESIS_HASH, type LogEntry } from "./log-chain";
-import { deleteOldLogs, dismissFlags, ingestLogs, listFlags, listLogs, retentionDays } from "./logs";
+import { countFlags, countFlagsByUser, deleteOldLogs, dismissFlags, ingestLogs, listFlags, listLogs, logCursor, parseLogCursor, retentionDays } from "./logs";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
 
@@ -147,6 +147,32 @@ describe("listLogs", () => {
     expect(listLogs(db, { deviceId, limit: 2, before: page[1].ts }).map((e) => e.seq)).toEqual([3, 2]);
   });
 
+  it("pages by cursor without losing entries that share a ts", () => {
+    const other = pairDevice(db, createPairingToken(db, createUser(db, "Bo").id).pairingToken)!;
+    ingestLogs(db, deviceId, chain(3));
+    ingestLogs(db, other.deviceId, chain(3)); // The same ts and seq as the first device's entries.
+    const seen: string[] = [];
+    let cursor = undefined as ReturnType<typeof parseLogCursor>;
+    for (let i = 0; i < 10; i++) {
+      const page = listLogs(db, { cursor, limit: 2 });
+      if (page.length === 0) break;
+      seen.push(...page.map((e) => `${e.deviceId}/${e.seq}`));
+      cursor = parseLogCursor(logCursor(page.at(-1)!));
+    }
+    expect(seen).toHaveLength(6);
+    expect(new Set(seen).size).toBe(6);
+    // What a page by ts alone does: it steps over the other device's entry that shares the boundary ts.
+    const first = listLogs(db, { limit: 1 })[0];
+    expect(listLogs(db, { limit: 10, before: first.ts }).length).toBe(4);
+  });
+
+  it("reads a cursor back, a negative seq included, and rejects other text", () => {
+    const c = { ts: 1_700_000_000_000, seq: -4, deviceId: "d4ec7729-3d5f-4145-85bc-da1d2b398713" };
+    expect(parseLogCursor(logCursor(c))).toEqual(c);
+    expect(parseLogCursor("nope")).toBeUndefined();
+    expect(parseLogCursor(undefined)).toBeUndefined();
+  });
+
   it("searches the type and the data, treating % and _ literally", () => {
     const entry = (seq: number, type: string, data: Record<string, unknown>, prev: string) => {
       const e = { seq, ts: 1_700_000_000_000 + seq, bootElapsedMs: 1, type, data, prevHash: prev, hash: "" };
@@ -210,6 +236,20 @@ describe("dismissFlags", () => {
     const entry = listLogs(db, { type: "flags_dismissed", limit: 5 })[0];
     expect(entry.data).toEqual({ count: 1, kinds: ["gap"] });
     expect(dismissFlags(db, {})).toBe(0);
+  });
+
+  it("counts every open problem, however few the list shows", () => {
+    const other = pairDevice(db, createPairingToken(db, createUser(db, "Bo").id).pairingToken)!;
+    gap();
+    ingestLogs(db, deviceId, chain(1, 20)); // Another gap.
+    ingestLogs(db, other.deviceId, chain(2, 9));
+    expect(listFlags(db, { deviceId, limit: 1 })).toHaveLength(1);
+    expect(countFlags(db, { deviceId })).toBe(2);
+    expect(countFlags(db, {})).toBe(3);
+    expect(countFlags(db, { userId: other.userId })).toBe(1);
+    expect(countFlagsByUser(db).get(other.userId)).toBe(1);
+    dismissFlags(db, { userId: other.userId });
+    expect(countFlagsByUser(db).has(other.userId)).toBe(false);
   });
 
   it("dismisses only what was asked for, and a later problem raises the alert again", () => {

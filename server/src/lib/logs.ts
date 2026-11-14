@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { devices, logChains, logEntries, logFlags } from "@/db/schema";
 import type { components } from "@/generated/schema";
@@ -79,11 +79,28 @@ export interface LogQuery {
   type?: string;
   /** Only entries newer than this ts. */
   since?: number;
-  /** Paging: only entries with a ts below this one. */
+  /** Paging: only entries with a ts below this one. Entries sharing that ts with the last one of a page are skipped; page with `cursor` instead. */
   before?: number;
+  /** Paging: only entries after this one in the listing (see `logCursor`). Entries with the same ts are not skipped. */
+  cursor?: LogCursor;
   /** Text that must appear in the type or the data (case-insensitive). */
   text?: string;
   limit: number;
+}
+
+/** A place in the listing: the entry a page ended on. The listing is ordered by ts, then seq, then device, so that is a total order and no entry is lost between pages. */
+export interface LogCursor {
+  ts: number;
+  seq: number;
+  deviceId: string;
+}
+
+/** The cursor as text, for a query string. `seq` may be negative (the Server's own entries). */
+export const logCursor = (e: LogCursor): string => `${e.ts}.${e.seq}.${e.deviceId}`;
+
+export function parseLogCursor(text: string | null | undefined): LogCursor | undefined {
+  const m = /^(\d+)\.(-?\d+)\.([\w-]+)$/.exec(text ?? "");
+  return m ? { ts: Number(m[1]), seq: Number(m[2]), deviceId: m[3] } : undefined;
 }
 
 /** Newest first. Used by the admin API and the Logs screen. */
@@ -101,9 +118,13 @@ export function listLogs(db: Db, q: LogQuery) {
       q.type ? eq(logEntries.type, q.type) : undefined,
       q.since !== undefined ? sql`${logEntries.ts} > ${q.since}` : undefined,
       q.before !== undefined ? lt(logEntries.ts, q.before) : undefined,
+      q.cursor ? or(
+        lt(logEntries.ts, q.cursor.ts),
+        and(eq(logEntries.ts, q.cursor.ts), or(lt(logEntries.seq, q.cursor.seq), and(eq(logEntries.seq, q.cursor.seq), lt(logEntries.deviceId, q.cursor.deviceId)))),
+      ) : undefined,
       q.text ? sql`(${logEntries.type} || ' ' || ${logEntries.data}) LIKE ${`%${q.text.replace(/[\\%_]/g, "\\$&")}%`} ESCAPE '\\'` : undefined,
     ))
-    .orderBy(desc(logEntries.ts), desc(logEntries.seq))
+    .orderBy(desc(logEntries.ts), desc(logEntries.seq), desc(logEntries.deviceId))
     .limit(q.limit)
     .all();
   return rows.map((r) => ({ ...r, data: JSON.parse(r.data) as Record<string, unknown> }));
@@ -119,6 +140,29 @@ export function listFlags(db: Db, q: { userId?: string; deviceId?: string; limit
     .orderBy(desc(logFlags.id))
     .limit(q.limit)
     .all();
+}
+
+/** How many chain problems are still raising the alert, for the same scope as `listFlags` (which only returns the latest few). */
+export function countFlags(db: Db, q: { userId?: string; deviceId?: string }): number {
+  const row = db
+    .select({ n: sql<number>`count(*)` })
+    .from(logFlags)
+    .innerJoin(devices, eq(devices.id, logFlags.deviceId))
+    .where(and(isNull(logFlags.dismissedAt), q.userId ? eq(devices.userId, q.userId) : undefined, q.deviceId ? eq(logFlags.deviceId, q.deviceId) : undefined))
+    .get();
+  return row?.n ?? 0;
+}
+
+/** Open chain problems per User id, uncapped. */
+export function countFlagsByUser(db: Db): Map<string, number> {
+  const rows = db
+    .select({ userId: devices.userId, n: sql<number>`count(*)` })
+    .from(logFlags)
+    .innerJoin(devices, eq(devices.id, logFlags.deviceId))
+    .where(isNull(logFlags.dismissedAt))
+    .groupBy(devices.userId)
+    .all();
+  return new Map(rows.map((r) => [r.userId, r.n]));
 }
 
 /**

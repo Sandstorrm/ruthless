@@ -1,4 +1,4 @@
-import { listApps } from "@/lib/apps";
+import { listApps, policyApps } from "@/lib/apps";
 import { deviceCards, readPrefs, requirePanel } from "@/lib/panel";
 import { getSharedPolicy } from "@/lib/policies";
 import { PageHero } from "../page-hero";
@@ -14,7 +14,7 @@ export default async function SharedPolicyPage() {
   return (
     <>
       <PageHero title="Shared policy" tone="tertiary" kind="policy">Applies to every User. A User&apos;s own policy is merged over it.</PageHero>
-      <PolicyEditor scope="shared" initial={policy} apps={listApps(db)} features={features} showPackages={showPackages} pin={{ scope: "shared", label: "Everyone", value: policy.pin, hint: "Opens the offline panel on every tablet, unless a User has their own." }} />
+      <PolicyEditor scope="shared" initial={policy} apps={policyApps(listApps(db))} features={features} showPackages={showPackages} pin={{ scope: "shared", label: "Everyone", value: policy.pin, hint: "Opens the offline panel on every tablet, unless a User has their own." }} />
     </>
   );
 }
