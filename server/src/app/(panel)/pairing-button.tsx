@@ -21,6 +21,12 @@ import { guardApkUrl, isLoopback, pairingPayload } from "@/lib/server-url";
 type Stage = "form" | "dock" | "token";
 type Working = { serial: string; dockId: string; commandId: string; kind: "install" | "pair" };
 
+const SETUP_ERRORS: Record<string, string> = {
+  server_url_required: "The setup code needs a Server URL. Set it in Settings first.",
+  server_url_loopback: "The Server URL only works on this machine, so a tablet could not download the Guard from it. Change it in Settings.",
+  apk_missing: "This Server has no signed Guard APK to hand out.",
+};
+
 const ICON_LABELS: Record<DeviceIcon, string> = { phone: "Phone", tablet: "Tablet", laptop: "Laptop", desktop: "Desktop" };
 
 /** Asks for the device's name and kind, then issues a one-time pairing token. The token is shown once and never stored in plain text. */
@@ -35,7 +41,9 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
   const [token, setToken] = useState<{ pairingToken: string; expiresAt: number } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<"pair" | "app">("pair");
+  const [view, setView] = useState<"pair" | "app" | "setup">("pair");
+  // The setup wizard code is made on request, because it carries the Wi-Fi password.
+  const [setup, setSetup] = useState<{ payload: string; wifi: boolean } | { error: string } | null>(null);
   const [stage, setStage] = useState<Stage>("form");
   const [docks, setDocks] = useState<DockCard[]>([]);
   const [working, setWorking] = useState<Working | null>(null);
@@ -73,6 +81,18 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
     // `close` only resets state, so it is safe to leave out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, before, userId]);
+
+  // The first time the Setup view is opened for a token, ask the Server for the setup wizard code.
+  useEffect(() => {
+    if (view !== "setup" || !token || setup) return;
+    let stopped = false;
+    void (async () => {
+      const res = await fetch("/api/admin/setup-qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pairingToken: token.pairingToken }) }).catch(() => null);
+      const body = res ? ((await res.json().catch(() => ({}))) as { payload?: string; wifi?: boolean; error?: string }) : {};
+      if (!stopped) setSetup(res?.ok && body.payload ? { payload: body.payload, wifi: !!body.wifi } : { error: body.error ?? "failed" });
+    })();
+    return () => { stopped = true; };
+  }, [view, token, setup]);
 
   // While the dialog is open, keep the Docks and the tablets they see fresh.
   const loadDocks = useCallback(async () => {
@@ -113,6 +133,7 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
     setOpen(false);
     setBefore(null);
     setToken(null);
+    setSetup(null);
     setView("pair");
     setError("");
     setStage("form");
@@ -186,10 +207,16 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
           <>
             {!wantsQr ? null : serverUrl ? (
               <div className="qr-panel">
-                <Segmented name="qr-view" label="QR code" value={view} onChange={setView} options={[{ value: "pair", label: "Pair" }, { value: "app", label: "Guard app" }]} />
-                {view === "pair"
-                  ? <QrCode text={pairingPayload(serverUrl, token.pairingToken)} label="QR code that pairs the device" />
-                  : <QrCode text={guardApkUrl(serverUrl)} label="QR code that downloads the Guard app" />}
+                <Segmented name="qr-view" label="QR code" value={view} onChange={setView} options={[{ value: "pair", label: "Pair" }, { value: "app", label: "Guard app" }, { value: "setup", label: "Setup" }]} />
+                {view === "pair" && <QrCode text={pairingPayload(serverUrl, token.pairingToken)} label="QR code that pairs the device" />}
+                {view === "app" && <QrCode text={guardApkUrl(serverUrl)} label="QR code that downloads the Guard app" />}
+                {view === "setup" && (setup === null ? <p className="waiting"><span className="loader" />Making the setup code.</p>
+                  : "error" in setup ? <p className="qr-hint error" role="alert">{SETUP_ERRORS[setup.error] ?? "Could not make the setup code."}</p>
+                  : <>
+                      <QrCode plain text={setup.payload} label="QR code for the Android setup wizard" />
+                      <p className="qr-hint">For a tablet that has just been factory reset: on the first screen tap the same spot six times, then scan this. It sets up the Guard and pairs it.{" "}
+                        {setup.wifi ? "It joins the Wi-Fi saved in Settings." : <>No Wi-Fi is saved, so connect the tablet by hand when it asks. <Link href="/settings#setup-wifi">Save one in Settings</Link>.</>}</p>
+                    </>)}
                 {isLoopback(serverUrl) && <p className="qr-hint error">The Server URL only works on this machine. Tablets can't reach it.</p>}
               </div>
             ) : (

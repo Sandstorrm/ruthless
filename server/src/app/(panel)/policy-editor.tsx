@@ -473,8 +473,8 @@ export function PolicyEditor(props: Props) {
                   <td className="c-choice">
 {isShared ? (
                       <Segmented compact name="level-new" label="Access for new apps" value={effective.newApps.access} onChange={edit(setNewAccess)} options={[
-                        { value: "blocked", label: "Blocked", disabled: !supports("new_apps") },
-                        { value: "allowed", label: "Allowed", disabled: !supports("new_apps") },
+                        { value: "blocked", label: "Block", disabled: !supports("new_apps") },
+                        { value: "allowed", label: "Allow", disabled: !supports("new_apps") },
                         { value: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
                       ]} />
                     ) : (
@@ -504,8 +504,8 @@ export function PolicyEditor(props: Props) {
                     <td className="c-choice">
                       {isShared ? (
                         <Segmented compact name="level-bulk" label="Access for all shown apps" value={commonLevel(visible.map((a) => sharedLevelOf(mode, listed, sharedAlwaysOn, a.id)))} onChange={(level) => level !== "mixed" && setShared(visible.map((a) => a.id), level)} options={[
-                          { value: "blocked", label: "Blocked" },
-                          { value: "allowed", label: "Allowed" },
+                          { value: "blocked", label: "Block" },
+                          { value: "allowed", label: "Allow" },
                           { value: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       ) : (
@@ -540,8 +540,8 @@ export function PolicyEditor(props: Props) {
                     <td className="c-choice">
                       {isShared ? (
                         <Segmented compact name={`level-${a.id}`} label={`Access: ${a.label}`} value={sharedLevelOf(mode, listed, sharedAlwaysOn, a.id)} onChange={(level) => setShared([a.id], level)} options={[
-                          { value: "blocked", label: "Blocked" },
-                          { value: "allowed", label: "Allowed" },
+                          { value: "blocked", label: "Block" },
+                          { value: "allowed", label: "Allow" },
                           { value: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       ) : (

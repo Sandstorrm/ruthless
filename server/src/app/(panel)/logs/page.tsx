@@ -4,7 +4,7 @@ import { Dropdown } from "@/app/dropdown";
 import { Icon } from "@/app/icons";
 import { devices as deviceRows, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { countFlags, listFlags, listLogs, logCursor, parseLogCursor } from "@/lib/logs";
+import { listFlagGroups, listLogs, logCursor, parseLogCursor } from "@/lib/logs";
 import { LocalTime } from "@/app/local-time";
 import { listApps } from "@/lib/apps";
 import { describeEvent, eventLabel, EVENT_TYPES } from "@/lib/log-format";
@@ -13,6 +13,7 @@ import { DataTable } from "../data-table";
 import { DismissFlagsButton } from "../dismiss-flags-button";
 import { PageHero } from "../page-hero";
 
+export const metadata = { title: "Logs" };
 export const dynamic = "force-dynamic";
 
 const PAGE = 100;
@@ -56,8 +57,8 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
   const entries = listLogs(db, { userId, deviceId, type, text, cursor, limit: PAGE + 1 });
   const more = entries.length > PAGE;
   const shown = entries.slice(0, PAGE);
-  const flags = listFlags(db, { userId, deviceId, limit: 50 });
-  const flagTotal = countFlags(db, { userId, deviceId });
+  const flagGroups = listFlagGroups(db, { userId, deviceId });
+  const flagTotal = flagGroups.reduce((n, g) => n + g.count, 0);
 
   const keep = { userId, deviceId, type, q: text };
   const last = shown.at(-1);
@@ -75,21 +76,21 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
         <Link href="/logs" className="secondary">Reset</Link>
       </FilterBar>
 
-      {flags.length > 0 && (
+      {flagGroups.length > 0 && (
         <section className="alert" role="alert">
           <Icon name="alert" />
           <div>
-            <strong>Log chain problems</strong>
-            {flagTotal > flags.length && <p><b>{flagTotal} open, the latest {flags.length} listed.</b></p>}
+            <strong>Log chain problems: {flagTotal} open</strong>
             <p>The log chain on these devices has a gap or a break. The entries are kept, because a broken chain is worth reading. Dismissing only stops this alert; the flags and entries stay, and the dismissal is logged.</p>
             <ul>
-              {flags.map((f) => (
-                <li key={f.id}>
-                  {names.get(f.userId) ?? "?"}: {KINDS[f.kind]} at entry {f.seq}, found <LocalTime ts={f.createdAt} />
+              {flagGroups.map((g) => (
+                <li key={`${g.deviceId}-${g.kind}`}>
+                  <b>{names.get(g.userId) ?? "?"}, {g.deviceName}:</b> {KINDS[g.kind]}{" "}
+                  {g.count === 1 ? `at entry ${g.firstSeq}` : `${g.count} times (entries ${g.firstSeq} to ${g.lastSeq})`}, {g.count === 1 ? "found" : "latest found"} <LocalTime ts={g.latestAt} />
                 </li>
               ))}
             </ul>
-            <div className="card-actions"><DismissFlagsButton userId={userId} deviceId={deviceId} label={`${userId || deviceId ? "Dismiss these" : "Dismiss all"}${flagTotal > flags.length ? ` ${flagTotal}` : ""}`} /></div>
+            <div className="card-actions"><DismissFlagsButton userId={userId} deviceId={deviceId} label={`${userId || deviceId ? "Dismiss these" : "Dismiss all"} ${flagTotal}`} /></div>
           </div>
         </section>
       )}

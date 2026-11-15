@@ -4,6 +4,7 @@ import { getHeartbeatMs } from "@/lib/heartbeat";
 import { dockCards, readPrefs, requirePanel } from "@/lib/panel";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
+import { wifiState } from "@/lib/setup-wifi";
 import { quickSignInState } from "@/lib/quick-sign-in";
 import { getTimeZone } from "@/lib/zone-time";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
@@ -18,7 +19,9 @@ import { GrantSettings } from "./grant-settings";
 import { HeartbeatSettings } from "./heartbeat-settings";
 import { ServerUrlSettings } from "./server-url-settings";
 import { TimeZoneSettings } from "./time-zone-settings";
+import { WifiSettings } from "./wifi-settings";
 
+export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
@@ -39,6 +42,7 @@ export default async function SettingsPage() {
       <HeartbeatSettings savedMs={getHeartbeatMs(db)} />
       <GrantSettings count={getGrantsCount(db)} />
       <QuickSignInSettings {...quickSignInState(db)} />
+      <WifiSettings saved={wifiState(db)} />
       <h2>Docks</h2>
       <DocksSettings initial={{ docks: dockCards(db), serverVersion: Number(process.env.RUTHLESS_VERSION) }} serverUrlSet={!!getSetting(db, SERVER_URL_KEY)} showDockNames={showDockNames} />
       <h2>Session</h2>

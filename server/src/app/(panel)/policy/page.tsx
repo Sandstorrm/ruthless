@@ -4,6 +4,7 @@ import { getSharedPolicy } from "@/lib/policies";
 import { PageHero } from "../page-hero";
 import { PolicyEditor } from "../policy-editor";
 
+export const metadata = { title: "Shared policy" };
 export const dynamic = "force-dynamic";
 
 export default async function SharedPolicyPage() {

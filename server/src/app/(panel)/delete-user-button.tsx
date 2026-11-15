@@ -5,12 +5,18 @@ import { ConfirmDialog } from "@/app/confirm-dialog";
 import { Icon } from "@/app/icons";
 import { useToast } from "@/app/toast";
 
+/**
+ * Deletes a User. A User with devices cannot be deleted: deleting would take their devices away from the Server, so each
+ * Guard would keep enforcing its last policy with no way to be removed from the panel. Their devices are removed first
+ * (open a device, choose Remove), which uninstalls each Guard and keeps its logs.
+ */
 export function DeleteUserButton({ userId, name, devices }: { userId: string; name: string; devices: number }) {
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const blocked = devices > 0;
 
   async function remove() {
     setBusy(true);
@@ -22,17 +28,18 @@ export function DeleteUserButton({ userId, name, devices }: { userId: string; na
     } else {
       setBusy(false);
       setOpen(false);
-      setError("Could not delete the User.");
+      setError(res.status === 409 ? `${name} has devices again. Remove them first.` : "Could not delete the User.");
+      if (res.status === 409) router.refresh();
     }
   }
 
   return (
     <div className="card-actions">
-      <button className="danger" onClick={() => setOpen(true)}><Icon name="trash" />Delete {name}</button>
+      <button className="danger" disabled={blocked} onClick={() => setOpen(true)}><Icon name="trash" />Delete {name}</button>
+      {blocked && <span className="muted">Remove {devices === 1 ? "their device" : `their ${devices} devices`} first: open {devices === 1 ? "it" : "one"} above and choose Remove.</span>}
       {error && <span className="error" role="alert">{error}</span>}
       <ConfirmDialog open={open} title={`Delete ${name}?`} confirmLabel="Delete" busy={busy} onConfirm={remove} onCancel={() => setOpen(false)}>
-        <p>This deletes {name}, their devices, logs and policy. It cannot be undone.</p>
-        {devices > 0 && <p className="muted">{devices === 1 ? "Their device keeps" : "Their devices keep"} enforcing the last policy but can no longer sync.</p>}
+        <p>This deletes {name}, their logs and their policy. It cannot be undone.</p>
       </ConfirmDialog>
     </div>
   );

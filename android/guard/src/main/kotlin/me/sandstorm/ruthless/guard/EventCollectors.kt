@@ -18,7 +18,6 @@ import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
-import me.sandstorm.ruthless.core.policy.mergePolicy
 
 private const val TAG = "GuardCollectors"
 
@@ -210,13 +209,18 @@ class EventCollectors(private val context: Context) {
         else -> "other"
     }
 
-    /** USB debugging is allowed unless the policy says otherwise (schema: `allowUsbDebugging`). Only a forbidden switch-on is tamper. */
+    /**
+     * USB debugging is allowed unless the policy says otherwise (schema: `allowUsbDebugging`), and while it is allowed
+     * the Guard keeps it on, switching it back on if someone turns it off. Only a forbidden switch-on is tamper.
+     */
     private fun watchUsbDebugging() {
         val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
-                val enabled = Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
-                val bundle = store.loadBundle() ?: return
-                if (!mergePolicy(bundle.shared, bundle.user).restrictions.allowUsbDebugging) {
+                val enabled = UsbDebugging.isOn(context)
+                val bundle = store.loadBundle()
+                if (usbDebuggingWanted(bundle)) {
+                    if (!enabled) UsbDebugging.keepOn(context)
+                } else if (bundle != null) {
                     record("tamper", "kind" to "usb_debugging_changed", "enabled" to enabled)
                 }
             }

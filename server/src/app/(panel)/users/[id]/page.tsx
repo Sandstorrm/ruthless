@@ -26,6 +26,12 @@ import { TimersCard } from "../../timers-card";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const db = await requirePanel();
+  return { title: db.select({ name: users.name }).from(users).where(eq(users.id, id)).get()?.name ?? "User" };
+}
+
 export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const db = await requirePanel();

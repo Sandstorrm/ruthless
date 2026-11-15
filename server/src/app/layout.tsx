@@ -5,7 +5,8 @@ import "@fontsource-variable/roboto-flex/wdth.css";
 import { parseTheme, themeCss, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "Ruthless" };
+/** Each page names itself (`title` in its own metadata); the tab then reads "Logs · Ruthless". */
+export const metadata: Metadata = { title: { default: "Ruthless", template: "%s · Ruthless" } };
 export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fefbff" }, { media: "(prefers-color-scheme: dark)", color: "#1b1b1f" }] };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

@@ -67,6 +67,29 @@
             </intent-filter>
         </receiver>
 
+        <!-- The setup wizard QR code: the wizard asks for the management mode, then hands over the pairing extras. The wizard holds BIND_DEVICE_ADMIN; nothing else does. -->
+        <activity
+            android:name=".GetProvisioningModeActivity"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.app.action.GET_PROVISIONING_MODE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".PolicyComplianceActivity"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
+            android:theme="@style/Theme.Guard">
+            <intent-filter>
+                <action android:name="android.app.action.ADMIN_POLICY_COMPLIANCE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Manual provisioning (plan step 8). Only adb (shell holds DUMP) can send this. -->
         <receiver
             android:name=".ProvisionReceiver"

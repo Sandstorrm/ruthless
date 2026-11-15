@@ -17,3 +17,14 @@ fun parsePairingCode(text: String): PairingCode? {
     val token = field("token")?.takeIf { it.isNotEmpty() } ?: return null
     return PairingCode(server, token)
 }
+
+/**
+ * The pairing code inside the setup wizard's admin extras bundle (see `setup-qr.ts` on the Server). It has the same
+ * fields as the pairing QR code, so it is read by the same rules. Returns null when the bundle is not one of ours.
+ */
+fun pairingFromExtras(get: (String) -> String?): PairingCode? {
+    if (get("ruthless")?.trim() != "pair") return null
+    val server = get("server")?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: return null
+    val token = get("token")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return PairingCode(server, token)
+}

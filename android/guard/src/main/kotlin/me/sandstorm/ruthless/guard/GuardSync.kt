@@ -318,6 +318,8 @@ class GuardSync(private val context: Context) {
         grant("android.permission.CAMERA") // The pairing scanner. Android may refuse this and ask on screen instead.
         grant("android.permission.WRITE_SECURE_SETTINGS") // Lets the Guard switch on its screenshot service (spec: Live tools).
         ScreenshotService.enable(context)?.let { Log.w(TAG, "Screenshot service not enabled: $it") }
+        // After WRITE_SECURE_SETTINGS above. The Docks work over USB debugging, so it is kept on (see [usbDebuggingWanted]).
+        if (usbDebuggingWanted(store.loadBundle())) UsbDebugging.keepOn(context)
     }
 
     private fun grant(perm: String) {

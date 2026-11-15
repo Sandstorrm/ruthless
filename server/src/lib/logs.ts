@@ -142,15 +142,31 @@ export function listFlags(db: Db, q: { userId?: string; deviceId?: string; limit
     .all();
 }
 
-/** How many chain problems are still raising the alert, for the same scope as `listFlags` (which only returns the latest few). */
-export function countFlags(db: Db, q: { userId?: string; deviceId?: string }): number {
-  const row = db
-    .select({ n: sql<number>`count(*)` })
+/** Open chain problems of one kind on one device, for the alert: how many, which entries, and when the latest was found. */
+export interface FlagGroup {
+  deviceId: string;
+  deviceName: string;
+  userId: string;
+  kind: FlagKind;
+  count: number;
+  firstSeq: number;
+  lastSeq: number;
+  latestAt: number;
+}
+
+/** The open chain problems of a scope, one row per device and kind, newest first. A device with hundreds of broken entries is one row, not hundreds. */
+export function listFlagGroups(db: Db, q: { userId?: string; deviceId?: string }): FlagGroup[] {
+  return db
+    .select({
+      deviceId: logFlags.deviceId, deviceName: devices.name, userId: devices.userId, kind: logFlags.kind,
+      count: sql<number>`count(*)`, firstSeq: sql<number>`min(${logFlags.seq})`, lastSeq: sql<number>`max(${logFlags.seq})`, latestAt: sql<number>`max(${logFlags.createdAt})`,
+    })
     .from(logFlags)
     .innerJoin(devices, eq(devices.id, logFlags.deviceId))
     .where(and(isNull(logFlags.dismissedAt), q.userId ? eq(devices.userId, q.userId) : undefined, q.deviceId ? eq(logFlags.deviceId, q.deviceId) : undefined))
-    .get();
-  return row?.n ?? 0;
+    .groupBy(logFlags.deviceId, logFlags.kind)
+    .orderBy(desc(sql`max(${logFlags.createdAt})`))
+    .all();
 }
 
 /** Open chain problems per User id, uncapped. */

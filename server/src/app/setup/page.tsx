@@ -4,6 +4,7 @@ import { isSetUp } from "@/lib/admin-auth";
 import { AuthForm } from "../auth-form";
 import { HeroBlobs } from "../hero-blobs";
 
+export const metadata = { title: "Set up" };
 export const dynamic = "force-dynamic";
 
 export default function SetupPage() {

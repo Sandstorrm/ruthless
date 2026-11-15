@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, sqliteOf, type Db } from "@/db";
 import { canonicalJson, entryHash, GENESIS_HASH, type LogEntry } from "./log-chain";
-import { countFlags, countFlagsByUser, deleteOldLogs, dismissFlags, ingestLogs, listFlags, listLogs, logCursor, parseLogCursor, retentionDays } from "./logs";
+import { countFlagsByUser, listFlagGroups, deleteOldLogs, dismissFlags, ingestLogs, listFlags, listLogs, logCursor, parseLogCursor, retentionDays } from "./logs";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
 
@@ -238,15 +238,18 @@ describe("dismissFlags", () => {
     expect(dismissFlags(db, {})).toBe(0);
   });
 
-  it("counts every open problem, however few the list shows", () => {
+  it("groups open problems by device and kind, and counts them per User", () => {
     const other = pairDevice(db, createPairingToken(db, createUser(db, "Bo").id).pairingToken)!;
     gap();
     ingestLogs(db, deviceId, chain(1, 20)); // Another gap.
     ingestLogs(db, other.deviceId, chain(2, 9));
     expect(listFlags(db, { deviceId, limit: 1 })).toHaveLength(1);
-    expect(countFlags(db, { deviceId })).toBe(2);
-    expect(countFlags(db, {})).toBe(3);
-    expect(countFlags(db, { userId: other.userId })).toBe(1);
+    const groups = listFlagGroups(db, { deviceId });
+    const seqs = listFlags(db, { deviceId, limit: 10 }).map((f) => f.seq);
+    expect(groups.map((g) => [g.kind, g.count, g.firstSeq, g.lastSeq])).toEqual([["gap", 2, Math.min(...seqs), Math.max(...seqs)]]);
+    expect(groups[0].deviceName).toBeTruthy();
+    expect(listFlagGroups(db, {}).reduce((n, g) => n + g.count, 0)).toBe(3);
+    expect(listFlagGroups(db, { userId: other.userId }).map((g) => g.count)).toEqual([1]);
     expect(countFlagsByUser(db).get(other.userId)).toBe(1);
     dismissFlags(db, { userId: other.userId });
     expect(countFlagsByUser(db).has(other.userId)).toBe(false);

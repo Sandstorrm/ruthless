@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { Icon, type IconName } from "@/app/icons";
 
 /**
@@ -29,7 +29,12 @@ export function DeviceTile({ deviceId, icon, name, meta, notes, chips, actions, 
           <span className="device-icon"><Icon name={icon} /></span>
           <div className="device-text">
             <strong>{name}</strong>
-            {meta && <span className="meta" suppressHydrationWarning>{meta}</span>}
+            {meta && (
+              <span className="meta" suppressHydrationWarning>
+                {/* The facts are joined with " · " by every caller. Each stays whole when the line wraps ("Guard v66" never splits). */}
+                {meta.split(" · ").map((fact, i) => <Fragment key={i}>{i > 0 && " · "}<span className="nowrap">{fact}</span></Fragment>)}
+              </span>
+            )}
             {notes}
           </div>
         </div>

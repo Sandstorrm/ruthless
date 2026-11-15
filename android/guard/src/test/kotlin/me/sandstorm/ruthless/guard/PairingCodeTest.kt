@@ -25,4 +25,18 @@ class PairingCodeTest {
         assertNull(parsePairingCode("""{"ruthless":"pair","server":"ftp://x","token":"t"}"""))
         assertNull(parsePairingCode("""{"ruthless":"pair","server":{"a":1},"token":"t"}"""))
     }
+
+    @Test
+    fun readsThePairingCodeFromTheSetupWizardExtras() {
+        val extras = mapOf("ruthless" to "pair", "server" to " https://mdm.example ", "token" to "t")
+        assertEquals(PairingCode("https://mdm.example", "t"), pairingFromExtras { extras[it] })
+    }
+
+    @Test
+    fun ignoresExtrasThatAreNotOurs() {
+        assertNull(pairingFromExtras { null })
+        assertNull(pairingFromExtras { mapOf("server" to "http://x", "token" to "t")[it] })
+        assertNull(pairingFromExtras { mapOf("ruthless" to "pair", "server" to "ftp://x", "token" to "t")[it] })
+        assertNull(pairingFromExtras { mapOf("ruthless" to "pair", "server" to "http://x", "token" to " ")[it] })
+    }
 }

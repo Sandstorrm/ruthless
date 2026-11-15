@@ -13,6 +13,7 @@ import { HomeDock } from "./home-dock";
 import { HomeTablets } from "./home-tablets";
 import { PageHero } from "./page-hero";
 
+export const metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
 
 export default async function Home() {

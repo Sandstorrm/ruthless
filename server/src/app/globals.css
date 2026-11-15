@@ -214,6 +214,9 @@ button.device-open:focus-visible::after { outline: 3px solid var(--md-primary); 
 .device-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-left: auto; max-width: 100%; }
 .device-side button:not(.icon-btn), .device-side a.secondary { height: 2.25rem; padding: 0 1rem; font-size: 0.875rem; }
 .device .meta { color: var(--md-on-surface-variant); font-size: 0.8125rem; }
+/* In a narrow list the chips and buttons always take their own line below the name, so every row in it is built the same way; a wide list keeps them beside the name. */
+.devices { container-type: inline-size; }
+@container (max-width: 26rem) { .device-side { flex-basis: 100%; margin-left: 0; } }
 .card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .alert { display: flex; gap: 0.875rem; align-items: flex-start; padding: 1rem 1.25rem; margin-bottom: 1.25rem; border-radius: var(--shape-xl); background: var(--md-error-container); color: var(--md-on-error-container); }
 .alert > div { flex: 1; min-width: 0; }
@@ -233,6 +236,8 @@ a.chip.flagged { position: relative; z-index: 1; }
 .qr-panel .segmented span { width: 100%; justify-content: center; }
 .qr { width: min(15rem, 100%); aspect-ratio: 1; padding: 0.5rem; border-radius: var(--shape-xl); background: var(--qr-tile); box-shadow: 0 2px 12px rgb(0 0 0 / 0.18); animation: enter 600ms var(--spring-spatial); }
 .qr svg { display: block; width: 100%; height: 100%; }
+/* The setup wizard code is long and dense, so it is drawn as large as the dialog allows. */
+.qr.plain { width: min(23rem, 100%, 55vh); padding: 0.25rem; }
 /* Cameras need dark dots on a lighter tile, so the tile stays light in dark mode too, but dimmed to a soft tint instead of glaring white. */
 .qr { --qr-tile: color-mix(in srgb, var(--md-primary-container) 80%, #fff); --qr-dots: color-mix(in srgb, var(--md-primary) 45%, #000); --qr-eyes: color-mix(in srgb, var(--md-tertiary) 50%, #000); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .qr { --qr-tile: color-mix(in srgb, var(--md-on-primary-container) 82%, #000); --qr-dots: color-mix(in srgb, var(--md-primary) 25%, #000); --qr-eyes: color-mix(in srgb, var(--md-tertiary) 30%, #000); } }
