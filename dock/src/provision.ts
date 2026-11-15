@@ -150,6 +150,45 @@ async function allowScreenshots(deps: ProvisionDeps, serial: string, step: Step)
   return null;
 }
 
+/**
+ * The display the tablets are kept at (asked for by the user 2026-11-14): dark mode on, the edge panels off, the
+ * taskbar off, and swipe gestures instead of the navigation buttons. The Guard cannot do any of these for itself: a
+ * plain settings write does not switch dark mode or the navigation overlay (tried on the SM-X610), and only the shell
+ * may use `cmd uimode` and `cmd overlay`. Each is read first and only changed when it is not already right, so a tablet
+ * that is already set is left alone and nothing flickers.
+ */
+export const DISPLAY_SETTINGS: { what: string; read: string; ok: (out: string) => boolean; apply: string }[] = [
+  { what: "dark mode", read: "cmd uimode night", ok: (o) => /Night mode: yes/.test(o), apply: "cmd uimode night yes" },
+  { what: "swipe gestures", read: "settings get secure navigation_mode", ok: (o) => o.trim() === "2", apply: "cmd overlay enable-exclusive --user 0 com.android.internal.systemui.navbar.gestural" },
+  { what: "edge panels off", read: "settings get secure edge_enable", ok: (o) => o.trim() === "0", apply: "settings put secure edge_enable 0" },
+  { what: "taskbar off", read: "settings get global task_bar", ok: (o) => o.trim() === "0", apply: "settings put global task_bar 0" },
+];
+
+/** Sets the display as above. Returns a sentence for what the tablet would not take, and nothing when all of it is right. */
+async function setDisplay(deps: ProvisionDeps, serial: string, step: Step): Promise<string | null> {
+  const { adb } = deps;
+  const failed: string[] = [];
+  let announced = false;
+  for (const d of DISPLAY_SETTINGS) {
+    if (d.ok((await adb.shell(serial, d.read)).out)) continue;
+    if (!announced) step("Setting the display");
+    announced = true;
+    await adb.shell(serial, d.apply);
+    if (!d.ok((await adb.shell(serial, d.read)).out)) {
+      log(`Tablet ${serial}: ${d.what} is not set after asking.`);
+      failed.push(d.what);
+    }
+  }
+  return failed.length ? `The tablet would not set: ${failed.join(", ")}.` : null;
+}
+
+/** The display is housekeeping: whatever goes wrong with it is logged and never fails the setup or the rotation it rides on. */
+const setDisplayQuietly = (deps: ProvisionDeps, serial: string, step: Step) =>
+  setDisplay(deps, serial, step).catch((e) => {
+    log(`Tablet ${serial}: could not set the display: ${e instanceof Error ? e.message : e}`);
+    return null;
+  });
+
 /** Joins the sentences a setup has to report after its main result. */
 const withNotes = (result: string, notes: (string | null)[]) => [result, ...notes.filter((n): n is string => !!n)].join(" ");
 
@@ -212,6 +251,7 @@ export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<
     if (!result.startsWith("OK")) throw new SetupFailed(`The Guard did not take the new token: ${result || firstLine(sent.out) || "no answer"}`);
     // Tablets set up before screenshots existed get the service here, while they are docked. The answer stays the Guard's own.
     await allowScreenshots(deps, tablet.adbSerial, step).catch((e) => log(`Tablet ${p.serial}: ${e instanceof Error ? e.message : e}`));
+    await setDisplayQuietly(deps, tablet.adbSerial, step); // Kept right every night while docked. The answer stays the Guard's own.
     return result;
   });
 }
@@ -230,7 +270,7 @@ export function updateGuard(deps: ProvisionDeps, p: UpdateGuardAdbParams): Promi
     const apk = await fetchApk(deps, p.apkUrl, p.apkSha256);
     step("Updating the Guard");
     await deps.adb.install(tablet.adbSerial, apk);
-    return withNotes(`Guard updated to version ${p.version}.`, [await allowScreenshots(deps, tablet.adbSerial, step)]);
+    return withNotes(`Guard updated to version ${p.version}.`, [await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)]);
   });
 }
 
@@ -240,7 +280,7 @@ export function pairTablet(deps: ProvisionDeps, p: PairTabletParams): Promise<st
     const result = await pair(deps, p, step);
     // A Guard set up by hand, or by an older Dock, has no exemption yet; asking again is harmless.
     const tablet = deps.scanner.find(p.serial);
-    return withNotes(result, tablet ? [await exemptFromBattery(deps, tablet.adbSerial, step), await allowScreenshots(deps, tablet.adbSerial, step)] : []);
+    return withNotes(result, tablet ? [await exemptFromBattery(deps, tablet.adbSerial, step), await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)] : []);
   });
 }
 
@@ -280,7 +320,9 @@ export function uninstallGuard(deps: ProvisionDeps, p: UninstallGuardParams): Pr
 export function setupTablet(deps: ProvisionDeps, p: SetupTabletParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
     const notes = await install(deps, p, step);
-    return withNotes(await pair(deps, p, step, deps.scanner.find(p.serial)), notes);
+    const tablet = deps.scanner.find(p.serial);
+    const paired = await pair(deps, p, step, tablet);
+    return withNotes(paired, [...notes, tablet ? await setDisplayQuietly(deps, tablet.adbSerial, step) : null]);
   });
 }
 

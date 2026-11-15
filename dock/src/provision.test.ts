@@ -217,6 +217,57 @@ describe("allowing screenshots", () => {
   });
 });
 
+describe("keeping the display", () => {
+  const guardTablet = (over: Partial<Parameters<typeof adb.tablets.push>[0]> = {}) => adb.tablets.push({
+    adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"),
+    replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: token rotated"' }, ...over,
+  });
+  const rotate = () => rotateToken(deps, { serial: "RZ2Y700TEST", serverUrl: "http://s", deviceToken: "t" });
+  const changes = () => commands().filter((c) => /^(cmd uimode night (yes|no)|cmd overlay|settings put (global|secure) (task_bar|edge_enable))/.test(c));
+
+  it("changes nothing on a tablet that already has dark mode, swipe gestures, no edge panels and no taskbar", async () => {
+    guardTablet();
+    expect(await rotate()).toBe("OK: token rotated");
+    expect(changes()).toEqual([]);
+  });
+
+  it("sets what is wrong, and only that", async () => {
+    guardTablet({ night: "no", secure: { navigation_mode: "0", edge_enable: "1" }, global: { task_bar: "1" } });
+    expect(await rotate()).toBe("OK: token rotated");
+    expect(changes()).toEqual([
+      "cmd uimode night yes",
+      "cmd overlay enable-exclusive --user 0 com.android.internal.systemui.navbar.gestural",
+      "settings put secure edge_enable 0",
+      "settings put global task_bar 0",
+    ]);
+    expect(adb.tablets[0].night).toBe("yes");
+    expect(adb.tablets[0].secure).toMatchObject({ navigation_mode: "2", edge_enable: "0" });
+    expect(adb.tablets[0].global).toEqual({ task_bar: "0" });
+  });
+
+  it("leaves the Guard's answer alone when the tablet will not take a setting", async () => {
+    guardTablet({ global: { task_bar: "1" }, refuse: ["task_bar"] });
+    expect(await rotate()).toBe("OK: token rotated");
+  });
+
+  it("is done when a tablet is paired and when the Guard is updated, and says what it could not set", async () => {
+    guardTablet({ night: "no", refuse: ["night"], replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device d9"', "cmd deviceidle whitelist": WHITELISTED } });
+    expect(await pairTablet(deps, { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", pairingToken: "tok" })).toBe("OK: paired as device d9 The tablet would not set: dark mode.");
+    adb.calls.length = 0;
+    adb.tablets[0].night = "no";
+    expect(await updateGuard(deps, { serial: "RZ2Y700TEST", version: 99, apkUrl: "http://s:3010/v1/guard.apk", apkSha256: sha(APK) })).toBe("Guard updated to version 99. The tablet would not set: dark mode.");
+  });
+
+  it("is done at the end of a full setup", async () => {
+    cleanTablet();
+    adb.tablets[0].night = "no";
+    expect(await setupTablet(deps, params())).toBe("OK: paired as device dev-1");
+    const c = commands().filter((x) => !x.includes("##serial"));
+    expect(c.slice(c.indexOf("cmd uimode night"))).toEqual(["cmd uimode night", "cmd uimode night yes", "cmd uimode night", "settings get secure navigation_mode", "settings get secure edge_enable", "settings get global task_bar"]);
+    expect(adb.tablets[0].night).toBe("yes");
+  });
+});
+
 describe("typeChunks", () => {
   it("writes a space as %s and types a % on its own, so a % before an s cannot become a space", () => {
     expect(typeChunks("abc")).toEqual(["abc"]);
@@ -379,7 +430,8 @@ describe("updateGuard", () => {
     expect(await updateGuard(deps, upd())).toBe("Guard updated to version 35.");
     const c = commands().filter((x) => !x.includes("##serial"));
     expect(c[0]).toMatch(/^install usb-1 .*ruthless-guard-.*\.apk$/);
-    expect(c.slice(1).map((x) => x.split(" ")[0])).toEqual(["pm", "settings", "settings", "settings", "settings"]); // only the screenshot service, nothing else
+    expect(c.slice(1, 6).map((x) => x.split(" ")[0])).toEqual(["pm", "settings", "settings", "settings", "settings"]); // the screenshot service
+    expect(c.slice(6)).toEqual(["cmd uimode night", "settings get secure navigation_mode", "settings get secure edge_enable", "settings get global task_bar"]); // then only looking at the display, which is already right
     expect(downloads).toBe(1);
   });
 
