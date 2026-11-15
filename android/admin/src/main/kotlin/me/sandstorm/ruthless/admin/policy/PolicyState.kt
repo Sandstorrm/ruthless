@@ -127,7 +127,32 @@ class PolicyEditorState(val scope: Scope) {
     var showSystem by mutableStateOf(false)
     var showPackages by mutableStateOf(false)
 
+    // The timers dialogs. Their edits go into the draft; which one is open, and the bulk template, are only view state.
+    var timersApp by mutableStateOf<String?>(null)
+    var newTimersOpen by mutableStateOf(false)
+    var bulkOpen by mutableStateOf(false)
+    var bulkShared by mutableStateOf(AppTimers())
+    var bulkUser by mutableStateOf(UserAppTimers())
+
     val saved: SavedPolicy? get() = loaded?.saved
+
+    private var owner: String? = null
+
+    /** A different sign-in (another Server, or after signing out) starts from nothing: another Server's draft must not show. */
+    fun adopt(session: String) {
+        if (owner != null && owner != session) {
+            loaded = null
+            draft = null
+            loadError = null
+            status = SaveStatus.Idle
+            saveError = null
+            pinTried = false
+            timersApp = null
+            newTimersOpen = false
+            bulkOpen = false
+        }
+        owner = session
+    }
 
     /** What a Save writes for the draft, and what the saved policy would write untouched. */
     private val docs by derivedStateOf { saved?.let { s -> draft?.let { buildDocs(it, s) } } }
