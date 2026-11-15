@@ -1,0 +1,1874 @@
+{
+ "note": "Cases for describeEvent (server/src/lib/log-format.ts) and its Kotlin port (android/admin/.../logs/LogFormat.kt). The app name function is: com.duolingo -> Duolingo, anything else unchanged. Both test suites check them.",
+ "cases": [
+  {
+   "type": "heartbeat",
+   "data": {
+    "batteryPercent": 60,
+    "charging": true,
+    "online": true
+   },
+   "expected": {
+    "label": "Heartbeat",
+    "summary": "Battery 60%, charging",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "heartbeat",
+   "data": {
+    "batteryPercent": 5,
+    "online": false
+   },
+   "expected": {
+    "label": "Heartbeat",
+    "summary": "Battery 5%, offline",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "heartbeat",
+   "data": {
+    "online": false
+   },
+   "expected": {
+    "label": "Heartbeat",
+    "summary": "offline",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "heartbeat",
+   "data": {},
+   "expected": {
+    "label": "Heartbeat",
+    "summary": "",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "boot",
+   "data": {
+    "bootCount": 7
+   },
+   "expected": {
+    "label": "Boot",
+    "summary": "Boot number 7",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "boot",
+   "data": {},
+   "expected": {
+    "label": "Boot",
+    "summary": "",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "policy_applied",
+   "data": {
+    "bundleVersion": 12
+   },
+   "expected": {
+    "label": "Policy applied",
+    "summary": "Policy version 12",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "policy_applied",
+   "data": {},
+   "expected": {
+    "label": "Policy applied",
+    "summary": "",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_usage",
+   "data": {
+    "package": "com.duolingo",
+    "startTs": 1,
+    "endTs": 2,
+    "durationMs": 900000
+   },
+   "expected": {
+    "label": "App used",
+    "summary": "Duolingo for 15 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_usage",
+   "data": {
+    "package": "com.example",
+    "durationMs": 4500
+   },
+   "expected": {
+    "label": "App used",
+    "summary": "com.example for 5 s",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_usage",
+   "data": {
+    "package": "com.duolingo"
+   },
+   "expected": {
+    "label": "App used",
+    "summary": "Duolingo for 0 s",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_usage",
+   "data": {
+    "durationMs": 5
+   },
+   "expected": {
+    "label": "App used",
+    "summary": "durationMs: 5",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "app_usage",
+   "data": {
+    "package": "com.duolingo",
+    "durationMs": 90000
+   },
+   "expected": {
+    "label": "App used",
+    "summary": "Duolingo for 2 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_usage",
+   "data": {
+    "package": "com.duolingo",
+    "durationMs": 3900000
+   },
+   "expected": {
+    "label": "App used",
+    "summary": "Duolingo for 1 h 5 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_usage",
+   "data": {
+    "package": "com.duolingo",
+    "durationMs": 7200000
+   },
+   "expected": {
+    "label": "App used",
+    "summary": "Duolingo for 2 h",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_usage",
+   "data": {
+    "package": "com.duolingo",
+    "durationMs": 59500
+   },
+   "expected": {
+    "label": "App used",
+    "summary": "Duolingo for 1 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_usage",
+   "data": {
+    "package": "com.duolingo",
+    "durationMs": 90000.5
+   },
+   "expected": {
+    "label": "App used",
+    "summary": "Duolingo for 2 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "screen_on",
+   "data": {},
+   "expected": {
+    "label": "Screen on",
+    "summary": "",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "screen_off",
+   "data": {},
+   "expected": {
+    "label": "Screen off",
+    "summary": "",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "charging_start",
+   "data": {
+    "batteryPercent": 40,
+    "plugged": "usb"
+   },
+   "expected": {
+    "label": "Charging",
+    "summary": "Plugged in (usb) at 40%",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "charging_start",
+   "data": {
+    "plugged": "none"
+   },
+   "expected": {
+    "label": "Charging",
+    "summary": "Plugged in",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "charging_start",
+   "data": {},
+   "expected": {
+    "label": "Charging",
+    "summary": "Plugged in",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "charging_start",
+   "data": {
+    "batteryPercent": 0,
+    "plugged": "ac"
+   },
+   "expected": {
+    "label": "Charging",
+    "summary": "Plugged in (ac) at 0%",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "charging_stop",
+   "data": {
+    "batteryPercent": 80
+   },
+   "expected": {
+    "label": "Unplugged",
+    "summary": "At 80%",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "charging_stop",
+   "data": {},
+   "expected": {
+    "label": "Unplugged",
+    "summary": "",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_installed",
+   "data": {
+    "package": "com.duolingo",
+    "replaced": true
+   },
+   "expected": {
+    "label": "App installed",
+    "summary": "Duolingo was updated",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_installed",
+   "data": {
+    "package": "com.duolingo",
+    "replaced": false
+   },
+   "expected": {
+    "label": "App installed",
+    "summary": "Duolingo was installed",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_installed",
+   "data": {
+    "package": "com.duolingo"
+   },
+   "expected": {
+    "label": "App installed",
+    "summary": "Duolingo was installed",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_installed",
+   "data": {},
+   "expected": {
+    "label": "App installed",
+    "summary": "",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "app_removed",
+   "data": {
+    "package": "com.duolingo"
+   },
+   "expected": {
+    "label": "App removed",
+    "summary": "Duolingo was removed",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "app_removed",
+   "data": {},
+   "expected": {
+    "label": "App removed",
+    "summary": "",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "network_changed",
+   "data": {
+    "connected": true,
+    "transport": "wifi"
+   },
+   "expected": {
+    "label": "Network",
+    "summary": "Connected over Wi-Fi",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "network_changed",
+   "data": {
+    "connected": true,
+    "transport": "cellular"
+   },
+   "expected": {
+    "label": "Network",
+    "summary": "Connected over cellular",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "network_changed",
+   "data": {
+    "connected": true,
+    "transport": "none"
+   },
+   "expected": {
+    "label": "Network",
+    "summary": "Connected",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "network_changed",
+   "data": {
+    "connected": false,
+    "transport": "none"
+   },
+   "expected": {
+    "label": "Network",
+    "summary": "Disconnected",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "network_changed",
+   "data": {},
+   "expected": {
+    "label": "Network",
+    "summary": "Connected",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "pin_attempt",
+   "data": {
+    "success": true
+   },
+   "expected": {
+    "label": "PIN attempt",
+    "summary": "Correct PIN",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "pin_attempt",
+   "data": {
+    "success": false
+   },
+   "expected": {
+    "label": "PIN attempt",
+    "summary": "Wrong PIN",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "pin_attempt",
+   "data": {
+    "success": false,
+    "lockedMs": 60000
+   },
+   "expected": {
+    "label": "PIN attempt",
+    "summary": "Wrong PIN, locked for 1 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "pin_attempt",
+   "data": {
+    "success": false,
+    "lockedMs": 0
+   },
+   "expected": {
+    "label": "PIN attempt",
+    "summary": "Wrong PIN",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "setup",
+   "data": {
+    "version": 34,
+    "batteryExempt": true
+   },
+   "expected": {
+    "label": "Set up",
+    "summary": "Guard version 34 set up on this device, exempt from battery optimization",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "setup",
+   "data": {
+    "version": 34,
+    "batteryExempt": false
+   },
+   "expected": {
+    "label": "Set up",
+    "summary": "Guard version 34 set up on this device, not exempt from battery optimization, so Android may stop it to save power",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "setup",
+   "data": {
+    "version": 33
+   },
+   "expected": {
+    "label": "Set up",
+    "summary": "Guard version 33 set up on this device",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "setup",
+   "data": {},
+   "expected": {
+    "label": "Set up",
+    "summary": "Guard set up on this device",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "removal_started",
+   "data": {
+    "version": 50
+   },
+   "expected": {
+    "label": "Guard removal",
+    "summary": "The Guard is being removed from this device. It unregistered itself from the User.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "removal_requested",
+   "data": {
+    "online": true
+   },
+   "expected": {
+    "label": "Removal requested",
+    "summary": "Removal requested from the panel. The device was online and is removing its Guard.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "removal_requested",
+   "data": {
+    "online": false
+   },
+   "expected": {
+    "label": "Removal requested",
+    "summary": "Removal requested from the panel. The device was offline: it has 24 hours to reconnect and remove its Guard.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "device_forgotten",
+   "data": {
+    "reason": "admin"
+   },
+   "expected": {
+    "label": "Device forgotten",
+    "summary": "The admin stopped waiting for the device to remove itself, so the server forgot it.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "device_forgotten",
+   "data": {
+    "reason": "no_reconnect"
+   },
+   "expected": {
+    "label": "Device forgotten",
+    "summary": "The device did not reconnect within 24 hours of the removal request, so the server forgot it.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "device_renamed",
+   "data": {
+    "from": "Old",
+    "to": "New"
+   },
+   "expected": {
+    "label": "Renamed",
+    "summary": "Renamed from Old to New",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "device_renamed",
+   "data": {},
+   "expected": {
+    "label": "Renamed",
+    "summary": "Renamed from its old name to a new name",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "device_moved",
+   "data": {
+    "fromUser": "Ada",
+    "toUser": "Bo"
+   },
+   "expected": {
+    "label": "Moved to another User",
+    "summary": "Moved from Ada to Bo",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "device_moved",
+   "data": {},
+   "expected": {
+    "label": "Moved to another User",
+    "summary": "Moved from another User to another User",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "docked",
+   "data": {
+    "docked": true
+   },
+   "expected": {
+    "label": "Docked",
+    "summary": "Counted as docked: installs are allowed and the Play Store shows while the screen is off",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "docked",
+   "data": {
+    "docked": false
+   },
+   "expected": {
+    "label": "Docked",
+    "summary": "No longer counted as docked",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "docking_checked",
+   "data": {
+    "result": "docked"
+   },
+   "expected": {
+    "label": "Docking check",
+    "summary": "Docked in time (docked at the deadline)",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "docking_checked",
+   "data": {
+    "result": "docked",
+    "stayMinutes": 30
+   },
+   "expected": {
+    "label": "Docking check",
+    "summary": "Docked in time (docked at the deadline and for 30 min after it)",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "docking_checked",
+   "data": {
+    "result": "missed",
+    "stayMinutes": 0
+   },
+   "expected": {
+    "label": "Docking check",
+    "summary": "Not docked in time (docked at the deadline)",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "docking_checked",
+   "data": {
+    "result": "not_checked",
+    "reason": "no deadline"
+   },
+   "expected": {
+    "label": "Docking check",
+    "summary": "Docking not checked: no deadline",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "docking_checked",
+   "data": {
+    "result": "not_checked"
+   },
+   "expected": {
+    "label": "Docking check",
+    "summary": "Docking not checked: nothing to judge it by",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "penalty_given",
+   "data": {
+    "type": "restricted_day",
+    "day": "2026-11-15"
+   },
+   "expected": {
+    "label": "Penalty",
+    "summary": "Restricted day for 2026-11-15: only always-on apps work",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "penalty_given",
+   "data": {
+    "type": "restricted_day"
+   },
+   "expected": {
+    "label": "Penalty",
+    "summary": "Restricted day for the next day: only always-on apps work",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "penalty_given",
+   "data": {
+    "type": "time",
+    "minutes": 20,
+    "day": "2026-11-15"
+   },
+   "expected": {
+    "label": "Penalty",
+    "summary": "20 min taken off every daily limit on 2026-11-15",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "penalty_given",
+   "data": {
+    "type": "time"
+   },
+   "expected": {
+    "label": "Penalty",
+    "summary": "? min taken off every daily limit on the next day",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "penalty_cancelled",
+   "data": {
+    "type": "restricted_day",
+    "day": "2026-11-15"
+   },
+   "expected": {
+    "label": "Penalty cancelled",
+    "summary": "An admin took back the restricted day for 2026-11-15",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "penalty_cancelled",
+   "data": {
+    "type": "time"
+   },
+   "expected": {
+    "label": "Penalty cancelled",
+    "summary": "An admin took back the time penalty for that day",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "token_rotated",
+   "data": {
+    "serverChanged": true
+   },
+   "expected": {
+    "label": "Token rotated",
+    "summary": "The nightly token rotation ran, and the Server's address changed",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "token_rotated",
+   "data": {
+    "serverChanged": false
+   },
+   "expected": {
+    "label": "Token rotated",
+    "summary": "The nightly token rotation ran",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "live_connected",
+   "data": {
+    "replacedPrevious": true
+   },
+   "expected": {
+    "label": "Server: connected",
+    "summary": "The tablet connected, taking over from an older connection",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_connected",
+   "data": {
+    "replacedPrevious": false
+   },
+   "expected": {
+    "label": "Server: connected",
+    "summary": "The tablet connected to the Server",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_disconnected",
+   "data": {
+    "cause": "replaced",
+    "upMs": 1000
+   },
+   "expected": {
+    "label": "Server: disconnected",
+    "summary": "A newer connection took over, after 1 s connected",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_disconnected",
+   "data": {
+    "cause": "no_pong"
+   },
+   "expected": {
+    "label": "Server: disconnected",
+    "summary": "The tablet stopped answering the Server's pings",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_disconnected",
+   "data": {
+    "cause": "lost",
+    "code": 1006,
+    "upMs": 960000
+   },
+   "expected": {
+    "label": "Server: disconnected",
+    "summary": "The connection was lost with no goodbye (the network, or the Guard's process), after 16 min connected",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_disconnected",
+   "data": {
+    "cause": "removed",
+    "upMs": 0
+   },
+   "expected": {
+    "label": "Server: disconnected",
+    "summary": "The Server dropped it (removed), after 0 s connected",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_disconnected",
+   "data": {
+    "cause": "closed"
+   },
+   "expected": {
+    "label": "Server: disconnected",
+    "summary": "The connection was closed",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_disconnected",
+   "data": {},
+   "expected": {
+    "label": "Server: disconnected",
+    "summary": "The connection was closed",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_refused",
+   "data": {
+    "action": "find_it",
+    "reason": "offline",
+    "lastSeenMs": 180000
+   },
+   "expected": {
+    "label": "Live action refused",
+    "summary": "Find it was refused: the tablet had no live connection (last heard from 3 min before)",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "live_refused",
+   "data": {
+    "action": "screenshot",
+    "reason": "timeout"
+   },
+   "expected": {
+    "label": "Live action refused",
+    "summary": "Screenshot was sent but not answered in time",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "live_refused",
+   "data": {
+    "action": "type_password",
+    "reason": "offline",
+    "lastSeenMs": 0
+   },
+   "expected": {
+    "label": "Live action refused",
+    "summary": "type password was refused: the tablet had no live connection (last heard from 0 s before)",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "live_refused",
+   "data": {},
+   "expected": {
+    "label": "Live action refused",
+    "summary": "A live action was refused: the tablet had no live connection",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "live_opened",
+   "data": {
+    "afterFailures": 3,
+    "downMs": 90000
+   },
+   "expected": {
+    "label": "Live channel opened",
+    "summary": "The live channel opened after 3 failed tries, 2 min after it went down",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_opened",
+   "data": {
+    "afterFailures": 1,
+    "downMs": null
+   },
+   "expected": {
+    "label": "Live channel opened",
+    "summary": "The live channel opened after 1 failed try",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_opened",
+   "data": {
+    "afterFailures": 0,
+    "downMs": null
+   },
+   "expected": {
+    "label": "Live channel opened",
+    "summary": "The live channel opened",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_opened",
+   "data": {},
+   "expected": {
+    "label": "Live channel opened",
+    "summary": "The live channel opened",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_closed",
+   "data": {
+    "upMs": 5000
+   },
+   "expected": {
+    "label": "Live channel closed",
+    "summary": "The live channel closed after 5 s",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_closed",
+   "data": {
+    "upMs": 5000,
+    "code": 1006
+   },
+   "expected": {
+    "label": "Live channel closed",
+    "summary": "The live channel closed after 5 s (code 1006)",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_closed",
+   "data": {
+    "upMs": 5000,
+    "code": 1000,
+    "reason": "bye"
+   },
+   "expected": {
+    "label": "Live channel closed",
+    "summary": "The live channel closed after 5 s (code 1000, bye)",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_closed",
+   "data": {},
+   "expected": {
+    "label": "Live channel closed",
+    "summary": "The live channel closed after 0 s",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_failed",
+   "data": {
+    "error": "timeout"
+   },
+   "expected": {
+    "label": "Live channel failed",
+    "summary": "The live channel could not connect: timeout. Later tries in the same outage are not logged.",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_failed",
+   "data": {
+    "error": "refused",
+    "httpCode": 502
+   },
+   "expected": {
+    "label": "Live channel failed",
+    "summary": "The live channel could not connect: refused (HTTP 502). Later tries in the same outage are not logged.",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "live_failed",
+   "data": {},
+   "expected": {
+    "label": "Live channel failed",
+    "summary": "The live channel could not connect: unknown error. Later tries in the same outage are not logged.",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "service_started",
+   "data": {
+    "version": 50,
+    "reason": "package_replaced",
+    "screenOn": false,
+    "doze": true,
+    "batteryExempt": false,
+    "standbyBucket": "rare"
+   },
+   "expected": {
+    "label": "Guard service started",
+    "summary": "The Guard service started (package replaced), version 50; screen off, in Doze, NOT exempt from battery optimization, standby bucket rare",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "service_started",
+   "data": {
+    "version": 50,
+    "reason": "boot",
+    "screenOn": true,
+    "powerSave": true,
+    "batteryExempt": true,
+    "backgroundRestricted": true
+   },
+   "expected": {
+    "label": "Guard service started",
+    "summary": "The Guard service started (boot), version 50; screen on, power saving on, exempt from battery optimization, background restricted",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "service_started",
+   "data": {},
+   "expected": {
+    "label": "Guard service started",
+    "summary": "The Guard service started (unknown), version ?",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "doze_changed",
+   "data": {
+    "idle": true
+   },
+   "expected": {
+    "label": "Doze",
+    "summary": "The tablet went into Doze",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "doze_changed",
+   "data": {
+    "idle": false
+   },
+   "expected": {
+    "label": "Doze",
+    "summary": "The tablet left Doze",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "power_save_changed",
+   "data": {
+    "on": true
+   },
+   "expected": {
+    "label": "Power saving",
+    "summary": "Power saving turned on",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "power_save_changed",
+   "data": {
+    "on": false
+   },
+   "expected": {
+    "label": "Power saving",
+    "summary": "Power saving turned off",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "guard_update_committed",
+   "data": {
+    "to": 50,
+    "sessionId": 12
+   },
+   "expected": {
+    "label": "Update handed to Android",
+    "summary": "Version 50 was handed to Android to install (session 12)",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_update_committed",
+   "data": {},
+   "expected": {
+    "label": "Update handed to Android",
+    "summary": "Version ? was handed to Android to install (session ?)",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_update_status",
+   "data": {
+    "status": 0
+   },
+   "expected": {
+    "label": "Update status",
+    "summary": "Android reported status 0 for the update",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_update_status",
+   "data": {
+    "status": -1,
+    "message": "waiting"
+   },
+   "expected": {
+    "label": "Update status",
+    "summary": "Android reported status -1 for the update: waiting",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_update_status",
+   "data": {},
+   "expected": {
+    "label": "Update status",
+    "summary": "Android reported status ? for the update",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_update_session",
+   "data": {
+    "sessionId": 12,
+    "event": "finished",
+    "success": true
+   },
+   "expected": {
+    "label": "Update session",
+    "summary": "Install session 12: finished (success)",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "guard_update_session",
+   "data": {
+    "sessionId": 12,
+    "event": "finished",
+    "success": false
+   },
+   "expected": {
+    "label": "Update session",
+    "summary": "Install session 12: finished (failed)",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "guard_update_session",
+   "data": {
+    "sessionId": 12,
+    "event": "active"
+   },
+   "expected": {
+    "label": "Update session",
+    "summary": "Install session 12: active",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "guard_update_session",
+   "data": {},
+   "expected": {
+    "label": "Update session",
+    "summary": "Install session ?: changed",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "guard_update",
+   "data": {
+    "from": 34,
+    "to": 35
+   },
+   "expected": {
+    "label": "Guard update",
+    "summary": "Installing Guard version 35 over version 34",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_update",
+   "data": {
+    "to": 35
+   },
+   "expected": {
+    "label": "Guard update",
+    "summary": "Installing Guard version 35",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_update",
+   "data": {},
+   "expected": {
+    "label": "Guard update",
+    "summary": "Installing Guard version ?",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_updated",
+   "data": {
+    "version": 35
+   },
+   "expected": {
+    "label": "Guard updated",
+    "summary": "Guard updated to version 35",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_updated",
+   "data": {},
+   "expected": {
+    "label": "Guard updated",
+    "summary": "Guard updated to version ?",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "guard_update_failed",
+   "data": {
+    "to": 35,
+    "reason": "INSTALL_FAILED_ABORTED"
+   },
+   "expected": {
+    "label": "Guard update failed",
+    "summary": "The update to Guard version 35 did not install: INSTALL_FAILED_ABORTED",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "guard_update_failed",
+   "data": {},
+   "expected": {
+    "label": "Guard update failed",
+    "summary": "The update to Guard version ? did not install",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "flags_dismissed",
+   "data": {
+    "count": 2,
+    "kinds": [
+     "gap",
+     "bad_hash"
+    ]
+   },
+   "expected": {
+    "label": "Flags dismissed",
+    "summary": "An admin dismissed 2 log chain problems (gap, bad hash). The entries and the flags are kept.",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "flags_dismissed",
+   "data": {
+    "count": 1,
+    "kinds": [
+     "gap"
+    ]
+   },
+   "expected": {
+    "label": "Flags dismissed",
+    "summary": "An admin dismissed 1 log chain problem (gap). The entries and the flags are kept.",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "flags_dismissed",
+   "data": {
+    "kinds": []
+   },
+   "expected": {
+    "label": "Flags dismissed",
+    "summary": "An admin dismissed some log chain problems. The entries and the flags are kept.",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "flags_dismissed",
+   "data": {
+    "count": 3,
+    "kinds": [
+     "a",
+     5
+    ]
+   },
+   "expected": {
+    "label": "Flags dismissed",
+    "summary": "An admin dismissed 3 log chain problems (a). The entries and the flags are kept.",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "command_ack",
+   "data": {
+    "type": "sync_policy",
+    "status": "done",
+    "detail": "Policy already up to date"
+   },
+   "expected": {
+    "label": "Command done",
+    "summary": "Ran sync policy: Policy already up to date",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "command_ack",
+   "data": {
+    "type": "find_it",
+    "status": "rejected",
+    "detail": "This Guard does not support find_it."
+   },
+   "expected": {
+    "label": "Command done",
+    "summary": "find it rejected: This Guard does not support find_it.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "command_ack",
+   "data": {
+    "status": "done"
+   },
+   "expected": {
+    "label": "Command done",
+    "summary": "Ran command",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "command_ack",
+   "data": {},
+   "expected": {
+    "label": "Command done",
+    "summary": "command had no result",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "grant",
+   "data": {
+    "action": "start",
+    "package": "com.duolingo",
+    "minutes": 15,
+    "endsAt": 1
+   },
+   "expected": {
+    "label": "Timed grant",
+    "summary": "Duolingo allowed for 15 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "grant",
+   "data": {
+    "action": "extend",
+    "package": "com.duolingo",
+    "minutes": 5,
+    "endsAt": 1
+   },
+   "expected": {
+    "label": "Timed grant",
+    "summary": "Duolingo extended by 5 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "grant",
+   "data": {
+    "action": "revoke",
+    "package": "com.duolingo",
+    "minutes": 0,
+    "endsAt": 0
+   },
+   "expected": {
+    "label": "Timed grant",
+    "summary": "Duolingo grant ended early",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "grant",
+   "data": {
+    "action": "start",
+    "minutes": 10
+   },
+   "expected": {
+    "label": "Timed grant",
+    "summary": "An app allowed for 10 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "grant",
+   "data": {
+    "action": "other",
+    "package": "com.duolingo"
+   },
+   "expected": {
+    "label": "Timed grant",
+    "summary": "action: other · package: com.duolingo",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "rule_blocked",
+   "data": {
+    "package": "com.duolingo",
+    "reason": "daily_limit"
+   },
+   "expected": {
+    "label": "Blocked by a rule",
+    "summary": "Duolingo blocked by its daily limit",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "rule_blocked",
+   "data": {
+    "package": "com.duolingo",
+    "reason": "schedule"
+   },
+   "expected": {
+    "label": "Blocked by a rule",
+    "summary": "Duolingo blocked by its schedule",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "rule_blocked",
+   "data": {
+    "package": "com.duolingo",
+    "reason": "restricted_day"
+   },
+   "expected": {
+    "label": "Blocked by a rule",
+    "summary": "Duolingo blocked by a restricted day",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "rule_blocked",
+   "data": {
+    "reason": "weird"
+   },
+   "expected": {
+    "label": "Blocked by a rule",
+    "summary": "An app blocked by a rule",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "volume_clamped",
+   "data": {
+    "fromPercent": 87,
+    "toPercent": 53,
+    "capPercent": 50,
+    "headphones": false,
+    "more": 0
+   },
+   "expected": {
+    "label": "Volume lowered",
+    "summary": "Media volume lowered from 87% to 53% (cap 50%)",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "volume_clamped",
+   "data": {
+    "fromPercent": 100,
+    "toPercent": 33,
+    "capPercent": 30,
+    "headphones": true,
+    "more": 4
+   },
+   "expected": {
+    "label": "Volume lowered",
+    "summary": "Media volume lowered from 100% to 33% on headphones (cap 30%), and 4 more times within 30 s",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "volume_clamped",
+   "data": {
+    "more": 1
+   },
+   "expected": {
+    "label": "Volume lowered",
+    "summary": "Media volume lowered from ?% to ?% (cap ?%), and 1 more time within 30 s",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "volume_clamped",
+   "data": {},
+   "expected": {
+    "label": "Volume lowered",
+    "summary": "Media volume lowered from ?% to ?% (cap ?%)",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "installs_override",
+   "data": {
+    "durationMs": 300000
+   },
+   "expected": {
+    "label": "Installs allowed",
+    "summary": "Block installs lifted from the PIN screen for 5 min",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "installs_override",
+   "data": {},
+   "expected": {
+    "label": "Installs allowed",
+    "summary": "Block installs lifted from the PIN screen for 0 s",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "time_changed",
+    "deltaMs": -3600000
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "The clock was moved back by 1 h.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "time_changed",
+    "deltaMs": 125000
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "The clock was moved forward by 2 min.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "time_changed"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "The clock was moved forward by 0 s.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "usb_debugging_changed",
+    "enabled": true
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "USB debugging was turned on.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "usb_debugging_changed",
+    "enabled": false
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "USB debugging was turned off.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "user_count_changed",
+    "count": 2,
+    "previous": 1
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "Android users changed from 1 to 2.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "user_count_changed"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "Android users changed from undefined to undefined.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "boots_without_guard",
+    "missed": 1
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "The tablet restarted 1 time without the Guard noticing (safe mode, or the Guard was stopped).",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "boots_without_guard",
+    "missed": 3
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "The tablet restarted 3 times without the Guard noticing (safe mode, or the Guard was stopped).",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "boots_without_guard"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "The tablet restarted undefined times without the Guard noticing (safe mode, or the Guard was stopped).",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "guard_gap",
+    "gapMs": 1200000
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "The Guard stopped logging for 20 min.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "guard_gap"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "The Guard stopped logging for 0 s.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "blocked_app_foreground",
+    "package": "com.example.game",
+    "reason": "daily_limit",
+    "state": "suspended"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "com.example.game came to the front although its daily limit blocks it.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "blocked_app_foreground",
+    "package": "com.duolingo",
+    "reason": "policy"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "Duolingo came to the front although the app lists blocks it.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "blocked_app_foreground",
+    "package": "com.duolingo",
+    "reason": "play_store"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "Duolingo came to the front although the Play Store setting blocks it.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "blocked_app_foreground",
+    "package": "com.duolingo",
+    "reason": "play_store_screen_on"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "Duolingo came to the front although the Play Store only shows while docked with the screen off blocks it.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "blocked_app_foreground",
+    "reason": "x"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "An app came to the front although a rule blocks it.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "blocked_app_foreground"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "An app came to the front although a rule blocks it.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "admin_disabled"
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "The Guard's device admin was turned off.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {
+    "kind": "something_new",
+    "n": 3
+   },
+   "expected": {
+    "label": "Tamper",
+    "summary": "kind: something_new · n: 3",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "tamper",
+   "data": {},
+   "expected": {
+    "label": "Tamper",
+    "summary": "",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "app_blocked_attempt",
+   "data": {
+    "package": "com.duolingo"
+   },
+   "expected": {
+    "label": "Blocked app opened",
+    "summary": "package: com.duolingo",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "new_thing",
+   "data": {
+    "a": 1,
+    "b": "x"
+   },
+   "expected": {
+    "label": "New thing",
+    "summary": "a: 1 · b: x",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "new_thing",
+   "data": {},
+   "expected": {
+    "label": "New thing",
+    "summary": "",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "new_thing",
+   "data": {
+    "a": 1.5,
+    "b": {
+     "c": [
+      1,
+      2
+     ]
+    },
+    "d": null,
+    "e": true,
+    "f": [
+     1,
+     "a"
+    ]
+   },
+   "expected": {
+    "label": "New thing",
+    "summary": "a: 1.5 · b: {\"c\":[1,2]} · d: null · e: true · f: [1,\"a\"]",
+    "tone": "quiet"
+   }
+  },
+  {
+   "type": "some_other_event",
+   "data": {},
+   "expected": {
+    "label": "Some other event",
+    "summary": "",
+    "tone": "quiet"
+   }
+  }
+ ]
+}
