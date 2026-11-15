@@ -3,6 +3,7 @@ import type { Db } from "@/db";
 import { devices, logChains, logEntries, logFlags } from "@/db/schema";
 import type { components } from "@/generated/schema";
 import { entryHash, GENESIS_HASH, type LogEntry } from "./log-chain";
+import { alertsForUpload } from "./alerts";
 import { serverLog } from "./remove-device";
 
 type ChainFlag = components["schemas"]["ChainFlag"];
@@ -24,7 +25,8 @@ export function retentionDays(env: Record<string, string | undefined> = process.
  * Entries that break the chain are stored anyway and flagged. Already-stored entries are ignored, so retries are safe.
  */
 export function ingestLogs(db: Db, deviceId: string, entries: LogEntry[], now = Date.now()): { acceptedThroughSeq: number; headHash?: string; flagged: ChainFlag[] } {
-  return db.transaction((tx) => {
+  const stored: LogEntry[] = [];
+  const result = db.transaction((tx) => {
     const flagged: ChainFlag[] = [];
     const flag = (kind: FlagKind, seq: number) => {
       flagged.push({ kind, seq });
@@ -53,6 +55,7 @@ export function ingestLogs(db: Db, deviceId: string, entries: LogEntry[], now = 
         data: JSON.stringify(e.data), prevHash: e.prevHash, hash: e.hash, receivedAt: now,
       }).run();
       head = { deviceId, seq: e.seq, hash: e.hash, ts: e.ts };
+      stored.push(e);
     }
     if (head) {
       tx.insert(logChains).values(head)
@@ -60,6 +63,11 @@ export function ingestLogs(db: Db, deviceId: string, entries: LogEntry[], now = 
     }
     return { acceptedThroughSeq: head?.seq ?? 0, ...(head && { headHash: head.hash }), flagged };
   });
+  // Alerts after the commit: tamper entries and chain problems this upload brought (raised once; see alerts.ts).
+  if (stored.some((e) => e.type === "tamper") || result.flagged.length > 0) {
+    alertsForUpload(db, deviceId, stored.map((e) => ({ seq: e.seq, type: e.type, data: e.data as Record<string, unknown> })), result.flagged, now);
+  }
+  return result;
 }
 
 /** Deletes expired entries (and the flags that outlived them). Returns how many entries went. */

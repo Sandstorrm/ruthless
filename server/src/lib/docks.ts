@@ -6,6 +6,8 @@ import type { Db } from "@/db";
 import type { Command } from "./commands";
 import { dockTablets, docks, tokens } from "@/db/schema";
 import type { components } from "@/generated/schema";
+import { alertsForDockTablets } from "./alerts";
+import { tabletCards } from "./dock-tablets";
 import { bearer, hashToken, newToken } from "./tokens";
 
 export type DockStatus = components["schemas"]["DockStatus"];
@@ -95,6 +97,13 @@ export function authenticateDock(db: Db, req: Request, now = Date.now()): DockId
 
 /** Stores a Dock's report: its own facts, and the tablets it sees now in place of the ones it reported before. */
 export function reportDockStatus(db: Db, dockId: string, status: DockStatus, now = Date.now()): void {
+  storeDockStatus(db, dockId, status, now);
+  // A tablet that needs "Set up tablet" or its accounts cleared is an alert (raised once; see alerts.ts).
+  const dock = db.select({ id: docks.id, name: docks.name }).from(docks).where(eq(docks.id, dockId)).get();
+  if (dock) alertsForDockTablets(db, dock, tabletCards(db, dockId), now);
+}
+
+function storeDockStatus(db: Db, dockId: string, status: DockStatus, now: number): void {
   db.transaction((tx) => {
     tx.update(docks).set({
       version: status.version, platform: status.platform, hostname: status.hostname ?? null,

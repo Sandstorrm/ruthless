@@ -6,6 +6,7 @@ import { and, desc, eq, gte, isNull, lt } from "drizzle-orm";
 import type { Db } from "@/db";
 import { devices, dockingChecks, penalties } from "@/db/schema";
 import type { components } from "@/generated/schema";
+import { alertDockingMissed } from "./alerts";
 import { mergePolicy, type Rule } from "./merge";
 import { onlineDockIds, dockedTablets } from "./panel";
 import { requestSync } from "./live";
@@ -103,18 +104,22 @@ export function checkDocking(db: Db, now = Date.now()): { deviceId: string; rule
       else result = live.has(d.serial) && d.dockedSince !== null && d.dockedSince <= deadlineAt ? "docked" : "missed";
       db.insert(dockingChecks).values({ deviceId: d.id, ruleId: rule.id, deadlineAt, result, checkedAt: now }).run();
       serverLog(db, d.id, "docking_checked", { ruleId: rule.id, result, deadlineAt, ...(stay > 0 && { stayMinutes: stay / 60_000 }), ...(reason && { reason }) }, now);
-      if (result === "missed") givePenalty(db, d, rule, deadlineAt, zone, now);
+      if (result === "missed") {
+        const penalty = givePenalty(db, d, rule, deadlineAt, zone, now);
+        alertDockingMissed(db, d.id, { id: rule.id, deadline: rule.params.deadline }, deadlineAt, penalty, now);
+      }
       out.push({ deviceId: d.id, ruleId: rule.id, result });
     }
   }
   return out;
 }
 
-function givePenalty(db: Db, d: typeof devices.$inferSelect, rule: { id: string; params: DockingParams; resetTime: string }, deadlineAt: number, zone: string, now: number) {
+/** Gives the rule's penalty for the next counting day. Returns what was given, or null when the rule gives none. */
+function givePenalty(db: Db, d: typeof devices.$inferSelect, rule: { id: string; params: DockingParams; resetTime: string }, deadlineAt: number, zone: string, now: number): { type: "subtract_time" | "restricted_day"; minutes?: number; day: string } | null {
   const action = rule.params.penalty;
   const type = action.type === "subtract_time" || action.type === "restricted_day" ? action.type : null;
   const minutes = typeof (action.params as { minutes?: unknown } | undefined)?.minutes === "number" ? (action.params as { minutes: number }).minutes : null;
-  if (!type || (type === "subtract_time" && (minutes === null || minutes < 1))) return;
+  if (!type || (type === "subtract_time" && (minutes === null || minutes < 1))) return null;
   // The next counting day: the one after the day the deadline was in.
   const [y, m, dd] = dayKeyAt(deadlineAt, zone, rule.resetTime).split("-").map(Number);
   const day = ymdString(addDays({ y, m, d: dd }, 1));
@@ -123,6 +128,7 @@ function givePenalty(db: Db, d: typeof devices.$inferSelect, rule: { id: string;
   serverLog(db, d.id, "penalty_given", { penaltyId: id, type, ...(minutes !== null && type === "subtract_time" && { minutes }), day, ruleId: rule.id }, now);
   bumpUserBundle(db, d.userId);
   requestSync(db, d.id);
+  return { type, ...(type === "subtract_time" && minutes !== null && { minutes }), day };
 }
 
 /** The recent penalties of a device, for its policy answer. Older days cannot matter any more. */
