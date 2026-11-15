@@ -1,9 +1,10 @@
 # android
 
-One Gradle project, two modules so far:
+One Gradle project, three modules:
 
 - **core**: generated protocol models (`schema/`), the Kotlin policy merge (`policy/`, mirrors `server/src/lib/merge.ts`) and the Guard API client (`api/`).
-- **guard**: the Guard app, running as Device Owner. `admin` comes in Phase 3.
+- **guard**: the Guard app, running as Device Owner.
+- **admin**: the Admin app (Compose, Material 3 Expressive), a client of the panel's `/api/admin` API. Packages `home`, `user`, `device`, `pairing`, `policy`, `logs`, `settings` and `alerts` are one screen area each; `net` holds the client, session and the change stream; `ui` the shared pieces. `./gradlew :admin:assembleDebug`. In a debug build, `adb shell am start -n me.sandstorm.ruthless.admin/.MainActivity --es server HOST:PORT --es token TOKEN` signs in with a token from the panel's `/api/dev-login`.
 
 Needs a JDK (17 or newer) and the Android SDK with platform 37. Gradle 9.8 comes from the wrapper; AGP 9.5 and Kotlin 2.4.
 
