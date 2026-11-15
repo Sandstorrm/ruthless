@@ -42,5 +42,6 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.activity.compose)
     implementation(libs.okhttp) // The admin API and the panel's event stream.
+    implementation(libs.zxing.core) // QR codes.
     testImplementation(libs.junit)
 }
