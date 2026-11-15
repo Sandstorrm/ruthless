@@ -1,0 +1,274 @@
+{
+    "shared-untouched": {
+        "scope": "shared",
+        "body": {
+            "alwaysOnApps": [
+                "com.hidden.sys"
+            ],
+            "playStoreEnabled": true,
+            "restrictions": {
+                "blockInstalls": true
+            },
+            "rules": [
+                {
+                    "id": "limit:com.yt",
+                    "type": "daily_limit",
+                    "params": {
+                        "app": "com.yt",
+                        "minutes": 30
+                    }
+                }
+            ],
+            "pin": "1234",
+            "mode": "whitelist",
+            "apps": [
+                "com.yt",
+                "com.hidden.sys"
+            ],
+            "blockedBehaviour": "hidden",
+            "knownApps": [
+                "com.tt",
+                "com.yt"
+            ]
+        }
+    },
+    "shared-empty": {
+        "scope": "shared",
+        "body": {
+            "alwaysOnApps": [],
+            "playStoreEnabled": true,
+            "restrictions": {
+                "blockInstalls": true
+            },
+            "mode": "whitelist",
+            "apps": [],
+            "blockedBehaviour": "hidden"
+        }
+    },
+    "shared-edited": {
+        "scope": "shared",
+        "body": {
+            "alwaysOnApps": [
+                "com.hidden.sys",
+                "com.tt"
+            ],
+            "dailyResetTime": "05:15",
+            "playStoreEnabled": false,
+            "restrictions": {
+                "blockSafeMode": false,
+                "blockInstalls": true
+            },
+            "rules": [
+                {
+                    "id": "custom",
+                    "type": "future_type",
+                    "params": {
+                        "x": 1
+                    }
+                },
+                {
+                    "id": "limit:com.yt",
+                    "type": "daily_limit",
+                    "params": {
+                        "app": "com.yt",
+                        "minutes": 45
+                    }
+                },
+                {
+                    "id": "limit:com.tt",
+                    "type": "daily_limit",
+                    "params": {
+                        "app": "com.tt",
+                        "minutes": 0
+                    }
+                },
+                {
+                    "id": "window:com.yt:a1b2c3",
+                    "type": "schedule",
+                    "params": {
+                        "app": "com.yt",
+                        "mode": "allow",
+                        "days": [
+                            1,
+                            2,
+                            3,
+                            4,
+                            5
+                        ],
+                        "from": "15:00",
+                        "to": "18:00"
+                    }
+                },
+                {
+                    "id": "volume",
+                    "type": "volume_cap",
+                    "params": {
+                        "maxPercent": 70,
+                        "headphoneMaxPercent": 40
+                    }
+                },
+                {
+                    "id": "docking",
+                    "type": "docking",
+                    "params": {
+                        "deadline": "21:00",
+                        "durationMinutes": 30,
+                        "penalty": {
+                            "type": "subtract_time",
+                            "params": {
+                                "minutes": 25
+                            }
+                        }
+                    }
+                }
+            ],
+            "pin": "1234",
+            "mode": "whitelist",
+            "apps": [
+                "com.hidden.sys",
+                "com.tt"
+            ],
+            "blockedBehaviour": "greyed",
+            "newApps": {
+                "access": "always",
+                "timer": {
+                    "limitMinutes": 20,
+                    "windows": [
+                        {
+                            "mode": "block",
+                            "days": [
+                                6,
+                                7
+                            ],
+                            "from": "09:00",
+                            "to": "10:30"
+                        }
+                    ]
+                }
+            },
+            "knownApps": [
+                "com.tt",
+                "com.yt"
+            ]
+        }
+    },
+    "user-untouched": {
+        "scope": "user",
+        "body": {
+            "pin": "2468",
+            "whitelist": [],
+            "blacklist": []
+        }
+    },
+    "user-edited": {
+        "scope": "user",
+        "body": {
+            "showSystemApps": true,
+            "alwaysOnApps": [
+                "com.tt"
+            ],
+            "dailyResetTime": "03:30",
+            "playStoreEnabled": true,
+            "restrictions": {
+                "blockInstalls": false
+            },
+            "rules": [
+                {
+                    "id": "s-limit",
+                    "type": "daily_limit",
+                    "params": {
+                        "app": "com.yt",
+                        "minutes": 15
+                    }
+                },
+                {
+                    "id": "window:com.yt:zz",
+                    "type": "schedule",
+                    "params": {
+                        "app": "com.yt",
+                        "mode": "block",
+                        "days": [
+                            7
+                        ],
+                        "from": "10:00",
+                        "to": "11:00"
+                    }
+                },
+                {
+                    "id": "volume",
+                    "type": "volume_cap",
+                    "params": {
+                        "maxPercent": 30,
+                        "headphoneMaxPercent": 10
+                    }
+                },
+                {
+                    "id": "dock",
+                    "type": "docking",
+                    "params": {
+                        "deadline": "20:00",
+                        "penalty": {
+                            "type": "restricted_day"
+                        }
+                    }
+                }
+            ],
+            "pin": "2468",
+            "newApps": {
+                "access": "allowed",
+                "timer": {
+                    "limitMinutes": 10,
+                    "windows": [
+                        {
+                            "mode": "allow",
+                            "days": [
+                                1
+                            ],
+                            "from": "08:00",
+                            "to": "09:00"
+                        }
+                    ]
+                }
+            },
+            "whitelist": [
+                "com.hidden.sys",
+                "com.tt"
+            ],
+            "blacklist": [
+                "com.yt"
+            ]
+        }
+    },
+    "user-off": {
+        "scope": "user",
+        "body": {
+            "rules": [
+                {
+                    "id": "volume",
+                    "type": "volume_cap",
+                    "params": {
+                        "maxPercent": 60
+                    },
+                    "enabled": false
+                },
+                {
+                    "id": "dock",
+                    "type": "docking",
+                    "params": {
+                        "deadline": "21:00",
+                        "penalty": {
+                            "type": "none"
+                        }
+                    },
+                    "enabled": false
+                }
+            ],
+            "pin": "2468",
+            "newApps": {
+                "timer": {}
+            },
+            "whitelist": [],
+            "blacklist": []
+        }
+    }
+}
