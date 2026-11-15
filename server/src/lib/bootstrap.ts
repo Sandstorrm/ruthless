@@ -1,5 +1,6 @@
 import { getDb } from "@/db";
 import { deleteOldCommands, expireCommands } from "./commands";
+import { deleteOldAlerts, sweepOfflineDevices } from "./alerts";
 import { applyEnvReset, ensureSetupCode } from "./admin-auth";
 import { dispatchDockCommand, installDockLive, isDockLive } from "./dock-live";
 import { checkDocking, deleteOldDocking, syncDocked } from "./docking";
@@ -51,6 +52,8 @@ function scheduleLogCleanup(db: ReturnType<typeof getDb>): void {
       if (c > 0) console.log(`[ruthless] Removed ${c} old commands.`);
       const k = deleteOldDocking(db);
       if (k > 0) console.log(`[ruthless] Removed ${k} old docking checks and penalties.`);
+      const a = deleteOldAlerts(db);
+      if (a > 0) console.log(`[ruthless] Removed ${a} old alerts.`);
     } catch (e) {
       console.error("[ruthless] Log retention failed", e);
     }
@@ -86,6 +89,7 @@ function scheduleCommandSweep(db: ReturnType<typeof getDb>): void {
       rotateTokensDue(db, (dockId, input) => dispatchDockCommand(db, dockId, input));
       claimDockedDevices(db, (dockId, input) => dispatchDockCommand(db, dockId, input), isLive);
       revokeStaleRotations(db);
+      sweepOfflineDevices(db, isLive);
     } catch (e) {
       console.error("[ruthless] Command sweep failed", e);
     }

@@ -247,3 +247,27 @@ export const dockingChecks = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.deviceId, t.ruleId, t.deadlineAt] })],
 );
+
+/**
+ * Alerts for the admin: something the admin should hear about (a missed docking deadline, a tamper sign, a new tablet to set up).
+ * The history behind `GET /api/admin/alerts` and its stream; `id` is the stream's event id, so a client resumes from the last one it saw.
+ * `userId` and `deviceId` are plain text, not references: an alert outlives the device or User it was about.
+ */
+export const alerts = sqliteTable(
+  "alerts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    userId: text("user_id"),
+    deviceId: text("device_id"),
+    dockId: text("dock_id"),
+    /** What the kind adds, as JSON (the tamper kind, the penalty, the tablet's serial). */
+    data: text("data").notNull().default("{}"),
+    /** Raising the same thing again inside the kind's window is skipped, so a repeating cause is one alert. */
+    dedupeKey: text("dedupe_key").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("alerts_dedupe_idx").on(t.dedupeKey, t.createdAt), index("alerts_created_idx").on(t.createdAt)],
+);
