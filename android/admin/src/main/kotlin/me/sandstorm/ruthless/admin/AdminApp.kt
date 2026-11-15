@@ -25,6 +25,7 @@ class AdminApp : Application() {
         session = Session(this)
         client = AdminClient(session)
         events = PanelEvents(session)
+        me.sandstorm.ruthless.admin.alerts.AlertController.install(this)
         // The change stream runs while signed in.
         scope.launch { session.state.collectLatest { if (it.signedIn) events.run() } }
     }

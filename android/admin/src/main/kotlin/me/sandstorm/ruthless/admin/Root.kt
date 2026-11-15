@@ -54,7 +54,7 @@ private val TABS = listOf(
 
 /** Sign-in until there is a token, then the app: a navigation bar on a phone, a rail on a tablet. */
 @Composable
-fun AdminRoot() {
+fun AdminRoot(launchRoute: Route? = null, onLaunchRouteHandled: () -> Unit = {}) {
     val app = LocalAdmin.current
     val session by app.session.state.collectAsState()
     if (!session.signedIn) {
@@ -64,6 +64,15 @@ fun AdminRoot() {
     val nav = remember { AdminNav() }
     val snackbar = remember { SnackbarHostState() }
     BackHandler(enabled = nav.stack.size > 1) { nav.back() }
+    // A tapped notification names the page it answers (alerts/AlertIntents).
+    androidx.compose.runtime.LaunchedEffect(launchRoute) {
+        when (launchRoute) {
+            null -> return@LaunchedEffect
+            is Route.User -> { nav.tab(Route.Home); nav.open(launchRoute) }
+            else -> nav.tab(launchRoute)
+        }
+        onLaunchRouteHandled()
+    }
     CompositionLocalProvider(LocalSnackbar provides snackbar) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
