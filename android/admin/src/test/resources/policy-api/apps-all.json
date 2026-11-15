@@ -1,0 +1,364 @@
+{
+ "apps": [
+  {
+   "id": "com.android.internal.systemui.navbar.threebutton",
+   "label": "3 Button Navigation Bar",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.accessibility",
+   "label": "Accessibility",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.acellus.acellus",
+   "label": "Acellus",
+   "launchable": true,
+   "system": false
+  },
+  {
+   "id": "com.google.android.adservices.api",
+   "label": "Ad privacy",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.sec.hearingadjust",
+   "label": "Adapt sound",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.service.aircommand",
+   "label": "Air command",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.android.verifier",
+   "label": "Android Developer Verifier",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.android.egg",
+   "label": "Android Easter Egg",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.android.ext.services",
+   "label": "Android Services Library",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.android.setupwizard",
+   "label": "Android Setup",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.android.ext.shared",
+   "label": "Android Shared Library",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.android.apps.restore",
+   "label": "Android Switch",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "android",
+   "label": "Android System",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.android.as",
+   "label": "Android System Intelligence",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.android.contactkeys",
+   "label": "Android System Key Verifier",
+   "launchable": false,
+   "system": false
+  },
+  {
+   "id": "com.google.android.webview",
+   "label": "Android System WebView",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "android.auto_generated_rro_product__",
+   "label": "android.auto_generated_rro_product__",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "android.auto_generated_rro_vendor__",
+   "label": "android.auto_generated_rro_vendor__",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.rovio.baba",
+   "label": "Angry Birds 2",
+   "launchable": true,
+   "system": false
+  },
+  {
+   "id": "com.samsung.android.sm.devicesecurity",
+   "label": "App protection",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.app.updatecenter",
+   "label": "App update",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.mapsagent",
+   "label": "Application recommendations",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.sec.android.app.applinker",
+   "label": "AppLinker",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.ar.core",
+   "label": "ARCore",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.audiomirroring",
+   "label": "AudioMirroring",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.authfw",
+   "label": "Authentication Framework",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.rampart",
+   "label": "Auto Blocker",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.sec.mhs.smarttethering",
+   "label": "Auto Hotspot",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.samsungpassautofill",
+   "label": "Autofill with Samsung Pass",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.mcf.autohotspot",
+   "label": "AutoHotspotMDE",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.privateaccesstokens",
+   "label": "Automatic verification",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.aremojieditor",
+   "label": "Avatar Editor",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.sec.android.mimage.avatarstickers",
+   "label": "Avatar Stickers",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.sec.android.provider.badge",
+   "label": "BadgeProvider",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.android.dreams.basic",
+   "label": "Basic Daydreams",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.bbc.bbcagent",
+   "label": "BBCAgent",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.biometrics.app.setting",
+   "label": "Biometrics",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.bixby.agent",
+   "label": "Bixby",
+   "launchable": true,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.visionintelligence",
+   "label": "Bixby Vision",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.bixbyvision.framework",
+   "label": "BixbyVision Framework",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.android.providers.blockednumber",
+   "label": "Blocked Numbers Storage",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.android.bluetooth",
+   "label": "Bluetooth",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.sec.android.app.bluetoothagent",
+   "label": "Bluetooth Agent",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.android.bluetoothmidiservice",
+   "label": "Bluetooth MIDI Service",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.android.bookmarkprovider",
+   "label": "Bookmark Provider",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.brightnessbackupservice",
+   "label": "BrightnessBNR",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.sec.android.app.popupcalculator",
+   "label": "Calculator",
+   "launchable": true,
+   "system": false
+  },
+  {
+   "id": "com.samsung.android.calendar",
+   "label": "Calendar",
+   "launchable": true,
+   "system": false
+  },
+  {
+   "id": "com.android.providers.calendar",
+   "label": "Calendar storage",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.incallui",
+   "label": "Call",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.mdecservice",
+   "label": "Call & text on other devices",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.android.calllogbackup",
+   "label": "Call Log Backup/Restore",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.callassistant",
+   "label": "Call Services",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.app.telephonyui",
+   "label": "Call settings",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.callbgprovider",
+   "label": "CallBGProvider",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.sec.android.app.camera",
+   "label": "Camera",
+   "launchable": true,
+   "system": true
+  },
+  {
+   "id": "com.samsung.android.hwresourceshare",
+   "label": "Camera Share",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.android.cameraextensions",
+   "label": "CameraExtensionsProxy",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.android.captiveportallogin",
+   "label": "Captive portal login",
+   "launchable": false,
+   "system": true
+  },
+  {
+   "id": "com.google.android.cellbroadcastservice",
+   "label": "Cell Broadcast Service",
+   "launchable": false,
+   "system": true
+  }
+ ]
+}

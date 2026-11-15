@@ -235,7 +235,7 @@ fun PercentSlider(label: String, value: Int, onChange: (Int) -> Unit, max: Int, 
     val change = rememberUpdatedState(onChange)
     // A slider state holds its own value, so it is rebuilt when the range changes (the headphone cap's range is the media cap) and follows outside changes.
     key(max) {
-        val slider = rememberSliderState(value.toFloat().coerceIn(0f, max.toFloat()), (max / step - 1).coerceAtLeast(0), 0f..max.toFloat().coerceAtLeast(1f))
+        val slider = rememberSliderState(value.toFloat().coerceIn(0f, max.toFloat()), if (max % step == 0) (max / step - 1).coerceAtLeast(0) else 0, 0f..max.toFloat().coerceAtLeast(1f))
         LaunchedEffect(value) { if (slider.value != value.toFloat()) slider.value = value.toFloat().coerceIn(0f, max.toFloat()) }
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Slider(
