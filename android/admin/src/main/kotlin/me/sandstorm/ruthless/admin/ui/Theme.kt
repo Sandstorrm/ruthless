@@ -9,6 +9,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 /** `system`, `light` or `dark`; kept by [Appearance] and changed in Settings > Appearance. */
 enum class ThemeMode { System, Light, Dark }
@@ -40,6 +41,11 @@ fun AdminTheme(mode: ThemeMode = ThemeMode.System, content: @Composable () -> Un
     MaterialExpressiveTheme(
         colorScheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context),
         motionScheme = MotionScheme.expressive(),
+        shapes = androidx.compose.material3.Shapes(
+            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp), small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), large = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(44.dp),
+        ),
         content = content,
     )
 }

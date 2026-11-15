@@ -19,6 +19,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
@@ -41,13 +43,25 @@ fun Screen(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(title) },
-                subtitle = subtitle?.let { { Text(it) } },
-                navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
-                actions = actions,
-                scrollBehavior = scroll,
-            )
+            val tone = LocalScreenTone.current
+            // The header wears the page's tone, with shapes turning behind the title; it shrinks to a slim bar as the list scrolls.
+            HeroBackdrop(tone) {
+                LargeFlexibleTopAppBar(
+                    title = { Text(title, fontWeight = FontWeight.Bold) },
+                    subtitle = subtitle?.let { { Text(it) } },
+                    navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                    actions = actions,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent, titleContentColor = tone.onContainer(),
+                        subtitleContentColor = tone.onContainer().copy(alpha = 0.8f), navigationIconContentColor = tone.onContainer(), actionIconContentColor = tone.onContainer(),
+                    ),
+                    expandedHeight = if (subtitle != null) 176.dp else 136.dp,
+                    scrollBehavior = scroll,
+                )
+            }
         },
     ) { padding -> Box(Modifier.fillMaxSize().padding(padding)) { content(PaddingValues(0.dp)) } }
 }
+
+/** The tone of the page header. The root sets it per tab (Home primary, Policy tertiary, Logs secondary), as the panel's pages are. */
+val LocalScreenTone = androidx.compose.runtime.compositionLocalOf { Tone.Primary }

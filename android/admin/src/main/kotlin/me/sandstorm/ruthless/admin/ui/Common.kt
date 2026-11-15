@@ -132,18 +132,12 @@ fun EmptyState(title: String, text: String? = null, modifier: Modifier = Modifie
 
 // ---- Pieces ------------------------------------------------------------------------------------------------------
 
-/** A round avatar with the name's first letter, colored by the name so the same User always looks the same. */
+/** A shape-cut avatar with the name's first letter (cookie, flower, burst ...), colored by the name so the same User always looks the same. */
 @Composable
-fun Avatar(name: String, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 40.dp) {
-    val scheme = MaterialTheme.colorScheme
-    val tones = listOf(scheme.primaryContainer to scheme.onPrimaryContainer, scheme.secondaryContainer to scheme.onSecondaryContainer, scheme.tertiaryContainer to scheme.onTertiaryContainer)
-    val (bg, fg) = tones[(name.hashCode() and 0x7fffffff) % tones.size]
-    Surface(modifier.size(size).clip(CircleShape), color = bg, contentColor = fg) {
-        Box(contentAlignment = Alignment.Center) { Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-    }
-}
+fun Avatar(name: String, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 40.dp) = ShapeAvatar(name, modifier, size)
 
 /** A confirm dialog like the panel's: [confirmLabel] runs [onConfirm]; set [destructive] for the red button. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -159,12 +153,12 @@ fun ConfirmDialog(
         text = { Text(text) },
         confirmButton = {
             if (destructive) {
-                Button(onClick = { onDismiss(); onConfirm() }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)) { Text(confirmLabel) }
+                Button(onClick = { onDismiss(); onConfirm() }, shapes = androidx.compose.material3.ButtonDefaults.shapes(), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)) { Text(confirmLabel) }
             } else {
-                Button(onClick = { onDismiss(); onConfirm() }) { Text(confirmLabel) }
+                Button(onClick = { onDismiss(); onConfirm() }, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text(confirmLabel) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text("Cancel") } },
     )
 }
 

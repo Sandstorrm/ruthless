@@ -6,6 +6,14 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import me.sandstorm.ruthless.admin.ui.LocalScreenTone
+import me.sandstorm.ruthless.admin.ui.Tone
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -96,7 +104,22 @@ fun AdminRoot(launchRoute: Route? = null, onLaunchRouteHandled: () -> Unit = {})
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 private fun Page(nav: AdminNav) {
-    AnimatedContent(targetState = nav.current, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "page") { route ->
+    val tone = when (nav.tabOf) { Route.Policy -> Tone.Tertiary; is Route.Logs -> Tone.Secondary; Route.Settings -> Tone.Primary; else -> Tone.Primary }
+    CompositionLocalProvider(LocalScreenTone provides tone) {
+    AnimatedContent(
+        targetState = nav.current,
+        transitionSpec = {
+            val spring = spring<Float>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+            val push = targetState is Route.User && initialState !is Route.User
+            val pop = initialState is Route.User && targetState !is Route.User
+            when {
+                push -> (slideInHorizontally(spring(0.8f, Spring.StiffnessMediumLow)) { it / 3 } + fadeIn(spring)) togetherWith (fadeOut(spring) + scaleOut(spring, 0.94f))
+                pop -> (fadeIn(spring) + scaleIn(spring, 0.94f)) togetherWith (slideOutHorizontally(spring(0.8f, Spring.StiffnessMediumLow)) { it / 3 } + fadeOut(spring))
+                else -> (fadeIn(spring) + scaleIn(spring, 0.92f)) togetherWith fadeOut(spring)
+            }
+        },
+        label = "page",
+    ) { route ->
         when (route) {
             Route.Home -> HomeScreen(nav)
             is Route.User -> UserScreen(route.id, nav)
@@ -104,6 +127,7 @@ private fun Page(nav: AdminNav) {
             is Route.Logs -> LogsScreen(route.userId, nav)
             Route.Settings -> SettingsScreen(nav)
         }
+    }
     }
 }
 
