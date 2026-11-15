@@ -107,7 +107,7 @@ private fun DevicesCard(user: UserCard, nav: AdminNav, reload: () -> Unit) {
             if (user.devices.isEmpty()) {
                 Text("No devices yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            user.devices.forEach { d -> DeviceRow(d, onChanged = reload) }
+            user.devices.forEach { d -> DeviceRow(d, onChanged = reload, showOs = true) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { pairing = true }) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
