@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ruthless"
-include(":core", ":guard")
+include(":core", ":guard", ":admin")

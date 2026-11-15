@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The red R, inside the 66 dp safe zone of the 108 dp adaptive icon canvas. The same shape is the themed (monochrome) layer, which the system tints. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#EB0004"
+        android:fillType="evenOdd"
+        android:pathData="M43.09,30.77 L74.86,30.77 L81.99,39.12 L79.14,50.93 L71.06,57.72 L65.36,57.79 L79.20,77.06 L65.70,77.13 L51.98,57.85 L44.18,57.92 L38.88,77.13 L25.99,77.20 L34.81,38.85 Z M47.71,40.48 L68.48,40.48 L69.43,41.56 L68.07,47.67 L66.78,48.83 L45.60,48.76 Z" />
+</vector>
