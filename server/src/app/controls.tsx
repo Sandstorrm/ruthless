@@ -9,7 +9,7 @@ interface Option<T extends string> {
   value: T;
   label: string;
   disabled?: boolean;
-  /** Tints the option while it is selected: Allow green, Block red, Always gold (see `.segmented [data-tone]`). */
+  /** Tints the option while it is selected: Allow green, Block red, Always tertiary (see `.segmented [data-tone]`). */
   tone?: "allow" | "block" | "always";
 }
 
