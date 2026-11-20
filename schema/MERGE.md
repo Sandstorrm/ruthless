@@ -15,7 +15,7 @@ General rule: a setting that is present in the User policy wins over the shared 
 | `rules` | Merged by rule `id`. A User rule replaces the shared rule with the same id. `enabled: false` switches a shared rule off for that User. The effective list keeps only enabled rules, in this order: shared rules (replaced in place), then User-only rules in their own order. |
 | `newApps` | `access` and `timer` are merged separately: the User's value if present, else the shared one. A User's `timer` replaces the shared template as a whole (an empty `{}` means no limits). |
 | `mode`, `apps`, `blockedBehaviour`, `knownApps` | Shared only. A User policy cannot change them. |
-| `pin` | Never merged. The server picks the User's PIN if set, else the shared one, and sends only its hash as `pinHash`. A User with `pinOff` has none (`pinHash` null) whatever the shared policy says; `pinOff` itself is not sent to devices. |
+| `pin` | Never merged. The server picks the User's PIN if set, else the shared one, and sends only its hash as `pinHash`. The shared PIN always exists (the Server makes a random 6-digit one when none is set), so `pinHash` is never null. `pinOff` is no longer used: the Server ignores it and does not send it to devices. |
 
 ## App access
 

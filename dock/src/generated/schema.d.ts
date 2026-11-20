@@ -594,8 +594,8 @@ export interface components {
              */
             version: number;
             newApps?: components["schemas"]["NewApps"];
-            /** @description Server side only. This User has no offline PIN, even when a shared PIN exists, so `pinHash` is null for
-             *     their devices. Removed before a policy is sent to a device. Setting the User's own PIN clears it.
+            /** @description Server side only, and no longer used: the offline PIN is not optional, so every device has one. Older
+             *     policies may still carry it; the Server ignores it and drops it on the next save.
              *      */
             pinOff?: boolean;
             /** @description Always allowed for this User, even if the shared policy blocks them. */

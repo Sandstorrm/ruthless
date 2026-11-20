@@ -31,7 +31,7 @@ export default async function SettingsPage() {
   return (
     <>
       <FlashTarget />
-      <PageHero title="Settings" tone="blend" kind="settings">Make the panel yours, and sign out.</PageHero>
+      <PageHero title="Settings" tone="blend" kind="settings" actions={<LogoutButton />}>How the panel looks, where the tablets reach it, and how they behave. Ruthless v{process.env.RUTHLESS_VERSION}, signed in as admin.</PageHero>
       <h2>Appearance</h2>
       <AppearanceSettings initial={theme} />
       <DisplaySettings showDockNames={showDockNames} />
@@ -45,13 +45,6 @@ export default async function SettingsPage() {
       <WifiSettings saved={wifiState(db)} />
       <h2>Docks</h2>
       <DocksSettings initial={{ docks: dockCards(db), serverVersion: Number(process.env.RUTHLESS_VERSION) }} serverUrlSet={!!getSetting(db, SERVER_URL_KEY)} showDockNames={showDockNames} />
-      <h2>Session</h2>
-      <div className="card">
-        <div className="setting">
-          <div><strong>Signed in as admin</strong><small>Ruthless v{process.env.RUTHLESS_VERSION}</small></div>
-          <LogoutButton />
-        </div>
-      </div>
     </>
   );
 }

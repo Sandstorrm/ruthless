@@ -75,7 +75,7 @@ function declarations(scheme: DynamicScheme, dark: boolean): string {
     const p = TonalPalette.fromHueAndChroma(hue, chroma);
     return `--${name}:${hexFromArgb(p.tone(dark ? 80 : 40))};--${name}-container:${hexFromArgb(p.tone(dark ? 30 : 90))};--on-${name}-container:${hexFromArgb(p.tone(dark ? 90 : 10))};`;
   };
-  out.push(custom("ok", 145, 40), custom("warn", 70, 60));
+  out.push(custom("ok", 145, 40), custom("warn", 70, 60), custom("gold", 88, 36), custom("deny", 25, 34));
   const tick = hexFromArgb(M.onPrimary.getArgb(scheme)).slice(1);
   out.push(`--check-on-primary:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23${tick}' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");`);
   return out.join("");

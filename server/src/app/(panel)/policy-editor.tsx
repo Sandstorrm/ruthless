@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { AppIcon } from "@/app/app-icon";
 import { FilterBar, SaveBar, SearchField, Segmented, SwitchRow } from "@/app/controls";
 import { Dropdown } from "@/app/dropdown";
+import { EmptyState } from "@/app/empty-state";
 import { Icon } from "@/app/icons";
 import { PinRow, sendPinChoice, validPin, type PinMode } from "./pin-row";
 import { useToast } from "@/app/toast";
@@ -28,7 +29,7 @@ type Props =
   | { scope: "shared"; initial: SharedPolicy; apps: InstalledApp[]; features: string[]; showPackages: boolean; pin: PinProps }
   | { scope: "user"; userId: string; initial: UserPolicy; shared: SharedPolicy; apps: InstalledApp[]; allApps: InstalledApp[]; features: string[]; showPackages: boolean; pin: PinProps; docking?: DockingSection };
 
-type PinProps = { scope: string; label: string; value?: string; off?: boolean; hint: string; inherited?: boolean };
+type PinProps = { scope: string; label: string; value?: string; hint: string };
 type Row = InstalledApp & { unknown?: boolean };
 type Tri = "inherit" | "on" | "off";
 type Show = "all" | "blocked" | "allowed" | "always";
@@ -119,10 +120,10 @@ export function PolicyEditor(props: Props) {
   const initialLevels = userLevelsFrom(initialUser, sharedAlways);
   const [levels, setLevels] = useState(initialLevels);
   const initialSystem: Tri = initialUser.showSystemApps === undefined ? "inherit" : initialUser.showSystemApps ? "on" : "off";
-  // The System apps switch only says which rows to show. The saved `showSystemApps` follows from the app levels (see below).
-  const [showSystem, setShowSystem] = useState(() => mergePolicy(initialShared, initialUser).showSystemApps);
+  // The System apps switch only says which rows to show, and it always starts off. The saved `showSystemApps` follows from the app levels (see below).
+  const [showSystem, setShowSystem] = useState(false);
   // The offline PIN is written through its own endpoints, but it is edited and saved like everything else here.
-  const savedPinMode: PinMode = !isShared && props.pin.off ? "off" : props.pin.value ? "on" : "default";
+  const savedPinMode: PinMode = isShared || props.pin.value ? "on" : "default";
   const savedPinDigits = props.pin.value ?? "";
   const [pinMode, setPinMode] = useState<PinMode>(savedPinMode);
   const [pinDigits, setPinDigits] = useState(savedPinDigits);
@@ -235,7 +236,7 @@ export function PolicyEditor(props: Props) {
     setUserNewLevel(initialUserNewLevel);
     setUserNewTimers(initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined);
     setLevels(initialLevels);
-    setShowSystem(mergePolicy(initialShared, initialUser).showSystemApps);
+    setShowSystem(false);
     setPinMode(savedPinMode);
     setPinDigits(savedPinDigits);
     setPinTried(false);
@@ -327,6 +328,7 @@ export function PolicyEditor(props: Props) {
     setBulkOpen(false);
     toast(`Timers set for ${ids.length} ${ids.length === 1 ? "app" : "apps"}. Save to keep them.`);
   }
+  const defaultTone = (id: string) => (appAccess(sharedNow, id) === "blocked" ? "block" : sharedNow.alwaysOnApps.includes(id) ? "always" : "allow") as "allow" | "block" | "always";
   const defaultLabel = (id: string) => (appAccess(sharedNow, id) === "blocked" ? "Default Block" : sharedNow.alwaysOnApps.includes(id) ? "Default Always" : "Default Allow");
 
   async function save() {
@@ -436,7 +438,7 @@ export function PolicyEditor(props: Props) {
             </UserDockingSetting>
           </>
         )}
-        <PinRow isShared={isShared} hint={props.pin.hint} inherited={props.pin.inherited} mode={pinMode} digits={pinDigits} invalid={pinTried && !validPin(pinDigits)} onMode={edit(setPinMode)} onDigits={(d) => { edit(setPinDigits)(d); setPinTried(false); }} />
+        <PinRow isShared={isShared} hint={props.pin.hint} mode={pinMode} digits={pinDigits} invalid={pinTried && !validPin(pinDigits)} onMode={edit(setPinMode)} onDigits={(d) => { edit(setPinDigits)(d); setPinTried(false); }} />
       </section>
 
       <FilterBar>
@@ -453,7 +455,7 @@ export function PolicyEditor(props: Props) {
       <p className="summary">
         Always means allowed, and the app keeps working when a daily limit or a schedule would block it, or a docking penalty applies. A blocked app stays blocked.
       </p>
-      {props.apps.length === 0 && <div className="empty"><strong>No apps yet</strong><span>They appear here after a paired device syncs.</span></div>}
+      {props.apps.length === 0 && <EmptyState icon="apps" title="No apps yet">They appear here after a paired device syncs.</EmptyState>}
 
       {props.apps.length > 0 && (
         <>
@@ -473,16 +475,16 @@ export function PolicyEditor(props: Props) {
                   <td className="c-choice">
 {isShared ? (
                       <Segmented compact name="level-new" label="Access for new apps" value={effective.newApps.access} onChange={edit(setNewAccess)} options={[
-                        { value: "blocked", label: "Block", disabled: !supports("new_apps") },
-                        { value: "allowed", label: "Allow", disabled: !supports("new_apps") },
-                        { value: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
+                        { value: "blocked", tone: "block", label: "Block", disabled: !supports("new_apps") },
+                        { value: "allowed", tone: "allow", label: "Allow", disabled: !supports("new_apps") },
+                        { value: "always", tone: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
                       ]} />
                     ) : (
                       <Segmented compact name="level-new" label="Access for new apps for this User" value={userNewLevel} onChange={edit(setUserNewLevel)} options={[
-                        { value: "default", label: `Default ${sharedNow.newApps.access === "blocked" ? "Block" : sharedNow.newApps.access === "allowed" ? "Allow" : "Always"}`, disabled: !supports("new_apps") },
-                        { value: "allow", label: "Allow", disabled: !supports("new_apps") },
-                        { value: "block", label: "Block", disabled: !supports("new_apps") },
-                        { value: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
+                        { value: "default", label: `Default ${sharedNow.newApps.access === "blocked" ? "Block" : sharedNow.newApps.access === "allowed" ? "Allow" : "Always"}`, tone: sharedNow.newApps.access === "blocked" ? "block" : sharedNow.newApps.access === "allowed" ? "allow" : "always", disabled: !supports("new_apps") },
+                        { value: "allow", tone: "allow", label: "Allow", disabled: !supports("new_apps") },
+                        { value: "block", tone: "block", label: "Block", disabled: !supports("new_apps") },
+                        { value: "always", tone: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
                       ]} />
                     )}
                   </td>
@@ -504,16 +506,16 @@ export function PolicyEditor(props: Props) {
                     <td className="c-choice">
                       {isShared ? (
                         <Segmented compact name="level-bulk" label="Access for all shown apps" value={commonLevel(visible.map((a) => sharedLevelOf(mode, listed, sharedAlwaysOn, a.id)))} onChange={(level) => level !== "mixed" && setShared(visible.map((a) => a.id), level)} options={[
-                          { value: "blocked", label: "Block" },
-                          { value: "allowed", label: "Allow" },
-                          { value: "always", label: "Always", disabled: alwaysDisabled },
+                          { value: "blocked", tone: "block", label: "Block" },
+                          { value: "allowed", tone: "allow", label: "Allow" },
+                          { value: "always", tone: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       ) : (
                         <Segmented compact name="level-bulk" label="Access for all shown apps" value={commonLevel(visible.map((a) => levels[a.id] ?? "default"))} onChange={(level) => level !== "mixed" && setUserMany(visible.map((a) => a.id), level)} options={[
                           { value: "default", label: "Default" },
-                          { value: "allow", label: "Allow" },
-                          { value: "block", label: "Block" },
-                          { value: "always", label: "Always", disabled: alwaysDisabled },
+                          { value: "allow", tone: "allow", label: "Allow" },
+                          { value: "block", tone: "block", label: "Block" },
+                          { value: "always", tone: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       )}
                     </td>
@@ -540,16 +542,16 @@ export function PolicyEditor(props: Props) {
                     <td className="c-choice">
                       {isShared ? (
                         <Segmented compact name={`level-${a.id}`} label={`Access: ${a.label}`} value={sharedLevelOf(mode, listed, sharedAlwaysOn, a.id)} onChange={(level) => setShared([a.id], level)} options={[
-                          { value: "blocked", label: "Block" },
-                          { value: "allowed", label: "Allow" },
-                          { value: "always", label: "Always", disabled: alwaysDisabled },
+                          { value: "blocked", tone: "block", label: "Block" },
+                          { value: "allowed", tone: "allow", label: "Allow" },
+                          { value: "always", tone: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       ) : (
                         <Segmented compact name={`level-${a.id}`} label={`Access for this User: ${a.label}`} value={levels[a.id] ?? "default"} onChange={(level) => setUser(a.id, level)} options={[
-                          { value: "default", label: defaultLabel(a.id) },
-                          { value: "allow", label: "Allow" },
-                          { value: "block", label: "Block" },
-                          { value: "always", label: "Always", disabled: alwaysDisabled },
+                          { value: "default", label: defaultLabel(a.id), tone: defaultTone(a.id) },
+                          { value: "allow", tone: "allow", label: "Allow" },
+                          { value: "block", tone: "block", label: "Block" },
+                          { value: "always", tone: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       )}
                     </td>
@@ -560,7 +562,7 @@ export function PolicyEditor(props: Props) {
                 ))}
               </tbody>
           </DataTable>
-          {visible.length === 0 && <div className="empty"><strong>No apps match</strong><span>Clear the search or switch the filter back to All.</span></div>}
+          {visible.length === 0 && <EmptyState icon="search" title="No apps match">Clear the search or switch the filter back to All.</EmptyState>}
         </>
       )}
 

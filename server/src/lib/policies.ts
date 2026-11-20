@@ -7,7 +7,7 @@ import type { SharedPolicy, UserPolicy } from "./merge";
 import { getGrantsCount } from "./grant-settings";
 import { getHeartbeatMs } from "./heartbeat";
 import { notifyPolicyChanged } from "./live";
-import { hashPin, newPinSalt } from "./pin";
+import { hashPin, newPinSalt, randomPin } from "./pin";
 import type { SharedPolicyInput, UserPolicyInput } from "./validate";
 
 export type PolicyBundle = components["schemas"]["PolicyBundle"];
@@ -37,8 +37,14 @@ export function bumpUserBundle(db: Db, userId: string): void {
   });
 }
 
+/**
+ * Makes sure the shared policy exists and has an offline PIN: the PIN is not optional, so one is made up (6 random digits)
+ * when none is set. Also ends the old per-User "Off", which no longer exists: those Users follow the shared PIN now.
+ */
 export function ensureSharedPolicy(db: Db): void {
-  db.insert(policies).values({ scope: SHARED, doc: "{}", version: 1 }).onConflictDoNothing().run();
+  db.insert(policies).values({ scope: SHARED, doc: JSON.stringify({ pin: randomPin() }), version: 1, pinSalt: newPinSalt() }).onConflictDoNothing().run();
+  if (readRow(db, SHARED)!.doc.pin === undefined) setPin(db, SHARED, null);
+  for (const u of db.select().from(users).all()) if (readRow(db, u.id)?.doc.pinOff !== undefined) setPin(db, u.id, null);
 }
 
 export function createUser(db: Db, name: string): { id: string; name: string } {
@@ -80,8 +86,9 @@ export function getUserPolicy(db: Db, userId: string): UserPolicy | undefined {
   return row && ({ ...row.doc, version: row.version } as UserPolicy);
 }
 
-function write(db: Db, scope: string, input: { pin?: string }, affected: () => void) {
+function write(db: Db, scope: string, input: { pin?: string; pinOff?: boolean }, affected: () => void) {
   const old = readRow(db, scope)!;
+  delete input.pinOff; // There is no "no PIN" any more.
   const pinSalt = input.pin === undefined ? null : input.pin === old.doc.pin && old.pinSalt ? old.pinSalt : newPinSalt();
   db.update(policies).set({ doc: JSON.stringify(input), version: old.version + 1, pinSalt }).where(eq(policies.scope, scope)).run();
   affected();
@@ -91,7 +98,10 @@ function write(db: Db, scope: string, input: { pin?: string }, affected: () => v
 export function setSharedPolicy(db: Db, input: SharedPolicyInput): SharedPolicy {
   db.transaction((tx) => {
     // A page opened before the Server saw a new app still holds the old list: what the Server learned is never forgotten.
-    const stored = readRow(tx, SHARED)?.doc.knownApps;
+    const row = readRow(tx, SHARED);
+    // The PIN is not optional: a document that leaves it out keeps the one stored, or gets a new random one.
+    if (input.pin === undefined) input = { ...input, pin: row?.doc.pin ?? randomPin() };
+    const stored = row?.doc.knownApps;
     if (Array.isArray(stored)) input = { ...input, knownApps: [...new Set([...(input.knownApps ?? []), ...(stored as string[])])].sort() };
     write(tx, SHARED, input, () => {
       const v = nextCounter(tx);
@@ -116,32 +126,18 @@ export function setUserPolicy(db: Db, userId: string, input: UserPolicyInput): U
 
 /**
  * Sets or clears the offline PIN and leaves the rest of the policy as it is. [scope] is "shared" or a User id.
- * Clearing a User's PIN makes their devices use the shared one, if there is one; clearing the shared PIN leaves
- * Users who have their own. Returns false when the User does not exist. Online devices are told to sync.
+ * Clearing a User's PIN makes their devices use the shared one. The shared PIN cannot be cleared: clearing it
+ * makes a new random one. Returns false when the User does not exist. Online devices are told to sync.
  */
 export function setPin(db: Db, scope: string, pin: string | null): boolean {
-  // Either way the User is no longer switched off: a PIN of their own is On, none is Default.
   const row = readRow(db, scope);
   if (!row) return false;
   const { pin: _old, pinOff: _off, ...rest } = row.doc;
   void _old;
   void _off;
-  const doc = pin === null ? rest : { ...rest, pin };
+  const doc = scope === SHARED ? { ...rest, pin: pin ?? randomPin() } : pin === null ? rest : { ...rest, pin };
   if (scope === SHARED) setSharedPolicy(db, doc as SharedPolicyInput);
   else setUserPolicy(db, scope, doc as UserPolicyInput);
-  return true;
-}
-
-/**
- * Gives a User no PIN at all, even when a shared one exists: their devices get `pinHash: null`. Their own PIN is dropped.
- * Setting or clearing a PIN afterwards ends it. Returns false when the User does not exist.
- */
-export function setPinOff(db: Db, userId: string): boolean {
-  const row = readRow(db, userId);
-  if (!row) return false;
-  const { pin: _old, ...rest } = row.doc;
-  void _old;
-  setUserPolicy(db, userId, { ...rest, pinOff: true } as UserPolicyInput);
   return true;
 }
 
@@ -153,12 +149,13 @@ export function buildBundle(db: Db, userId: string): PolicyBundle | undefined {
   const shared = rows.find((r) => r.scope === SHARED)!;
   const own = rows.find((r) => r.scope === userId)!;
   const parse = (r: typeof shared) => {
-    const { pin, pinOff, ...doc } = JSON.parse(r.doc) as Record<string, unknown> & { pin?: string; pinOff?: boolean };
-    return { doc: { ...doc, version: r.version }, pin, off: pinOff === true, salt: r.pinSalt };
+    const { pin, pinOff: _off, ...doc } = JSON.parse(r.doc) as Record<string, unknown> & { pin?: string; pinOff?: boolean };
+    void _off;
+    return { doc: { ...doc, version: r.version }, pin, salt: r.pinSalt };
   };
   const s = parse(shared);
   const u = parse(own);
-  const pinSource = u.off ? { pin: undefined, salt: null } : u.pin !== undefined ? u : s;
+  const pinSource = u.pin !== undefined ? u : s;
   return {
     bundleVersion: user.bundleVersion,
     userId,
