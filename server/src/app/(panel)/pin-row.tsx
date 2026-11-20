@@ -1,6 +1,5 @@
 "use client";
 import { Segmented } from "@/app/controls";
-import { Icon } from "@/app/icons";
 import { useState } from "react";
 
 /** What the PIN row is set to. "default" is no PIN of its own (a User follows the shared PIN). The shared policy is always "on": the PIN is not optional. */
@@ -40,12 +39,11 @@ export function PinRow({ isShared, hint, mode, digits, invalid, onMode, onDigits
   onMode: (mode: PinMode) => void;
   onDigits: (digits: string) => void;
 }) {
-  const [shown, setShown] = useState(false);
+  // Hidden at rest, shown while the field is focused (clicked or being edited).
+  const [editing, setEditing] = useState(false);
   const field = (
     <div className="pin-controls">
-      <input className="pin-field" aria-label="PIN" aria-invalid={invalid} type={shown ? "text" : "password"} inputMode="numeric" maxLength={8} autoComplete="off" placeholder="••••" value={digits} onChange={(e) => onDigits(e.target.value.replace(/\D/g, ""))} />
-      <button type="button" className="icon-btn" aria-label={shown ? "Hide PIN" : "Show PIN"} aria-pressed={shown} onClick={() => setShown(!shown)}><Icon name={shown ? "eyeOff" : "eye"} /></button>
-      <button type="button" className="secondary" onClick={() => onDigits(randomPin())}>Random</button>
+      <input className="pin-field" aria-label="PIN" aria-invalid={invalid} type={editing ? "text" : "password"} inputMode="numeric" maxLength={8} autoComplete="off" placeholder="••••" value={digits} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(e) => onDigits(e.target.value.replace(/\D/g, ""))} />
     </div>
   );
   const note = invalid ? <span className="error" role="alert">A PIN is 4 to 8 digits.</span> : "4 to 8 digits. Tablets only receive a hash of it.";

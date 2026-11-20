@@ -368,7 +368,7 @@ components:
           description: |
             Capability ids. Free strings, so a new Guard can report new ones without a schema change.
             Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
-            offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
+            offline_pin, logging, rules_engine, volume_caps, docking, screenshot, find_it,
             current_app, app_inventory, block_installs, timed_grants, new_apps.
     LiveMessage:
       type: object
@@ -453,6 +453,11 @@ components:
           description: |
             Whether time used under a timed grant counts towards daily limits. Absent means true. When false, a grant is
             extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md).
+        playStoreWhileDocked:
+          type: boolean
+          description: |
+            Whether a Play Store the app lists block is unhidden while the tablet is docked with the screen off, so apps
+            update overnight. Absent means true. Set in the panel's Settings, for every User.
         docked:
           type: boolean
           description: |
@@ -502,10 +507,6 @@ components:
           pattern: '^([01]\d|2[0-3]):[0-5]\d$'
           x-capability: rules_engine
           description: When daily counters reset. Default 04:00.
-        playStoreEnabled:
-          type: boolean
-          x-capability: play_store_toggle
-          description: Keep the Play Store unhidden regardless of docking. Default true; false hides it except while docked with the screen off (the panel calls this Disable Play Store).
         restrictions:
           $ref: "#/components/schemas/Restrictions"
         rules:

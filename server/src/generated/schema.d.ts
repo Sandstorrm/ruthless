@@ -430,7 +430,7 @@ export interface components {
             osVersion?: string;
             /** @description Capability ids. Free strings, so a new Guard can report new ones without a schema change.
              *     Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
-             *     offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
+             *     offline_pin, logging, rules_engine, volume_caps, docking, screenshot, find_it,
              *     current_app, app_inventory, block_installs, timed_grants, new_apps.
              *      */
             features: string[];
@@ -489,6 +489,10 @@ export interface components {
              *     extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md).
              *      */
             grantsCountTowardsLimits?: boolean;
+            /** @description Whether a Play Store the app lists block is unhidden while the tablet is docked with the screen off, so apps
+             *     update overnight. Absent means true. Set in the panel's Settings, for every User.
+             *      */
+            playStoreWhileDocked?: boolean;
             /** @description True while an online Dock sees this device's tablet charging. The Guard trusts it only while the tablet is
              *     charging itself: then the Play Store is unhidden and Block installs is lifted (spec: Updates). Absent means false.
              *      */
@@ -523,8 +527,6 @@ export interface components {
             };
             /** @description When daily counters reset. Default 04:00. */
             dailyResetTime?: string;
-            /** @description Keep the Play Store unhidden regardless of docking. Default true; false hides it except while docked with the screen off (the panel calls this Disable Play Store). */
-            playStoreEnabled?: boolean;
             restrictions?: components["schemas"]["Restrictions"];
             /** @description Merged by `id`; a User rule replaces the shared rule with the same id. */
             rules?: components["schemas"]["Rule"][];

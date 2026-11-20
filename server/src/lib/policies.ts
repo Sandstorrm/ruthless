@@ -5,6 +5,7 @@ import { policies, settings, users } from "@/db/schema";
 import type { components } from "@/generated/schema";
 import type { SharedPolicy, UserPolicy } from "./merge";
 import { getGrantsCount } from "./grant-settings";
+import { getPlayStoreWhileDocked } from "./play-store-setting";
 import { getHeartbeatMs } from "./heartbeat";
 import { notifyPolicyChanged } from "./live";
 import { hashPin, newPinSalt, randomPin } from "./pin";
@@ -163,6 +164,7 @@ export function buildBundle(db: Db, userId: string): PolicyBundle | undefined {
     user: u.doc as UserPolicy,
     heartbeatIntervalMs: getHeartbeatMs(db),
     grantsCountTowardsLimits: getGrantsCount(db),
+    playStoreWhileDocked: getPlayStoreWhileDocked(db),
     pinHash: pinSource.pin !== undefined && pinSource.salt ? hashPin(pinSource.pin, pinSource.salt) : null,
   };
 }

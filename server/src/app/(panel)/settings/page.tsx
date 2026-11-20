@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { getGrantsCount } from "@/lib/grant-settings";
+import { getPlayStoreWhileDocked } from "@/lib/play-store-setting";
 import { getHeartbeatMs } from "@/lib/heartbeat";
 import { dockCards, readPrefs, requirePanel } from "@/lib/panel";
 import { SERVER_URL_KEY } from "@/lib/server-url";
@@ -16,6 +17,7 @@ import { DisplaySettings } from "./display-settings";
 import { DocksSettings } from "./docks-settings";
 import { QuickSignInSettings } from "./quick-sign-in-settings";
 import { GrantSettings } from "./grant-settings";
+import { PlayStoreSettings } from "./play-store-settings";
 import { HeartbeatSettings } from "./heartbeat-settings";
 import { ServerUrlSettings } from "./server-url-settings";
 import { TimeZoneSettings } from "./time-zone-settings";
@@ -41,6 +43,7 @@ export default async function SettingsPage() {
       <h2>Devices</h2>
       <HeartbeatSettings savedMs={getHeartbeatMs(db)} />
       <GrantSettings count={getGrantsCount(db)} />
+      <PlayStoreSettings whileDocked={getPlayStoreWhileDocked(db)} />
       <QuickSignInSettings {...quickSignInState(db)} />
       <WifiSettings saved={wifiState(db)} />
       <h2>Docks</h2>

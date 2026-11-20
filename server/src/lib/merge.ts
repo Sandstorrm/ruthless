@@ -22,7 +22,6 @@ export interface EffectivePolicy {
   alwaysOnApps: string[];
   appSettings: Record<string, AppSettings>;
   dailyResetTime: string;
-  playStoreEnabled: boolean;
   restrictions: Restrictions;
   /** Enabled rules only. Shared rules come first (replaced in place by a User rule with the same id), then User-only rules. */
   rules: Rule[];
@@ -62,7 +61,6 @@ export function mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePo
     alwaysOnApps: user.alwaysOnApps ?? shared.alwaysOnApps ?? [],
     appSettings: { ...shared.appSettings, ...user.appSettings },
     dailyResetTime: user.dailyResetTime ?? shared.dailyResetTime ?? "04:00",
-    playStoreEnabled: user.playStoreEnabled ?? shared.playStoreEnabled ?? true,
     restrictions: { ...RESTRICTION_DEFAULTS, ...shared.restrictions, ...user.restrictions },
     rules: mergeRules(shared.rules, user.rules),
   };

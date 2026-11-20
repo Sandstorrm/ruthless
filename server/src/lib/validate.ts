@@ -70,7 +70,6 @@ const commonShape = {
   alwaysOnApps: appIds.optional(),
   appSettings: z.record(z.string(), appSettings).optional(),
   dailyResetTime: time.optional(),
-  playStoreEnabled: z.boolean().optional(),
   restrictions: restrictions.optional(),
   rules: z
     .array(rule)

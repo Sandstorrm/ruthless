@@ -19,7 +19,7 @@ class EnforcementTest {
         Candidate("guard", hasLauncherIcon = true, isSystem = false),
     )
 
-    private fun policy(shared: SharedPolicy, user: UserPolicy = UserPolicy(version = 1)) = mergePolicy(shared, user)
+    private fun policy(shared: SharedPolicy, user: UserPolicy = UserPolicy(version = 1), playStoreWhileDocked: Boolean = true) = mergePolicy(shared, user, playStoreWhileDocked)
 
     @Test fun whitelistBlocksEverythingNotListedAndHidesByDefault() {
         val d = desiredStates(policy(SharedPolicy(version = 1, apps = setOf("a"))), apps, protected = setOf("guard"))
@@ -97,34 +97,31 @@ class EnforcementTest {
 
     private val store = Candidate(PLAY_STORE, hasLauncherIcon = true, isSystem = true)
 
-    @Test fun thePlayStoreIsShownUnlessThePolicyDisablesIt() {
-        // The default is on: nothing set means the store is there.
-        val p = policy(SharedPolicy(version = 1, apps = emptySet()))
-        assertEquals(Desired.ALLOWED, desiredStates(p, listOf(store), emptySet())[PLAY_STORE])
+    @Test fun thePlayStoreFollowsTheAppLists() {
+        val allowed = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST)) // Nothing blocked.
+        assertEquals(Desired.ALLOWED, desiredStates(allowed, listOf(store), emptySet())[PLAY_STORE])
+        val blacklisted = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST, apps = setOf(PLAY_STORE)))
+        assertEquals(Desired.HIDDEN, desiredStates(blacklisted, listOf(store), emptySet())[PLAY_STORE])
+        val unlisted = policy(SharedPolicy(version = 1, apps = emptySet())) // Whitelist, empty.
+        assertEquals(Desired.HIDDEN, desiredStates(unlisted, listOf(store), emptySet())[PLAY_STORE])
+        assertEquals("policy", blockReasonOf(unlisted, PLAY_STORE, null))
     }
 
-    @Test fun thePlayStoreIsHiddenByDayWhateverTheAppLists() {
-        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST, playStoreEnabled = false)) // Nothing blocked by the lists.
-        assertEquals(Desired.HIDDEN, desiredStates(p, listOf(store), emptySet())[PLAY_STORE])
-    }
-
-    @Test fun thePlayStoreShowsWhileDockedOrWhenSwitchedOn() {
-        val p = policy(SharedPolicy(version = 1, apps = emptySet(), playStoreEnabled = false)) // Whitelist, empty: the lists would block it.
-        assertEquals(Desired.ALLOWED, desiredStates(p, listOf(store), emptySet(), docked = true)[PLAY_STORE])
-        val on = policy(SharedPolicy(version = 1, apps = emptySet(), playStoreEnabled = true))
-        assertEquals(Desired.ALLOWED, desiredStates(on, listOf(store), emptySet())[PLAY_STORE])
-    }
-
-    @Test fun dockedThePlayStoreIsOnlyShownWhileTheScreenIsOff() {
-        val p = policy(SharedPolicy(version = 1, apps = emptySet(), playStoreEnabled = false))
+    @Test fun aBlockedPlayStoreShowsWhileDockedWithTheScreenOff() {
+        val p = policy(SharedPolicy(version = 1, apps = emptySet())) // The lists block it; playStoreWhileDocked defaults on (a bundle setting).
         assertEquals(Desired.ALLOWED, desiredStates(p, listOf(store), emptySet(), docked = true, screenOn = false)[PLAY_STORE])
+        // The screen is on, or the tablet is not docked: the lists apply.
         assertEquals(Desired.HIDDEN, desiredStates(p, listOf(store), emptySet(), docked = true, screenOn = true)[PLAY_STORE])
-        // Not docked: hidden whatever the screen does.
         assertEquals(Desired.HIDDEN, desiredStates(p, listOf(store), emptySet(), docked = false, screenOn = false)[PLAY_STORE])
-        // Switched on in the policy: always there, screen or not.
-        val on = policy(SharedPolicy(version = 1, apps = emptySet(), playStoreEnabled = true))
-        assertEquals(Desired.ALLOWED, desiredStates(on, listOf(store), emptySet(), docked = true, screenOn = true)[PLAY_STORE])
-        assertEquals(Desired.ALLOWED, desiredStates(on, listOf(store), emptySet(), docked = false, screenOn = true)[PLAY_STORE])
+        // Greyed: suspended outside the window, allowed inside it.
+        val greyed = policy(SharedPolicy(version = 1, apps = emptySet(), blockedBehaviour = SharedPolicy.BlockedBehaviour.GREYED))
+        assertEquals(Desired.SUSPENDED, desiredStates(greyed, listOf(store), emptySet(), docked = true, screenOn = true)[PLAY_STORE])
+        assertEquals(Desired.ALLOWED, desiredStates(greyed, listOf(store), emptySet(), docked = true, screenOn = false)[PLAY_STORE])
+    }
+
+    @Test fun switchingPlayStoreWhileDockedOffKeepsItBlocked() {
+        val off = policy(SharedPolicy(version = 1, apps = emptySet()), playStoreWhileDocked = false)
+        assertEquals(Desired.HIDDEN, desiredStates(off, listOf(store), emptySet(), docked = true, screenOn = false)[PLAY_STORE])
     }
 
     @Test fun installsAreOnlyLiftedWhileDockedWithTheScreenOff() {
@@ -135,7 +132,7 @@ class EnforcementTest {
     }
 
     @Test fun anOpenPlayStoreStillObeysARestrictedDay() {
-        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST, playStoreEnabled = false))
+        val p = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST, apps = setOf(PLAY_STORE)))
         val d = desiredStates(p, listOf(store), emptySet(), view(restricted = true), docked = true)
         assertEquals(Desired.SUSPENDED, d[PLAY_STORE])
     }
@@ -144,13 +141,13 @@ class EnforcementTest {
         val lists = policy(SharedPolicy(version = 1, apps = setOf("a"))) // Whitelist: b is blocked by the lists.
         val limit = view(blocked = mapOf("b" to BlockReason.DAILY_LIMIT))
         assertEquals("policy", blockReasonOf(lists, "b", limit))
-        val open = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST, playStoreEnabled = false))
+        val open = policy(SharedPolicy(version = 1, mode = SharedPolicy.Mode.BLACKLIST))
         assertEquals("daily_limit", blockReasonOf(open, "b", limit))
         assertEquals("restricted_day", blockReasonOf(open, "b", view(restricted = true)))
         assertEquals("schedule", blockReasonOf(open, "a", view(blocked = mapOf("a" to BlockReason.SCHEDULE))))
-        assertEquals("play_store", blockReasonOf(open, PLAY_STORE, null))
-        assertEquals("play_store_screen_on", blockReasonOf(open, PLAY_STORE, null, docked = true, screenOn = true))
-        assertEquals("restricted_day", blockReasonOf(open, PLAY_STORE, view(restricted = true), docked = true))
+        val storeBlocked = policy(SharedPolicy(version = 1, apps = emptySet()))
+        assertEquals("policy", blockReasonOf(storeBlocked, PLAY_STORE, null, docked = true, screenOn = true))
+        assertEquals("restricted_day", blockReasonOf(storeBlocked, PLAY_STORE, view(restricted = true), docked = true))
     }
 
     @Test fun anAppThatOpenedBeforeTheBlockTookHoldIsNotFlagged() {

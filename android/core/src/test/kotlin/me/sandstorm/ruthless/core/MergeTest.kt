@@ -59,7 +59,7 @@ class MergeTest {
         assertEquals(SharedPolicy.BlockedBehaviour.HIDDEN, e.blockedBehaviour)
         assertFalse(e.showSystemApps)
         assertEquals("04:00", e.dailyResetTime)
-        assertTrue(e.playStoreEnabled)
+        assertTrue(e.playStoreWhileDocked)
         assertEquals(emptyList<Rule>(), e.rules)
         assertEquals(EffectiveRestrictions(), e.restrictions)
     }
