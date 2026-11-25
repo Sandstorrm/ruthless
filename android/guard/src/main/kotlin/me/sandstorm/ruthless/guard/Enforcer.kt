@@ -32,8 +32,8 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
         }
         // A docked tablet with its screen off may install and update (the Play Store runs overnight), see schema/RULES.md.
         applyInstallRestriction(policy.restrictions.blockInstalls && !installsOverridden() && !installsLifted(docked, screenOn))
-        // Other Android users (Guest above all) are outside the Device Owner's app blocks, so nobody may switch to one.
-        applyRestriction(UserManager.DISALLOW_USER_SWITCH, true)
+        // Other Android users (Guest above all) are outside the Device Owner's app blocks: a switch to one bypasses the policy.
+        applyRestriction(UserManager.DISALLOW_USER_SWITCH, policy.restrictions.blockUserSwitching)
         val apps = installed.list()
         val desired = desiredStates(policy, apps, protectedPackages(), rules, docked, screenOn)
         val touched = HashSet(store.touchedPackages)

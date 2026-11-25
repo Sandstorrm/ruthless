@@ -369,7 +369,7 @@ components:
             Capability ids. Free strings, so a new Guard can report new ones without a schema change.
             Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
             offline_pin, logging, rules_engine, volume_caps, docking, screenshot, find_it,
-            current_app, app_inventory, block_installs, timed_grants, new_apps.
+            current_app, app_inventory, block_installs, block_user_switching, timed_grants, new_apps.
     LiveMessage:
       type: object
       description: |
@@ -643,6 +643,13 @@ components:
           description: |
             No app can be installed or added by any route (Play Store, sideloading), except over ADB.
             Lifted while the tablet is docked, so overnight updates still happen. Installed apps are unaffected.
+        blockUserSwitching:
+          type: boolean
+          description: |
+            Nobody can switch to another Android user (Guest above all). On by default. The Guard only manages
+            the user it is Device Owner of: another user has none of its blocks, limits or schedules, and the Guard
+            is not installed there, so a switch to it bypasses every restriction. Turn it off only on a tablet that
+            has no other users.
         allowUsbDebugging:
           type: boolean
           description: Default true for now.

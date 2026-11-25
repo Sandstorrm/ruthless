@@ -36,7 +36,7 @@ sealed interface SyncOutcome {
 }
 
 /** What this Guard can enforce. Only list what is implemented: the panel greys out the rest. */
-val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "offline_pin", "rules_engine", "timed_grants", "volume_caps", "docking", "find_it", "current_app", "new_apps")
+val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "block_user_switching", "offline_pin", "rules_engine", "timed_grants", "volume_caps", "docking", "find_it", "current_app", "new_apps")
 
 /**
  * Pairing, policy sync and enforcement. The server wins: whatever bundle it sends replaces the cached one.

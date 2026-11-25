@@ -37,6 +37,7 @@ export const RESTRICTION_DEFAULTS: Restrictions = {
   blockDateTimeChanges: true,
   blockAccountChanges: true,
   blockInstalls: true,
+  blockUserSwitching: true,
   allowUsbDebugging: true,
 };
 

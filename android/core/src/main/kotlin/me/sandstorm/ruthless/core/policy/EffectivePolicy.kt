@@ -19,6 +19,7 @@ data class EffectiveRestrictions(
     val blockDateTimeChanges: Boolean = true,
     val blockAccountChanges: Boolean = true,
     val blockInstalls: Boolean = true,
+    val blockUserSwitching: Boolean = true,
     val allowUsbDebugging: Boolean = true,
 )
 
@@ -77,6 +78,7 @@ fun mergePolicy(shared: SharedPolicy, user: UserPolicy, playStoreWhileDocked: Bo
             blockDateTimeChanges = u?.blockDateTimeChanges ?: s?.blockDateTimeChanges ?: d.blockDateTimeChanges,
             blockAccountChanges = u?.blockAccountChanges ?: s?.blockAccountChanges ?: d.blockAccountChanges,
             blockInstalls = u?.blockInstalls ?: s?.blockInstalls ?: d.blockInstalls,
+            blockUserSwitching = u?.blockUserSwitching ?: s?.blockUserSwitching ?: d.blockUserSwitching,
             allowUsbDebugging = u?.allowUsbDebugging ?: s?.allowUsbDebugging ?: d.allowUsbDebugging,
         ),
         rules = mergeRules(shared.rules ?: emptyList(), user.rules ?: emptyList()),

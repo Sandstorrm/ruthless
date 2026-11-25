@@ -35,13 +35,21 @@ type Tri = "inherit" | "on" | "off";
 type Show = "all" | "blocked" | "allowed" | "always";
 type Restrictions = NonNullable<SharedPolicy["restrictions"]>;
 
-/** `restrictions` with `blockInstalls` set, or removed when [value] is undefined. The other keys are kept as they are. */
-function withBlockInstalls(restrictions: Restrictions | undefined, value: boolean | undefined): Restrictions | undefined {
-  const { blockInstalls: _old, ...rest } = restrictions ?? {};
-  void _old;
-  const next = value === undefined ? rest : { ...rest, blockInstalls: value };
+/** `restrictions` with the two switches the editor owns set, or removed when a value is undefined. The other keys are kept as they are. */
+function withRestrictions(restrictions: Restrictions | undefined, values: { blockInstalls?: boolean; blockUserSwitching?: boolean }): Restrictions | undefined {
+  const { blockInstalls: _installs, blockUserSwitching: _switching, ...rest } = restrictions ?? {};
+  void _installs;
+  void _switching;
+  const next = { ...rest, ...(values.blockInstalls !== undefined && { blockInstalls: values.blockInstalls }), ...(values.blockUserSwitching !== undefined && { blockUserSwitching: values.blockUserSwitching }) };
   return Object.keys(next).length ? next : undefined;
 }
+
+/** What a Default / On / Off choice saves: nothing for Default. */
+const triValue = (t: Tri) => (t === "inherit" ? undefined : t === "on");
+const triFrom = (v: boolean | undefined): Tri => (v === undefined ? "inherit" : v ? "on" : "off");
+
+/** Shown with Block user switching. The Guard only manages its own Android user. */
+const USER_SWITCHING_NOTE = "The Guard only manages its own Android user. Switching to another one, Guest above all, bypasses every restriction. Keep this on.";
 
 const orUndefined = <T,>(list: T[]) => (list.length ? list : undefined);
 
@@ -131,8 +139,13 @@ export function PolicyEditor(props: Props) {
   // Block installs is on unless a policy says otherwise.
   const initialSharedInstalls = initialShared.restrictions?.blockInstalls ?? true;
   const [sharedInstalls, setSharedInstalls] = useState(initialSharedInstalls);
-  const initialUserInstalls: Tri = initialUser.restrictions?.blockInstalls === undefined ? "inherit" : initialUser.restrictions.blockInstalls ? "on" : "off";
+  const initialUserInstalls: Tri = triFrom(initialUser.restrictions?.blockInstalls);
   const [userInstalls, setUserInstalls] = useState(initialUserInstalls);
+  // Block user switching is on unless a policy says otherwise.
+  const initialSharedSwitching = initialShared.restrictions?.blockUserSwitching ?? true;
+  const [sharedSwitching, setSharedSwitching] = useState(initialSharedSwitching);
+  const initialUserSwitching = triFrom(initialUser.restrictions?.blockUserSwitching);
+  const [userSwitching, setUserSwitching] = useState(initialUserSwitching);
 
   // Timers: limits and windows live in `rules`, the quick grant buttons in `appSettings`, the reset time on its own.
   const initialSharedRules = initialShared.rules ?? [];
@@ -175,13 +188,13 @@ export function PolicyEditor(props: Props) {
   const draftSharedBase: SharedPolicy = {
     ...initialShared, mode, blockedBehaviour, apps: listed, alwaysOnApps: sharedAlwaysOn,
     newApps: isShared ? newAppsDoc(newAccess, newTimers) : initialShared.newApps,
-    restrictions: withBlockInstalls(initialShared.restrictions, sharedInstalls),
+    restrictions: withRestrictions(initialShared.restrictions, { blockInstalls: sharedInstalls, blockUserSwitching: sharedSwitching }),
     ...(isShared ? timerFields : {}),
   };
   const userDoc = userDocFrom(levels, sharedAlways);
   const draftUserBase: UserPolicy = {
     ...initialUser, ...userDoc, newApps: userNewAppsDoc(userNewLevel, userNewTimers),
-    restrictions: withBlockInstalls(initialUser.restrictions, userInstalls === "inherit" ? undefined : userInstalls === "on"),
+    restrictions: withRestrictions(initialUser.restrictions, { blockInstalls: triValue(userInstalls), blockUserSwitching: triValue(userSwitching) }),
     ...(isShared ? {} : timerFields),
   };
   // System apps with no icon are only managed while `showSystemApps` is on, so it is saved on when one of them has been
@@ -213,9 +226,9 @@ export function PolicyEditor(props: Props) {
   const timersChanged = JSON.stringify(timerFields) !== JSON.stringify(savedTimerFields);
   const newAppsChanged = isShared && JSON.stringify(newAppsDoc(newAccess, newTimers)) !== JSON.stringify(newAppsDoc(initialShared.newApps?.access ?? "blocked", timersFromNew(initialShared.newApps?.timer)));
   const policyChanged = timersChanged || newAppsChanged || (isShared
-    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== initialShared.showSystemApps || sharedInstalls !== initialSharedInstalls
+    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== initialShared.showSystemApps || sharedInstalls !== initialSharedInstalls || sharedSwitching !== initialSharedSwitching
       || !sameSet(listed, initialShared.apps ?? []) || !sameSet(sharedAlwaysOn, sharedAlways)
-    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || JSON.stringify(userNewAppsDoc(userNewLevel, userNewTimers)) !== JSON.stringify(userNewAppsDoc(initialUserNewLevel, initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined)) || userSystem !== initialSystem || userInstalls !== initialUserInstalls);
+    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || JSON.stringify(userNewAppsDoc(userNewLevel, userNewTimers)) !== JSON.stringify(userNewAppsDoc(initialUserNewLevel, initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined)) || userSystem !== initialSystem || userInstalls !== initialUserInstalls || userSwitching !== initialUserSwitching);
   const pinChanged = pinMode !== savedPinMode || (pinMode === "on" && pinDigits !== savedPinDigits);
   const dirty = (policyChanged || pinChanged) && state !== "saved";
 
@@ -238,6 +251,8 @@ export function PolicyEditor(props: Props) {
     setPinTried(false);
     setSharedInstalls(initialSharedInstalls);
     setUserInstalls(initialUserInstalls);
+    setSharedSwitching(initialSharedSwitching);
+    setUserSwitching(initialUserSwitching);
     setTimers(timersFromRules(initialSharedRules));
     setUserTimers(userTimersFromRules(initialUserRules, initialSharedRules));
     setSharedVolume(volumeFromRules(initialSharedRules));
@@ -379,6 +394,7 @@ export function PolicyEditor(props: Props) {
               ]} />
             </div>
             <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked with the screen off; the PIN screen on the tablet can lift it for 5 minutes." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
+            <SwitchRow label="Block user switching" hint={USER_SWITCHING_NOTE} title={unsupported("block_user_switching")} checked={sharedSwitching} disabled={!supports("block_user_switching")} onChange={edit(setSharedSwitching)} />
             <div className="setting" title={unsupported("rules_engine")}>
               <div><strong>Daily reset</strong><small>When daily limits start counting again. It follows each device's own time zone.</small></div>
               <input type="time" aria-label="Daily reset time" value={sharedReset} disabled={timersDisabled} onChange={(e) => e.target.value && edit(setSharedReset)(e.target.value)} />
@@ -397,6 +413,14 @@ export function PolicyEditor(props: Props) {
                 { value: "inherit", label: `Default ${initialSharedInstalls ? "On" : "Off"}`, disabled: !supports("block_installs") },
                 { value: "on", label: "On", disabled: !supports("block_installs") },
                 { value: "off", label: "Off", disabled: !supports("block_installs") },
+              ]} />
+            </div>
+            <div className="setting" title={unsupported("block_user_switching")}>
+              <div><strong>Block user switching</strong><small>{USER_SWITCHING_NOTE} Default follows the shared policy.</small></div>
+              <Segmented name="user-switching" label="Block user switching" value={userSwitching} onChange={edit(setUserSwitching)} options={[
+                { value: "inherit", label: `Default ${initialSharedSwitching ? "On" : "Off"}`, disabled: !supports("block_user_switching") },
+                { value: "on", label: "On", disabled: !supports("block_user_switching") },
+                { value: "off", label: "Off", disabled: !supports("block_user_switching") },
               ]} />
             </div>
             <div className="setting" title={unsupported("rules_engine")}>

@@ -45,6 +45,10 @@ describe("mergePolicy", () => {
     expect(mergePolicy(shared(), user()).restrictions.blockInstalls).toBe(true);
     expect(mergePolicy(shared({ restrictions: { blockInstalls: false } }), user()).restrictions.blockInstalls).toBe(false);
     expect(mergePolicy(shared({ restrictions: { blockInstalls: false } }), user({ restrictions: { blockInstalls: true } })).restrictions.blockInstalls).toBe(true);
+    // Block user switching is on by default, and a User value wins over the shared one.
+    expect(mergePolicy(shared(), user()).restrictions.blockUserSwitching).toBe(true);
+    expect(mergePolicy(shared({ restrictions: { blockUserSwitching: false } }), user()).restrictions.blockUserSwitching).toBe(false);
+    expect(mergePolicy(shared({ restrictions: { blockUserSwitching: false } }), user({ restrictions: { blockUserSwitching: true } })).restrictions.blockUserSwitching).toBe(true);
   });
 
   it("merges rules by id, drops disabled ones, keeps shared order then User-only rules", () => {

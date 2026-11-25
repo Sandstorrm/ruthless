@@ -11,7 +11,7 @@ General rule: a setting that is present in the User policy wins over the shared 
 | Scalars (`showSystemApps`, `dailyResetTime`) | User value if present, else shared. Defaults when neither sets it: `showSystemApps` false, `dailyResetTime` 04:00. |
 | `alwaysOnApps` | User list replaces the shared list if the User sets one (even an empty list). |
 | `appSettings` | Merged per app id. A User entry replaces the shared entry for that app only. |
-| `restrictions` | Merged key by key. `blockInstalls` defaults to on. |
+| `restrictions` | Merged key by key. `blockInstalls` and `blockUserSwitching` default to on. |
 | `rules` | Merged by rule `id`. A User rule replaces the shared rule with the same id. `enabled: false` switches a shared rule off for that User. The effective list keeps only enabled rules, in this order: shared rules (replaced in place), then User-only rules in their own order. |
 | `newApps` | `access` and `timer` are merged separately: the User's value if present, else the shared one. A User's `timer` replaces the shared template as a whole (an empty `{}` means no limits). |
 | `mode`, `apps`, `blockedBehaviour`, `knownApps` | Shared only. A User policy cannot change them. |
