@@ -32,6 +32,8 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
         }
         // A docked tablet with its screen off may install and update (the Play Store runs overnight), see schema/RULES.md.
         applyInstallRestriction(policy.restrictions.blockInstalls && !installsOverridden() && !installsLifted(docked, screenOn))
+        // Other Android users (Guest above all) are outside the Device Owner's app blocks, so nobody may switch to one.
+        applyRestriction(UserManager.DISALLOW_USER_SWITCH, true)
         val apps = installed.list()
         val desired = desiredStates(policy, apps, protectedPackages(), rules, docked, screenOn)
         val touched = HashSet(store.touchedPackages)
@@ -61,15 +63,18 @@ class Enforcer(private val context: Context, private val store: GuardStore) {
     )
 
     /** Sets the install restriction to [blocked], touching it only when it differs. A failure is logged and retried on the next pass. */
-    private fun applyInstallRestriction(blocked: Boolean) {
+    private fun applyInstallRestriction(blocked: Boolean) = applyRestriction(UserManager.DISALLOW_INSTALL_APPS, blocked)
+
+    /** Sets the user restriction [key] to [blocked], touching it only when it differs. A failure is logged and retried on the next pass. */
+    private fun applyRestriction(key: String, blocked: Boolean) {
         try {
-            val set = owner.dpm.getUserRestrictions(owner.admin).getBoolean(UserManager.DISALLOW_INSTALL_APPS)
+            val set = owner.dpm.getUserRestrictions(owner.admin).getBoolean(key)
             if (set == blocked) return
-            if (blocked) owner.dpm.addUserRestriction(owner.admin, UserManager.DISALLOW_INSTALL_APPS)
-            else owner.dpm.clearUserRestriction(owner.admin, UserManager.DISALLOW_INSTALL_APPS)
-            Log.i(TAG, "Installs ${if (blocked) "blocked" else "allowed"}")
+            if (blocked) owner.dpm.addUserRestriction(owner.admin, key)
+            else owner.dpm.clearUserRestriction(owner.admin, key)
+            Log.i(TAG, "Restriction $key ${if (blocked) "set" else "cleared"}")
         } catch (e: RuntimeException) {
-            Log.w(TAG, "Could not set the install restriction", e)
+            Log.w(TAG, "Could not set the restriction $key", e)
         }
     }
 
