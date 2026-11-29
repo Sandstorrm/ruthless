@@ -1,23 +1,25 @@
 package me.sandstorm.ruthless.admin.user
 
 import android.content.Context
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -26,9 +28,11 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -45,7 +49,6 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,12 +66,19 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import me.sandstorm.ruthless.admin.net.AdminApiException
 import me.sandstorm.ruthless.admin.net.AdminJson
+import me.sandstorm.ruthless.admin.ui.ExButton
+import me.sandstorm.ruthless.admin.ui.ExOutlinedButton
+import me.sandstorm.ruthless.admin.ui.ExpressiveCard
 import me.sandstorm.ruthless.admin.ui.LoadState
 import me.sandstorm.ruthless.admin.ui.Loader
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
+import me.sandstorm.ruthless.admin.ui.ShapeBadge
+import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.connectedButtonShapes
 import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.rememberClient
 import me.sandstorm.ruthless.admin.ui.rememberLoader
+import me.sandstorm.ruthless.admin.ui.springIn
 
 /** How often the numbers are fetched, as the panel does. The Guard reports usage about every 30 seconds while it changes. */
 private const val POLL_MS = 5_000L
@@ -97,7 +107,7 @@ internal fun <T> InlineLoaded(loader: Loader<T>, content: @Composable (T) -> Uni
         LoadState.Loading -> LoadingBox()
         is LoadState.Failed -> Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Could not load: ${s.message}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            OutlinedButton(onClick = loader.reload) { Text("Try again") }
+            ExOutlinedButton(onClick = loader.reload) { Text("Try again") }
         }
         is LoadState.Ready -> content(s.value)
     }
@@ -113,6 +123,7 @@ internal fun LoadingBox() {
  * What is running for a User now: timed grants (with extend and end), time used today against each daily limit, and
  * a way to grant an app for a while. A grant goes to all of the User's devices, as their limits are shared.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TimersCard(userId: String) {
     val timers = rememberLoader(userId) { getAs<UserTimers>("/api/admin/users/$userId/timers") }
@@ -125,12 +136,12 @@ fun TimersCard(userId: String) {
     }
     val t = timers.state.value
     val c = context.state.value
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Column(Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         when {
             t is LoadState.Ready && c is LoadState.Ready -> TimersBody(userId, t.value, c.value, onSent = timers.reload)
-            t is LoadState.Failed -> InlineLoaded(timers) {}
-            c is LoadState.Failed -> InlineLoaded(context) {}
-            else -> LoadingBox()
+            t is LoadState.Failed -> ExpressiveCard(Modifier.fillMaxWidth()) { InlineLoaded(timers) {} }
+            c is LoadState.Failed -> ExpressiveCard(Modifier.fillMaxWidth()) { InlineLoaded(context) {} }
+            else -> ExpressiveCard(Modifier.fillMaxWidth()) { LoadingBox() }
         }
     }
 }
