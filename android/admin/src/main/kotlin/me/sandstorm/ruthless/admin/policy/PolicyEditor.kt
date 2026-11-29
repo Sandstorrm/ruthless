@@ -296,10 +296,12 @@ private fun AppsHead(state: PolicyEditorState, s: SavedPolicy, counts: Map<Show,
                 )
             }
         }
-        Text(
-            "$shownCount ${if (shownCount == 1) "app" else "apps"} shown · $allowedCount of $total allowed",
-            style = MaterialTheme.typography.titleSmallEmphasized, modifier = Modifier.padding(horizontal = 12.dp),
-        )
+        if (s.apps.isNotEmpty()) {
+            Text(
+                "$shownCount ${if (shownCount == 1) "app" else "apps"} shown · $allowedCount of $total allowed",
+                style = MaterialTheme.typography.titleSmallEmphasized, modifier = Modifier.padding(horizontal = 12.dp),
+            )
+        }
         ExGroup {
             val systemOk = s.supports("show_system_apps")
             ViewSwitch(Icons.Filled.Android, "System apps", state.showSystem, systemOk) { state.showSystem = it }
