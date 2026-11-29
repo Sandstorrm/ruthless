@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.ZoneId
@@ -84,8 +86,8 @@ fun LogEntryRow(
             Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 EventBadge(look, size = 48.dp)
                 Text(time, style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.width(72.dp))
-                Text(who, style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.width(160.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Text(described.label, style = MaterialTheme.typography.labelLargeEmphasized, color = labelColor, modifier = Modifier.width(168.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(who, style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.width(144.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(described.label, style = MaterialTheme.typography.labelLargeEmphasized, color = labelColor, modifier = Modifier.width(152.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(described.summary, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
         } else {
@@ -135,15 +137,17 @@ private fun animatedGroupShape(first: Boolean, last: Boolean): RoundedCornerShap
 fun LogEntrySheet(entry: LogRow, described: Described, userName: String?, zone: ZoneId, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val look = remember(entry.type, described.tone) { eventLook(entry.type, described.tone) }
-    ModalBottomSheet(onDismissRequest = onDismiss, shape = RoundedCornerShape(topStart = 44.dp, topEnd = 44.dp), containerColor = scheme.surfaceContainerLow) {
+    // The sheet is all content, so it opens at its full height.
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, shape = RoundedCornerShape(topStart = 44.dp, topEnd = 44.dp), containerColor = scheme.surfaceContainerLow) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val turn = rememberTurn(50)
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp)).background(look.kind.container())) {
                 Blob(look.shape, 190.dp, look.kind.accent().copy(alpha = 0.14f), Alignment.TopEnd, 60.dp, (-60).dp, turn)
                 Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EventBadge(look, size = 84.dp, solid = true)
+                    EventBadge(look, size = 80.dp, solid = true)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(described.label, style = MaterialTheme.typography.headlineMediumEmphasized, color = look.kind.onContainer())
+                        Text(described.label, style = MaterialTheme.typography.headlineMediumEmphasized, fontWeight = FontWeight.Bold, color = look.kind.onContainer())
                         Text(fullTime(entry.ts, zone), style = MaterialTheme.typography.labelLarge, color = look.kind.onContainer().copy(alpha = 0.8f))
                     }
                 }
@@ -157,16 +161,15 @@ fun LogEntrySheet(entry: LogRow, described: Described, userName: String?, zone: 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Fact("User", userName ?: "?")
                     Fact("Device", entry.deviceName)
-                    Fact("Time", fullTime(entry.ts, zone))
                     Fact("Type", entry.type)
                     Fact("Entry", entry.seq.toString())
                 }
             }
             if (entry.data.isNotEmpty()) {
-                Text("Raw data", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
+                Text("Raw data", style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainerHighest) {
                     SelectionContainer {
-                        Text(prettyData(entry.data), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(20.dp))
+                        Text(prettyData(entry.data), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(16.dp))
                     }
                 }
             }
