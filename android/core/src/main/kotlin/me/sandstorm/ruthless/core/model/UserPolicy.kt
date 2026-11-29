@@ -32,12 +32,11 @@ import kotlinx.serialization.Contextual
  * @param alwaysOnApps Bypass timers and penalties. A User list replaces the shared list.
  * @param appSettings Per-app settings, keyed by app id. Merged per app.
  * @param dailyResetTime When daily counters reset. Default 04:00.
- * @param playStoreEnabled Keep the Play Store unhidden regardless of docking. Default true; false hides it except while docked with the screen off (the panel calls this Disable Play Store).
  * @param restrictions 
  * @param rules Merged by `id`; a User rule replaces the shared rule with the same id.
  * @param pin Server side only. The plain PIN so the admin can view it. Removed before a policy is sent to a device; the device receives `pinHash` in the bundle instead. 
  * @param newApps 
- * @param pinOff Server side only. This User has no offline PIN, even when a shared PIN exists, so `pinHash` is null for their devices. Removed before a policy is sent to a device. Setting the User's own PIN clears it. 
+ * @param pinOff Server side only, and no longer used: the offline PIN is not optional, so every device has one. Older policies may still carry it; the Server ignores it and drops it on the next save. 
  * @param whitelist Always allowed for this User, even if the shared policy blocks them.
  * @param blacklist Always blocked for this User. Wins over `whitelist` if an app is on both.
  */
@@ -65,10 +64,6 @@ data class UserPolicy (
     @SerialName(value = "dailyResetTime")
     val dailyResetTime: kotlin.String? = null,
 
-    /* Keep the Play Store unhidden regardless of docking. Default true; false hides it except while docked with the screen off (the panel calls this Disable Play Store). */
-    @SerialName(value = "playStoreEnabled")
-    val playStoreEnabled: kotlin.Boolean? = null,
-
     @SerialName(value = "restrictions")
     val restrictions: Restrictions? = null,
 
@@ -83,7 +78,7 @@ data class UserPolicy (
     @SerialName(value = "newApps")
     val newApps: NewApps? = null,
 
-    /* Server side only. This User has no offline PIN, even when a shared PIN exists, so `pinHash` is null for their devices. Removed before a policy is sent to a device. Setting the User's own PIN clears it.  */
+    /* Server side only, and no longer used: the offline PIN is not optional, so every device has one. Older policies may still carry it; the Server ignores it and drops it on the next save.  */
     @SerialName(value = "pinOff")
     val pinOff: kotlin.Boolean? = null,
 

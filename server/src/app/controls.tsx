@@ -9,6 +9,8 @@ interface Option<T extends string> {
   value: T;
   label: string;
   disabled?: boolean;
+  /** Tints the option while it is selected: Allow green, Block red, Always tertiary (see `.segmented [data-tone]`). */
+  tone?: "allow" | "block" | "always";
 }
 
 /** A connected button group that works like radio buttons. */
@@ -25,7 +27,7 @@ export function Segmented<T extends string>({ name, label, value, options, onCha
       {options.map((o) => (
         <label key={o.value}>
           <input type="radio" name={name} value={o.value} checked={value === o.value} disabled={o.disabled} onChange={() => onChange(o.value)} />
-          <span>{o.label}</span>
+          <span data-tone={o.tone}>{o.label}</span>
         </label>
       ))}
     </div>

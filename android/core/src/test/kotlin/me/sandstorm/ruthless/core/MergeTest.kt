@@ -59,7 +59,7 @@ class MergeTest {
         assertEquals(SharedPolicy.BlockedBehaviour.HIDDEN, e.blockedBehaviour)
         assertFalse(e.showSystemApps)
         assertEquals("04:00", e.dailyResetTime)
-        assertTrue(e.playStoreEnabled)
+        assertTrue(e.playStoreWhileDocked)
         assertEquals(emptyList<Rule>(), e.rules)
         assertEquals(EffectiveRestrictions(), e.restrictions)
     }
@@ -93,6 +93,10 @@ class MergeTest {
         assertTrue(mergePolicy(shared(), user()).restrictions.blockInstalls)
         assertFalse(mergePolicy(shared(restrictions = Restrictions(blockInstalls = false)), user()).restrictions.blockInstalls)
         assertTrue(mergePolicy(shared(restrictions = Restrictions(blockInstalls = false)), user(restrictions = Restrictions(blockInstalls = true))).restrictions.blockInstalls)
+        // Block user switching is on by default, and a User value wins over the shared one.
+        assertTrue(mergePolicy(shared(), user()).restrictions.blockUserSwitching)
+        assertFalse(mergePolicy(shared(restrictions = Restrictions(blockUserSwitching = false)), user()).restrictions.blockUserSwitching)
+        assertTrue(mergePolicy(shared(restrictions = Restrictions(blockUserSwitching = false)), user(restrictions = Restrictions(blockUserSwitching = true))).restrictions.blockUserSwitching)
     }
 
     @Test fun mergesRulesByIdDropsDisabledKeepsSharedOrderThenUserOnly() {
