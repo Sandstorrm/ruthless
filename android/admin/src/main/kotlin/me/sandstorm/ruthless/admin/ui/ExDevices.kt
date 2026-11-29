@@ -188,13 +188,6 @@ fun SoftTextField(
     )
 }
 
-/** The shape of item [index] of [count] in a connected list group: big corners at the two ends, small ones between items. */
-fun groupShape(index: Int, count: Int, outer: Dp = 28.dp, inner: Dp = 6.dp): RoundedCornerShape {
-    val top = if (index == 0) outer else inner
-    val bottom = if (index == count - 1) outer else inner
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
-}
-
 /** A quiet rounded note: an icon and a sentence. */
 @Composable
 fun NoteCard(icon: ImageVector, text: String, modifier: Modifier = Modifier) {

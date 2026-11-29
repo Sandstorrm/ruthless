@@ -1,5 +1,12 @@
 package me.sandstorm.ruthless.admin.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.toShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +24,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
@@ -117,7 +122,7 @@ fun ErrorState(message: String, retry: (() -> Unit)?, modifier: Modifier = Modif
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Could not load", style = MaterialTheme.typography.titleLarge)
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
-        if (retry != null) OutlinedButton(onClick = retry) { Text("Try again") }
+        if (retry != null) ExTonalButton(onClick = retry) { Text("Try again") }
     }
 }
 
@@ -136,7 +141,7 @@ fun EmptyState(title: String, text: String? = null, modifier: Modifier = Modifie
 @Composable
 fun Avatar(name: String, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 40.dp) = ShapeAvatar(name, modifier, size)
 
-/** A confirm dialog like the panel's: [confirmLabel] runs [onConfirm]; set [destructive] for the red button. */
+/** A confirm dialog like the panel's: [confirmLabel] runs [onConfirm]; set [destructive] for the red look. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConfirmDialog(
@@ -147,18 +152,34 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     destructive: Boolean = false,
 ) {
+    val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = {
-            if (destructive) {
-                Button(onClick = { onDismiss(); onConfirm() }, shapes = androidx.compose.material3.ButtonDefaults.shapes(), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)) { Text(confirmLabel) }
-            } else {
-                Button(onClick = { onDismiss(); onConfirm() }, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text(confirmLabel) }
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(44.dp),
+        icon = {
+            Box(
+                Modifier.size(72.dp).clip((if (destructive) androidx.compose.material3.MaterialShapes.SoftBurst else androidx.compose.material3.MaterialShapes.Cookie9Sided).toShape())
+                    .background(if (destructive) scheme.errorContainer else scheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    if (destructive) androidx.compose.material.icons.Icons.Filled.Delete else androidx.compose.material.icons.Icons.Filled.Check,
+                    contentDescription = null, Modifier.size(32.dp), tint = if (destructive) scheme.onErrorContainer else scheme.onPrimaryContainer,
+                )
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, shapes = androidx.compose.material3.ButtonDefaults.shapes()) { Text("Cancel") } },
+        title = { Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(text, style = MaterialTheme.typography.bodyLarge) } },
+        confirmButton = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onDismiss(); onConfirm() }, shapes = androidx.compose.material3.ButtonDefaults.shapes(),
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
+                    colors = if (destructive) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError) else androidx.compose.material3.ButtonDefaults.buttonColors(),
+                ) { Text(confirmLabel, style = MaterialTheme.typography.titleMediumEmphasized) }
+                ExTonalButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Cancel", style = MaterialTheme.typography.titleMedium) }
+            }
+        },
     )
 }
 

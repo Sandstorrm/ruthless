@@ -191,7 +191,7 @@ fun ExpressiveCard(
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val color = if (tone == Tone.Neutral) MaterialTheme.colorScheme.surfaceContainerHigh else tone.container().copy(alpha = 0.55f)
+    val color = if (tone == Tone.Neutral) MaterialTheme.colorScheme.surfaceContainerHigh else tone.container()
     val shape = RoundedCornerShape(corner)
     Surface(
         modifier.then(if (onClick != null) Modifier.springPress(interaction) else Modifier).clip(shape),
@@ -208,7 +208,7 @@ fun ExpressiveCard(
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(start = 8.dp, top = 12.dp, bottom = 0.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.defaultMinSize(minHeight = 32.dp))
+        Text(text, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.defaultMinSize(minHeight = 32.dp))
         trailing()
     }
 }

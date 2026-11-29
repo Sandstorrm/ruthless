@@ -139,7 +139,7 @@ internal fun RemoveDeviceButton(deviceId: String, name: String, online: Boolean,
             text = if (online) {
                 "The Guard uninstalls itself now: it unblocks every app, gives up control of the tablet and asks the person holding it to confirm the uninstall. The device then leaves this User. Its logs stay."
             } else {
-                "This device is offline. If it reconnects within 24 hours it removes its Guard as above. If it does not, the server forgets it after 24 hours and it leaves this User. Its logs stay either way.\n\nA tablet that was already removed on the device itself is forgotten the same way."
+                "This device is offline. If it reconnects within 24 hours it removes its Guard. If it does not, the server forgets it after 24 hours and it leaves this User. Its logs stay either way.\n\nA tablet that was already removed on the device itself is forgotten the same way."
             },
             confirmLabel = "Remove",
             onDismiss = { confirm = false },

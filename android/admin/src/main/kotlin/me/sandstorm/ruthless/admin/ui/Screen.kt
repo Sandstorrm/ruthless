@@ -1,6 +1,12 @@
 package me.sandstorm.ruthless.admin.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -63,12 +69,19 @@ fun Screen(
                         containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent, titleContentColor = tone.onContainer(),
                         subtitleContentColor = tone.onContainer().copy(alpha = 0.8f), navigationIconContentColor = tone.onContainer(), actionIconContentColor = tone.onContainer(),
                     ),
-                    expandedHeight = if (subtitle != null) 176.dp else 120.dp,
+                    expandedHeight = if (subtitle != null) 152.dp else 96.dp,
                     scrollBehavior = scroll,
                 )
             }
         },
-    ) { padding -> Box(Modifier.fillMaxSize().padding(padding)) { content(PaddingValues(0.dp)) } }
+    ) { padding ->
+        val surface = MaterialTheme.colorScheme.surface
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            content(PaddingValues(0.dp))
+            // A soft edge where the list slides under the header, instead of a hard cut.
+            Box(Modifier.fillMaxWidth().height(16.dp).background(Brush.verticalGradient(listOf(surface, surface.copy(alpha = 0f)))))
+        }
+    }
 }
 
 /** The tone of the page header. The root sets it per tab (Home primary, Policy tertiary, Logs secondary), as the panel's pages are. */
