@@ -69,7 +69,7 @@ fun Screen(
                         containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent, titleContentColor = tone.onContainer(),
                         subtitleContentColor = tone.onContainer().copy(alpha = 0.8f), navigationIconContentColor = tone.onContainer(), actionIconContentColor = tone.onContainer(),
                     ),
-                    expandedHeight = if (subtitle != null) 152.dp else 96.dp,
+                    expandedHeight = if (subtitle != null) 128.dp else 96.dp,
                     scrollBehavior = scroll,
                 )
             }

@@ -33,7 +33,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.toShape
@@ -92,7 +91,7 @@ private val PageWidth = 840.dp
 private val TwoColumnWidth = 840.dp
 private val WidePageWidth = 1240.dp
 
-/** The floating "Add a User" button (80 dp) and the gaps around it: the list ends this far above the dock's clearance. */
+/** The floating "Add a User" button (56 dp) and the gaps around it: the list ends this far above the dock's clearance. */
 private val FabRoom = 96.dp
 
 /** Reads everything Home shows: Users with devices, Docks with tablets (`GET /api/admin/overview`) and whether the Server URL is set. */
@@ -153,7 +152,6 @@ private fun HomeContent(data: HomeData, nav: AdminNav, onChanged: () -> Unit) {
     val tablets = tabletsOnHome(docks)
     val grid = rememberLazyStaggeredGridState()
     // The floating button shows its words at the top of the page and shrinks to its icon once the list is scrolled.
-    val fabExpanded by remember { derivedStateOf { grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset < 24 } }
 
     // One column up to 840 dp, two from there: the stats, the notice and the empty state span both, the User cards fill them.
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -186,15 +184,14 @@ private fun HomeContent(data: HomeData, nav: AdminNav, onChanged: () -> Unit) {
                 item(key = "empty", span = StaggeredGridItemSpan.FullLine) { NoUsers(Modifier.animateItem().springIn(2)) }
             }
         }
-        MediumExtendedFloatingActionButton(
+        // Icon only: a labeled button this low covers a User's device.
+        androidx.compose.material3.FloatingActionButton(
             onClick = { addingUser = true },
-            expanded = fabExpanded,
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            icon = { Icon(Icons.Filled.PersonAdd, contentDescription = "Add a User", Modifier.size(28.dp)) },
-            text = { Text("Add a User") },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = LocalDockClearance.current),
-        )
+        ) { Icon(Icons.Filled.PersonAdd, contentDescription = "Add a User", Modifier.size(28.dp)) }
     }
 
     if (addingUser) AddUserSheet(onDismiss = { addingUser = false }, onAdded = onChanged)
