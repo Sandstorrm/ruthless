@@ -13,6 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 @Serializable data class TimeZoneDto(val timeZone: String = "")
 @Serializable data class HeartbeatDto(val intervalMs: Long = Heartbeat.DEFAULT_MS)
 @Serializable data class GrantsDto(val countTowardsLimits: Boolean = true)
+@Serializable data class PlayStoreDto(val whileDocked: Boolean = true)
 @Serializable data class QuickSignInDto(val enabled: Boolean = false, val email: String? = null, val passwordSet: Boolean = false)
 @Serializable data class WifiDto(val ssid: String? = null, val security: String = "WPA", val hidden: Boolean = false, val passwordSet: Boolean = false)
 
