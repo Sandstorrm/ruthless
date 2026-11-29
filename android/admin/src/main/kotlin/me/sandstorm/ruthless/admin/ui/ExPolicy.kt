@@ -203,7 +203,7 @@ fun <T> ExSegmentedGroup(segments: List<ExSegment<T>>, value: T?, onChange: (T) 
         ) {
             segments.forEachIndexed { i, seg ->
                 val selected = seg.value == value
-                val roomForCheck = each >= (40 + seg.label.length * 7 * fontScale).dp
+                val roomForCheck = each >= (36 + seg.label.length * 7 * fontScale).dp
                 val shapes = when {
                     i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     i == segments.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()

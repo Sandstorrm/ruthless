@@ -385,8 +385,8 @@ private fun NewAppsRow(state: PolicyEditorState, s: SavedPolicy, d: Draft, docs:
     val sharedNow = s.sharedNow
     val sharedTemplate = remember(sharedNow.newApps.timer) { timersFromNew(sharedNow.newApps.timer) }
     val effectiveTemplate = remember(docs.effective.newApps.timer) { timersFromNew(docs.effective.newApps.timer) }
-    ExpressiveCard(Modifier.fillMaxWidth(), Tone.Secondary, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    ExGroup {
+        ExTile(Tone.Secondary) {
             RowHeader(
                 { ShapeBadge("new apps", Tone.Secondary) { Icon(Icons.Filled.Add, null, tint = Tone.Secondary.onContainer()) } }, "New apps",
                 "What an app gets when it first turns up. System apps with no icon start as Always.",
@@ -444,8 +444,8 @@ private fun BulkRow(state: PolicyEditorState, s: SavedPolicy, d: Draft, visible:
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     val ids = visible.map { it.id }
-    ExpressiveCard(Modifier.fillMaxWidth(), Tone.Primary, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    ExGroup {
+        ExTile(Tone.Primary) {
             RowHeader(
                 { ShapeBadge("all shown apps", Tone.Primary) { Icon(Icons.Filled.Apps, null, tint = Tone.Primary.onContainer()) } }, "All shown apps",
                 "${visible.size} ${if (visible.size == 1) "app" else "apps"}. Search and the filter narrow it.",
