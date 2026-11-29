@@ -62,7 +62,6 @@
   "com.samsung.android.secondconnection",
   "com.samsung.cmh"
  ],
- "playStoreEnabled": false,
  "restrictions": {
   "blockInstalls": true
  },

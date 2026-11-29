@@ -17,7 +17,7 @@ export async function PUT(req: Request) {
   return json({ ok: true });
 }
 
-/** Clears the shared PIN. Users with their own PIN keep it; everyone else has none. */
+/** The shared PIN is not optional, so this replaces it with a new random 6-digit one. Users with their own PIN keep it. */
 export function DELETE(req: Request) {
   const denied = requireAdmin(req);
   if (denied) return denied;

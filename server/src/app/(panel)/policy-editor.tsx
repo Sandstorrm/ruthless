@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
 import { AppIcon } from "@/app/app-icon";
-import { FilterBar, SaveBar, SearchField, Segmented, SwitchRow } from "@/app/controls";
+import { SaveBar, SearchField, Segmented, SwitchRow } from "@/app/controls";
 import { Dropdown } from "@/app/dropdown";
+import { EmptyState } from "@/app/empty-state";
 import { Icon } from "@/app/icons";
 import { PinRow, sendPinChoice, validPin, type PinMode } from "./pin-row";
 import { useToast } from "@/app/toast";
@@ -28,19 +29,27 @@ type Props =
   | { scope: "shared"; initial: SharedPolicy; apps: InstalledApp[]; features: string[]; showPackages: boolean; pin: PinProps }
   | { scope: "user"; userId: string; initial: UserPolicy; shared: SharedPolicy; apps: InstalledApp[]; allApps: InstalledApp[]; features: string[]; showPackages: boolean; pin: PinProps; docking?: DockingSection };
 
-type PinProps = { scope: string; label: string; value?: string; off?: boolean; hint: string; inherited?: boolean };
+type PinProps = { scope: string; label: string; value?: string; hint: string };
 type Row = InstalledApp & { unknown?: boolean };
 type Tri = "inherit" | "on" | "off";
 type Show = "all" | "blocked" | "allowed" | "always";
 type Restrictions = NonNullable<SharedPolicy["restrictions"]>;
 
-/** `restrictions` with `blockInstalls` set, or removed when [value] is undefined. The other keys are kept as they are. */
-function withBlockInstalls(restrictions: Restrictions | undefined, value: boolean | undefined): Restrictions | undefined {
-  const { blockInstalls: _old, ...rest } = restrictions ?? {};
-  void _old;
-  const next = value === undefined ? rest : { ...rest, blockInstalls: value };
+/** `restrictions` with the two switches the editor owns set, or removed when a value is undefined. The other keys are kept as they are. */
+function withRestrictions(restrictions: Restrictions | undefined, values: { blockInstalls?: boolean; blockUserSwitching?: boolean }): Restrictions | undefined {
+  const { blockInstalls: _installs, blockUserSwitching: _switching, ...rest } = restrictions ?? {};
+  void _installs;
+  void _switching;
+  const next = { ...rest, ...(values.blockInstalls !== undefined && { blockInstalls: values.blockInstalls }), ...(values.blockUserSwitching !== undefined && { blockUserSwitching: values.blockUserSwitching }) };
   return Object.keys(next).length ? next : undefined;
 }
+
+/** What a Default / On / Off choice saves: nothing for Default. */
+const triValue = (t: Tri) => (t === "inherit" ? undefined : t === "on");
+const triFrom = (v: boolean | undefined): Tri => (v === undefined ? "inherit" : v ? "on" : "off");
+
+/** Shown with Block user switching. The Guard only manages its own Android user. */
+const USER_SWITCHING_NOTE = "The Guard only manages its own Android user. Switching to another one, Guest above all, bypasses every restriction. Keep this on.";
 
 const orUndefined = <T,>(list: T[]) => (list.length ? list : undefined);
 
@@ -119,10 +128,10 @@ export function PolicyEditor(props: Props) {
   const initialLevels = userLevelsFrom(initialUser, sharedAlways);
   const [levels, setLevels] = useState(initialLevels);
   const initialSystem: Tri = initialUser.showSystemApps === undefined ? "inherit" : initialUser.showSystemApps ? "on" : "off";
-  // The System apps switch only says which rows to show. The saved `showSystemApps` follows from the app levels (see below).
-  const [showSystem, setShowSystem] = useState(() => mergePolicy(initialShared, initialUser).showSystemApps);
+  // The System apps switch only says which rows to show, and it always starts off. The saved `showSystemApps` follows from the app levels (see below).
+  const [showSystem, setShowSystem] = useState(false);
   // The offline PIN is written through its own endpoints, but it is edited and saved like everything else here.
-  const savedPinMode: PinMode = !isShared && props.pin.off ? "off" : props.pin.value ? "on" : "default";
+  const savedPinMode: PinMode = isShared || props.pin.value ? "on" : "default";
   const savedPinDigits = props.pin.value ?? "";
   const [pinMode, setPinMode] = useState<PinMode>(savedPinMode);
   const [pinDigits, setPinDigits] = useState(savedPinDigits);
@@ -130,8 +139,13 @@ export function PolicyEditor(props: Props) {
   // Block installs is on unless a policy says otherwise.
   const initialSharedInstalls = initialShared.restrictions?.blockInstalls ?? true;
   const [sharedInstalls, setSharedInstalls] = useState(initialSharedInstalls);
-  const initialUserInstalls: Tri = initialUser.restrictions?.blockInstalls === undefined ? "inherit" : initialUser.restrictions.blockInstalls ? "on" : "off";
+  const initialUserInstalls: Tri = triFrom(initialUser.restrictions?.blockInstalls);
   const [userInstalls, setUserInstalls] = useState(initialUserInstalls);
+  // Block user switching is on unless a policy says otherwise.
+  const initialSharedSwitching = initialShared.restrictions?.blockUserSwitching ?? true;
+  const [sharedSwitching, setSharedSwitching] = useState(initialSharedSwitching);
+  const initialUserSwitching = triFrom(initialUser.restrictions?.blockUserSwitching);
+  const [userSwitching, setUserSwitching] = useState(initialUserSwitching);
 
   // Timers: limits and windows live in `rules`, the quick grant buttons in `appSettings`, the reset time on its own.
   const initialSharedRules = initialShared.rules ?? [];
@@ -151,10 +165,6 @@ export function PolicyEditor(props: Props) {
   // The docking rule is one `docking` rule, kept in `rules` as well.
   const [sharedDocking, setSharedDocking] = useState<DockingConfig | undefined>(() => dockingFromRules(initialSharedRules));
   const [userDocking, setUserDocking] = useState<UserDocking>(() => userDockingFromRules(initialUserRules, initialSharedRules));
-  // The stored field is `playStoreEnabled` (on unless a policy says otherwise); the panel shows it as Disable Play Store, the other way round.
-  const [sharedPlayStore, setSharedPlayStore] = useState(initialShared.playStoreEnabled ?? true);
-  const initialPlayStore: Tri = initialUser.playStoreEnabled === undefined ? "inherit" : initialUser.playStoreEnabled ? "on" : "off";
-  const [userPlayStore, setUserPlayStore] = useState(initialPlayStore);
 
   // Display preference, kept in a cookie so the Logs page follows it too.
   const [showPackages, setShowPackages] = useState(props.showPackages);
@@ -176,15 +186,15 @@ export function PolicyEditor(props: Props) {
     ? { rules: orUndefined(sharedRules), appSettings: initialShared.appSettings, dailyResetTime: sharedReset === (initialShared.dailyResetTime ?? "04:00") ? initialShared.dailyResetTime : sharedReset }
     : { rules: orUndefined(userRulesWithDocking(userRulesWithVolume(userRulesFromTimers(userTimers, initialUserRules, initialSharedRules), userVolume, initialSharedRules), userDocking, initialSharedRules)), appSettings: initialUser.appSettings, dailyResetTime: userReset };
   const draftSharedBase: SharedPolicy = {
-    ...initialShared, mode, blockedBehaviour, apps: listed, alwaysOnApps: sharedAlwaysOn, playStoreEnabled: sharedPlayStore,
+    ...initialShared, mode, blockedBehaviour, apps: listed, alwaysOnApps: sharedAlwaysOn,
     newApps: isShared ? newAppsDoc(newAccess, newTimers) : initialShared.newApps,
-    restrictions: withBlockInstalls(initialShared.restrictions, sharedInstalls),
+    restrictions: withRestrictions(initialShared.restrictions, { blockInstalls: sharedInstalls, blockUserSwitching: sharedSwitching }),
     ...(isShared ? timerFields : {}),
   };
   const userDoc = userDocFrom(levels, sharedAlways);
   const draftUserBase: UserPolicy = {
-    ...initialUser, ...userDoc, newApps: userNewAppsDoc(userNewLevel, userNewTimers), playStoreEnabled: userPlayStore === "inherit" ? undefined : userPlayStore === "on",
-    restrictions: withBlockInstalls(initialUser.restrictions, userInstalls === "inherit" ? undefined : userInstalls === "on"),
+    ...initialUser, ...userDoc, newApps: userNewAppsDoc(userNewLevel, userNewTimers),
+    restrictions: withRestrictions(initialUser.restrictions, { blockInstalls: triValue(userInstalls), blockUserSwitching: triValue(userSwitching) }),
     ...(isShared ? {} : timerFields),
   };
   // System apps with no icon are only managed while `showSystemApps` is on, so it is saved on when one of them has been
@@ -216,9 +226,9 @@ export function PolicyEditor(props: Props) {
   const timersChanged = JSON.stringify(timerFields) !== JSON.stringify(savedTimerFields);
   const newAppsChanged = isShared && JSON.stringify(newAppsDoc(newAccess, newTimers)) !== JSON.stringify(newAppsDoc(initialShared.newApps?.access ?? "blocked", timersFromNew(initialShared.newApps?.timer)));
   const policyChanged = timersChanged || newAppsChanged || (isShared
-    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== initialShared.showSystemApps || sharedInstalls !== initialSharedInstalls || sharedPlayStore !== (initialShared.playStoreEnabled ?? true)
+    ? mode !== (initialShared.mode ?? "whitelist") || blockedBehaviour !== (initialShared.blockedBehaviour ?? "hidden") || sharedSystem !== initialShared.showSystemApps || sharedInstalls !== initialSharedInstalls || sharedSwitching !== initialSharedSwitching
       || !sameSet(listed, initialShared.apps ?? []) || !sameSet(sharedAlwaysOn, sharedAlways)
-    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || JSON.stringify(userNewAppsDoc(userNewLevel, userNewTimers)) !== JSON.stringify(userNewAppsDoc(initialUserNewLevel, initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined)) || userSystem !== initialSystem || userInstalls !== initialUserInstalls || userPlayStore !== initialPlayStore);
+    : JSON.stringify(userDoc) !== JSON.stringify(savedUserDoc) || JSON.stringify(userNewAppsDoc(userNewLevel, userNewTimers)) !== JSON.stringify(userNewAppsDoc(initialUserNewLevel, initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined)) || userSystem !== initialSystem || userInstalls !== initialUserInstalls || userSwitching !== initialUserSwitching);
   const pinChanged = pinMode !== savedPinMode || (pinMode === "on" && pinDigits !== savedPinDigits);
   const dirty = (policyChanged || pinChanged) && state !== "saved";
 
@@ -235,20 +245,20 @@ export function PolicyEditor(props: Props) {
     setUserNewLevel(initialUserNewLevel);
     setUserNewTimers(initialUser.newApps?.timer ? timersFromNew(initialUser.newApps.timer) : undefined);
     setLevels(initialLevels);
-    setShowSystem(mergePolicy(initialShared, initialUser).showSystemApps);
+    setShowSystem(false);
     setPinMode(savedPinMode);
     setPinDigits(savedPinDigits);
     setPinTried(false);
     setSharedInstalls(initialSharedInstalls);
     setUserInstalls(initialUserInstalls);
+    setSharedSwitching(initialSharedSwitching);
+    setUserSwitching(initialUserSwitching);
     setTimers(timersFromRules(initialSharedRules));
     setUserTimers(userTimersFromRules(initialUserRules, initialSharedRules));
     setSharedVolume(volumeFromRules(initialSharedRules));
     setUserVolume(userVolumeFromRules(initialUserRules, initialSharedRules));
     setSharedDocking(dockingFromRules(initialSharedRules));
     setUserDocking(userDockingFromRules(initialUserRules, initialSharedRules));
-    setSharedPlayStore(initialShared.playStoreEnabled ?? true);
-    setUserPlayStore(initialPlayStore);
     setSharedReset(initialShared.dailyResetTime ?? "04:00");
     setUserReset(initialUser.dailyResetTime);
     setState("idle");
@@ -327,6 +337,7 @@ export function PolicyEditor(props: Props) {
     setBulkOpen(false);
     toast(`Timers set for ${ids.length} ${ids.length === 1 ? "app" : "apps"}. Save to keep them.`);
   }
+  const defaultTone = (id: string) => (appAccess(sharedNow, id) === "blocked" ? "block" : sharedNow.alwaysOnApps.includes(id) ? "always" : "allow") as "allow" | "block" | "always";
   const defaultLabel = (id: string) => (appAccess(sharedNow, id) === "blocked" ? "Default Block" : sharedNow.alwaysOnApps.includes(id) ? "Default Always" : "Default Allow");
 
   async function save() {
@@ -336,8 +347,8 @@ export function PolicyEditor(props: Props) {
     const { version: _v, ...doc } = isShared ? { ...initialShared } : { ...initialUser };
     void _v;
     const body: Record<string, unknown> = isShared
-      ? { ...doc, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, playStoreEnabled: sharedPlayStore, newApps: draftShared.newApps, restrictions: draftShared.restrictions, ...timerFields }
-      : { ...doc, ...userDoc, newApps: draftUser.newApps, showSystemApps: draftUser.showSystemApps, playStoreEnabled: draftUser.playStoreEnabled, restrictions: draftUser.restrictions, ...timerFields };
+      ? { ...doc, mode, blockedBehaviour, apps: listed, showSystemApps: sharedSystem, alwaysOnApps: sharedAlwaysOn, newApps: draftShared.newApps, restrictions: draftShared.restrictions, ...timerFields }
+      : { ...doc, ...userDoc, newApps: draftUser.newApps, showSystemApps: draftUser.showSystemApps, restrictions: draftUser.restrictions, ...timerFields };
     for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
     const url = isShared ? "/api/admin/policy/shared" : `/api/admin/policy/users/${(props as { userId: string }).userId}`;
     // The policy goes first: its document still holds the old PIN, which the PIN call then replaces.
@@ -362,9 +373,6 @@ export function PolicyEditor(props: Props) {
   const emptyTimers: AppTimers = { windows: [] };
   const emptyUserTimers: UserAppTimers = { limit: { kind: "default" }, off: [], own: [] };
   const timersLabel = rows.find((r) => r.id === timersApp)?.label ?? timersApp ?? "";
-  // The Play Store row sits under Block installs: with installs blocked the store can open but only installs while docked with the screen off. It is worded Disable Play Store.
-  const installsBlocked = isShared ? sharedInstalls : userInstalls === "inherit" ? initialSharedInstalls : userInstalls === "on";
-  const storeHint = `On: the Play Store is hidden, and only shows while docked with the screen off, so apps update overnight but nobody can open it. Off: it is always there.${isShared ? "" : " Default follows the shared policy."}${installsBlocked ? " Installs are blocked, so with the store available, apps still only install while docked with the screen off." : ""}`;
   return (
     <div className="editor">
       <section className="card">
@@ -386,7 +394,7 @@ export function PolicyEditor(props: Props) {
               ]} />
             </div>
             <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked with the screen off; the PIN screen on the tablet can lift it for 5 minutes." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
-            <SwitchRow label="Disable Play Store" hint={storeHint} title={unsupported("play_store_toggle")} checked={!sharedPlayStore} disabled={!supports("play_store_toggle")} onChange={(disabled) => edit(setSharedPlayStore)(!disabled)} />
+            <SwitchRow label="Block user switching" hint={USER_SWITCHING_NOTE} title={unsupported("block_user_switching")} checked={sharedSwitching} disabled={!supports("block_user_switching")} onChange={edit(setSharedSwitching)} />
             <div className="setting" title={unsupported("rules_engine")}>
               <div><strong>Daily reset</strong><small>When daily limits start counting again. It follows each device's own time zone.</small></div>
               <input type="time" aria-label="Daily reset time" value={sharedReset} disabled={timersDisabled} onChange={(e) => e.target.value && edit(setSharedReset)(e.target.value)} />
@@ -407,12 +415,12 @@ export function PolicyEditor(props: Props) {
                 { value: "off", label: "Off", disabled: !supports("block_installs") },
               ]} />
             </div>
-            <div className="setting" title={unsupported("play_store_toggle")}>
-              <div><strong>Disable Play Store</strong><small>{storeHint}</small></div>
-              <Segmented name="user-play-store" label="Disable Play Store" value={userPlayStore === "inherit" ? "inherit" : userPlayStore === "on" ? "off" : "on"} onChange={(v) => edit(setUserPlayStore)(v === "inherit" ? "inherit" : v === "on" ? "off" : "on")} options={[
-                { value: "inherit", label: `Default ${(initialShared.playStoreEnabled ?? true) ? "Off" : "On"}`, disabled: !supports("play_store_toggle") },
-                { value: "on", label: "On", disabled: !supports("play_store_toggle") },
-                { value: "off", label: "Off", disabled: !supports("play_store_toggle") },
+            <div className="setting" title={unsupported("block_user_switching")}>
+              <div><strong>Block user switching</strong><small>{USER_SWITCHING_NOTE} Default follows the shared policy.</small></div>
+              <Segmented name="user-switching" label="Block user switching" value={userSwitching} onChange={edit(setUserSwitching)} options={[
+                { value: "inherit", label: `Default ${initialSharedSwitching ? "On" : "Off"}`, disabled: !supports("block_user_switching") },
+                { value: "on", label: "On", disabled: !supports("block_user_switching") },
+                { value: "off", label: "Off", disabled: !supports("block_user_switching") },
               ]} />
             </div>
             <div className="setting" title={unsupported("rules_engine")}>
@@ -436,28 +444,30 @@ export function PolicyEditor(props: Props) {
             </UserDockingSetting>
           </>
         )}
-        <PinRow isShared={isShared} hint={props.pin.hint} inherited={props.pin.inherited} mode={pinMode} digits={pinDigits} invalid={pinTried && !validPin(pinDigits)} onMode={edit(setPinMode)} onDigits={(d) => { edit(setPinDigits)(d); setPinTried(false); }} />
+        <PinRow isShared={isShared} hint={props.pin.hint} mode={pinMode} digits={pinDigits} invalid={pinTried && !validPin(pinDigits)} onMode={edit(setPinMode)} onDigits={(d) => { edit(setPinDigits)(d); setPinTried(false); }} />
       </section>
 
-      <FilterBar>
-        <SearchField label="Search apps" placeholder="Search apps" value={query} onChange={setQuery} />
-        <Dropdown variant="outlined" label="Show apps" value={show} onChange={setShow} options={[
-          { value: "all", label: "All apps" },
-          { value: "blocked", label: "Blocked" },
-          { value: "allowed", label: "Allowed" },
-          { value: "always", label: "Always" },
-        ]} />
-        <label className="inline-switch" title={unsupported("show_system_apps")}><input type="checkbox" role="switch" className="sm" checked={showSystem} disabled={!supports("show_system_apps")} onChange={(e) => setShowSystem(e.target.checked)} />System apps</label>
-        <label className="inline-switch"><input type="checkbox" role="switch" className="sm" checked={showPackages} onChange={(e) => changeShowPackages(e.target.checked)} />Package names</label>
-      </FilterBar>
-      <p className="summary">
-        Always means allowed, and the app keeps working when a daily limit or a schedule would block it, or a docking penalty applies. A blocked app stays blocked.
-      </p>
-      {props.apps.length === 0 && <div className="empty"><strong>No apps yet</strong><span>They appear here after a paired device syncs.</span></div>}
+      <div className="app-list">
+        <div className="list-tools" role="search">
+          <div className="list-tools-row">
+            <SearchField label="Search apps" placeholder="Search apps" value={query} onChange={setQuery} />
+            <Dropdown variant="outlined" label="Show apps" value={show} onChange={setShow} options={[
+              { value: "all", label: "All apps" },
+              { value: "blocked", label: "Blocked" },
+              { value: "allowed", label: "Allowed" },
+              { value: "always", label: "Always" },
+            ]} />
+          </div>
+          <div className="list-tools-meta">
+            <label className="inline-switch" title={unsupported("show_system_apps")}><input type="checkbox" role="switch" className="sm" checked={showSystem} disabled={!supports("show_system_apps")} onChange={(e) => setShowSystem(e.target.checked)} />System apps</label>
+            <label className="inline-switch"><input type="checkbox" role="switch" className="sm" checked={showPackages} onChange={(e) => changeShowPackages(e.target.checked)} />Package names</label>
+            {props.apps.length > 0 && <span className="summary">{visible.length} {visible.length === 1 ? "app" : "apps"} shown · {allowedCount} of {rows.length} allowed</span>}
+          </div>
+        </div>
+        {props.apps.length === 0 && <EmptyState icon="apps" title="No apps yet">They appear here after a paired device syncs.</EmptyState>}
 
-      {props.apps.length > 0 && (
-        <>
-          <p className="summary">{visible.length} {visible.length === 1 ? "app" : "apps"} shown · {allowedCount} of {rows.length} allowed</p>
+        {props.apps.length > 0 && (
+          <>
           <DataTable className="app-table" storageKey="ruthless.appColumns" columns={APP_COLUMNS(isShared)} fit={[{ column: 1, selector: ".c-choice .segmented" }]}>
               <tbody>
                 <tr className="bulk-row new-apps-row">
@@ -473,16 +483,16 @@ export function PolicyEditor(props: Props) {
                   <td className="c-choice">
 {isShared ? (
                       <Segmented compact name="level-new" label="Access for new apps" value={effective.newApps.access} onChange={edit(setNewAccess)} options={[
-                        { value: "blocked", label: "Block", disabled: !supports("new_apps") },
-                        { value: "allowed", label: "Allow", disabled: !supports("new_apps") },
-                        { value: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
+                        { value: "blocked", tone: "block", label: "Block", disabled: !supports("new_apps") },
+                        { value: "allowed", tone: "allow", label: "Allow", disabled: !supports("new_apps") },
+                        { value: "always", tone: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
                       ]} />
                     ) : (
                       <Segmented compact name="level-new" label="Access for new apps for this User" value={userNewLevel} onChange={edit(setUserNewLevel)} options={[
-                        { value: "default", label: `Default ${sharedNow.newApps.access === "blocked" ? "Block" : sharedNow.newApps.access === "allowed" ? "Allow" : "Always"}`, disabled: !supports("new_apps") },
-                        { value: "allow", label: "Allow", disabled: !supports("new_apps") },
-                        { value: "block", label: "Block", disabled: !supports("new_apps") },
-                        { value: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
+                        { value: "default", label: `Default ${sharedNow.newApps.access === "blocked" ? "Block" : sharedNow.newApps.access === "allowed" ? "Allow" : "Always"}`, tone: sharedNow.newApps.access === "blocked" ? "block" : sharedNow.newApps.access === "allowed" ? "allow" : "always", disabled: !supports("new_apps") },
+                        { value: "allow", tone: "allow", label: "Allow", disabled: !supports("new_apps") },
+                        { value: "block", tone: "block", label: "Block", disabled: !supports("new_apps") },
+                        { value: "always", tone: "always", label: "Always", disabled: !supports("new_apps") || alwaysDisabled },
                       ]} />
                     )}
                   </td>
@@ -504,16 +514,16 @@ export function PolicyEditor(props: Props) {
                     <td className="c-choice">
                       {isShared ? (
                         <Segmented compact name="level-bulk" label="Access for all shown apps" value={commonLevel(visible.map((a) => sharedLevelOf(mode, listed, sharedAlwaysOn, a.id)))} onChange={(level) => level !== "mixed" && setShared(visible.map((a) => a.id), level)} options={[
-                          { value: "blocked", label: "Block" },
-                          { value: "allowed", label: "Allow" },
-                          { value: "always", label: "Always", disabled: alwaysDisabled },
+                          { value: "blocked", tone: "block", label: "Block" },
+                          { value: "allowed", tone: "allow", label: "Allow" },
+                          { value: "always", tone: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       ) : (
                         <Segmented compact name="level-bulk" label="Access for all shown apps" value={commonLevel(visible.map((a) => levels[a.id] ?? "default"))} onChange={(level) => level !== "mixed" && setUserMany(visible.map((a) => a.id), level)} options={[
                           { value: "default", label: "Default" },
-                          { value: "allow", label: "Allow" },
-                          { value: "block", label: "Block" },
-                          { value: "always", label: "Always", disabled: alwaysDisabled },
+                          { value: "allow", tone: "allow", label: "Allow" },
+                          { value: "block", tone: "block", label: "Block" },
+                          { value: "always", tone: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       )}
                     </td>
@@ -540,16 +550,16 @@ export function PolicyEditor(props: Props) {
                     <td className="c-choice">
                       {isShared ? (
                         <Segmented compact name={`level-${a.id}`} label={`Access: ${a.label}`} value={sharedLevelOf(mode, listed, sharedAlwaysOn, a.id)} onChange={(level) => setShared([a.id], level)} options={[
-                          { value: "blocked", label: "Block" },
-                          { value: "allowed", label: "Allow" },
-                          { value: "always", label: "Always", disabled: alwaysDisabled },
+                          { value: "blocked", tone: "block", label: "Block" },
+                          { value: "allowed", tone: "allow", label: "Allow" },
+                          { value: "always", tone: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       ) : (
                         <Segmented compact name={`level-${a.id}`} label={`Access for this User: ${a.label}`} value={levels[a.id] ?? "default"} onChange={(level) => setUser(a.id, level)} options={[
-                          { value: "default", label: defaultLabel(a.id) },
-                          { value: "allow", label: "Allow" },
-                          { value: "block", label: "Block" },
-                          { value: "always", label: "Always", disabled: alwaysDisabled },
+                          { value: "default", label: defaultLabel(a.id), tone: defaultTone(a.id) },
+                          { value: "allow", tone: "allow", label: "Allow" },
+                          { value: "block", tone: "block", label: "Block" },
+                          { value: "always", tone: "always", label: "Always", disabled: alwaysDisabled },
                         ]} />
                       )}
                     </td>
@@ -560,9 +570,13 @@ export function PolicyEditor(props: Props) {
                 ))}
               </tbody>
           </DataTable>
-          {visible.length === 0 && <div className="empty"><strong>No apps match</strong><span>Clear the search or switch the filter back to All.</span></div>}
+          {visible.length === 0 && <EmptyState icon="search" title="No apps match">Clear the search or switch the filter back to All.</EmptyState>}
+          <p className="summary list-note">
+            Always means allowed, and the app keeps working when a daily limit or a schedule would block it, or a docking penalty applies. A blocked app stays blocked.
+          </p>
         </>
       )}
+      </div>
 
       {timersApp !== null && (isShared ? (
         <AppTimersDialog scope="shared" open app={timersApp} label={timersLabel} disabled={timersDisabled} onClose={() => setTimersApp(null)}

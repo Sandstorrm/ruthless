@@ -97,8 +97,6 @@ data class Draft(
     val userVolume: UserVolume,
     val sharedDocking: DockingConfig?,
     val userDocking: UserDocking,
-    val sharedPlayStore: Boolean,
-    val userPlayStore: Tri,
 )
 
 const val DEFAULT_RESET = "04:00"
@@ -176,8 +174,6 @@ fun initialDraft(s: SavedPolicy, random: Random = Random): Draft {
         userVolume = userVolumeFromRules(userRules, sharedRules),
         sharedDocking = dockingFromRules(sharedRules),
         userDocking = userDockingFromRules(userRules, sharedRules),
-        sharedPlayStore = sh.playStoreEnabled ?: true,
-        userPlayStore = iu.playStoreEnabled.tri(),
     )
 }
 
@@ -204,7 +200,7 @@ fun buildDocs(d: Draft, s: SavedPolicy): Docs {
     // In a User's scope the shared policy is not edited, so it stays as it is saved.
     val sharedBase = if (isShared) initialShared.copy(
         mode = d.mode, blockedBehaviour = d.blockedBehaviour, apps = LinkedHashSet(d.listed), alwaysOnApps = LinkedHashSet(d.sharedAlwaysOn),
-        playStoreEnabled = d.sharedPlayStore, newApps = newAppsDoc(d.newAccess, d.newTimers),
+        newApps = newAppsDoc(d.newAccess, d.newTimers),
         restrictions = withBlockInstalls(initialShared.restrictions, d.sharedInstalls),
         rules = newRulesShared.orNull(),
         dailyResetTime = if (d.sharedReset == (initialShared.dailyResetTime ?: DEFAULT_RESET)) initialShared.dailyResetTime else d.sharedReset,
@@ -213,7 +209,7 @@ fun buildDocs(d: Draft, s: SavedPolicy): Docs {
     val userDoc = userDocFrom(d.levels, sharedAlways)
     val userBase = if (isShared) initialUser else initialUser.copy(
         whitelist = LinkedHashSet(userDoc.whitelist), blacklist = LinkedHashSet(userDoc.blacklist), alwaysOnApps = userDoc.alwaysOnApps?.let { LinkedHashSet(it) },
-        newApps = userNewAppsDoc(d.userNewLevel, d.userNewTimers), playStoreEnabled = d.userPlayStore.value(),
+        newApps = userNewAppsDoc(d.userNewLevel, d.userNewTimers),
         restrictions = withBlockInstalls(initialUser.restrictions, d.userInstalls.value()),
         rules = newRulesUser.orNull(), dailyResetTime = d.userReset,
     )

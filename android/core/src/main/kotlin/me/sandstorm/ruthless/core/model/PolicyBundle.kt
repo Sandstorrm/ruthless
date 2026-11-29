@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param uninstallByDock Sent with `removalRequested` when an online Dock sees this tablet charging. The Dock then removes the Guard over ADB with no prompt (command `uninstall_guard`) once the Guard has given up Device Owner, so the Guard does not open Android's uninstall prompt. If the Guard is still installed a minute after giving up Device Owner it asks for the uninstall itself, as it does without a Dock. 
  * @param heartbeatIntervalMs How often the Guard sends a heartbeat (`POST /v1/device/heartbeat`). Absent means 300000 (5 minutes). Set in the panel's Settings.
  * @param grantsCountTowardsLimits Whether time used under a timed grant counts towards daily limits. Absent means true. When false, a grant is extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md). 
+ * @param playStoreWhileDocked Whether a Play Store the app lists block is unhidden while the tablet is docked with the screen off, so apps update overnight. Absent means true. Set in the panel's Settings, for every User. 
  * @param docked True while an online Dock sees this device's tablet charging. The Guard trusts it only while the tablet is charging itself: then the Play Store is unhidden and Block installs is lifted (spec: Updates). Absent means false. 
  * @param penalties Penalties the Server gave this device for missing a docking deadline. The Guard applies the ones whose `day` is the counting day it is in (RULES.md, \"Penalties\"). Only this device's, and only recent days. 
  * @param pinHash 
@@ -71,6 +72,10 @@ data class PolicyBundle (
     /* Whether time used under a timed grant counts towards daily limits. Absent means true. When false, a grant is extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md).  */
     @SerialName(value = "grantsCountTowardsLimits")
     val grantsCountTowardsLimits: kotlin.Boolean? = null,
+
+    /* Whether a Play Store the app lists block is unhidden while the tablet is docked with the screen off, so apps update overnight. Absent means true. Set in the panel's Settings, for every User.  */
+    @SerialName(value = "playStoreWhileDocked")
+    val playStoreWhileDocked: kotlin.Boolean? = null,
 
     /* True while an online Dock sees this device's tablet charging. The Guard trusts it only while the tablet is charging itself: then the Play Store is unhidden and Block installs is lifted (spec: Updates). Absent means false.  */
     @SerialName(value = "docked")

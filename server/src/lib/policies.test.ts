@@ -1,7 +1,9 @@
 import { pbkdf2Sync } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { openDb, type Db } from "@/db";
-import { buildBundle, createUser, ensureSharedPolicy, getSharedPolicy, getUserPolicy, setPin, setPinOff, setSharedPolicy, setUserPolicy } from "./policies";
+import { policies } from "@/db/schema";
+import { buildBundle, createUser, ensureSharedPolicy, getSharedPolicy, getUserPolicy, setPin, setSharedPolicy, setUserPolicy } from "./policies";
 
 let db: Db;
 beforeEach(() => {
@@ -56,11 +58,20 @@ describe("bundle PIN handling", () => {
     expect(check("1111")).not.toBe(h.hash);
   });
 
-  it("falls back to the shared PIN, and to null with none", () => {
+  it("a new Server makes a random 6-digit shared PIN, and a User follows it", () => {
+    expect(getSharedPolicy(db).pin).toMatch(/^\d{6}$/);
+    expect(getSharedPolicy(db).version).toBe(1);
     const u = createUser(db, "Ada");
-    expect(buildBundle(db, u.id)!.pinHash).toBeNull();
-    setSharedPolicy(db, { pin: "1111" });
     expect(buildBundle(db, u.id)!.pinHash).not.toBeNull();
+  });
+
+  it("ensureSharedPolicy keeps a PIN that is set, and makes one for an older database without", () => {
+    setPin(db, "shared", "1111");
+    ensureSharedPolicy(db);
+    expect(getSharedPolicy(db).pin).toBe("1111");
+    db.update(policies).set({ doc: "{}" }).where(eq(policies.scope, "shared")).run();
+    ensureSharedPolicy(db);
+    expect(getSharedPolicy(db).pin).toMatch(/^\d{6}$/);
   });
 
   it("keeps the salt while the PIN is unchanged and rotates it when it changes", () => {
@@ -81,7 +92,7 @@ describe("bundle PIN handling", () => {
     expect(setPin(db, "nope", "2222")).toBe(false);
   });
 
-  it("clearing a User's PIN falls back to the shared one, and clearing that leaves none", () => {
+  it("clearing a User's PIN falls back to the shared one; clearing the shared PIN makes a new random one", () => {
     const u = createUser(db, "Ada");
     setPin(db, "shared", "1111");
     setPin(db, u.id, "2222");
@@ -91,35 +102,26 @@ describe("bundle PIN handling", () => {
     const back = buildBundle(db, u.id)!.pinHash!;
     expect(back.salt).not.toBe(own.salt); // The shared PIN's hash.
     setPin(db, "shared", null);
-    expect(getSharedPolicy(db).pin).toBeUndefined();
-    expect(buildBundle(db, u.id)!.pinHash).toBeNull();
+    expect(getSharedPolicy(db).pin).toMatch(/^\d{6}$/);
+    expect(buildBundle(db, u.id)!.pinHash).not.toBeNull();
   });
 
-  it("a User switched off has no PIN whatever the shared one is, and the flag never reaches the device", () => {
-    const u = createUser(db, "Ada");
+  it("saving the shared policy without a PIN keeps the stored one", () => {
     setPin(db, "shared", "1111");
-    setPin(db, u.id, "2222");
-    expect(setPinOff(db, u.id)).toBe(true);
-    expect(getUserPolicy(db, u.id)).toMatchObject({ pinOff: true });
-    expect(getUserPolicy(db, u.id)!.pin).toBeUndefined();
+    setSharedPolicy(db, { mode: "blacklist" });
+    expect(getSharedPolicy(db).pin).toBe("1111");
+  });
+
+  it("an old pinOff is ignored, dropped on start-up and on the next save, and the User follows the shared PIN", () => {
+    const u = createUser(db, "Ada");
+    db.update(policies).set({ doc: JSON.stringify({ pinOff: true }) }).where(eq(policies.scope, u.id)).run();
     const b = buildBundle(db, u.id)!;
-    expect(b.pinHash).toBeNull();
+    expect(b.pinHash).not.toBeNull();
     expect(JSON.stringify(b)).not.toContain("pinOff");
-    expect(buildBundle(db, createUser(db, "Bo").id)!.pinHash).not.toBeNull(); // Others still follow the shared PIN.
-    expect(setPinOff(db, "nope")).toBe(false);
-  });
-
-  it("setting or clearing a PIN ends Off", () => {
-    const u = createUser(db, "Ada");
-    setPin(db, "shared", "1111");
-    setPinOff(db, u.id);
-    setPin(db, u.id, "2222");
-    expect(getUserPolicy(db, u.id)).toMatchObject({ pin: "2222" });
+    ensureSharedPolicy(db);
     expect(getUserPolicy(db, u.id)!.pinOff).toBeUndefined();
-    setPinOff(db, u.id);
-    setPin(db, u.id, null);
+    setUserPolicy(db, u.id, { pinOff: true });
     expect(getUserPolicy(db, u.id)!.pinOff).toBeUndefined();
-    expect(buildBundle(db, u.id)!.pinHash).not.toBeNull(); // Back to the shared PIN.
   });
 
   it("a cleared shared PIN leaves a User's own PIN working", () => {

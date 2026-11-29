@@ -1,6 +1,6 @@
 /*
  * Material 3 Expressive for the Admin panel.
- * Color roles (--md-*, --ok, --warn) are emitted by the root layout from the theme cookie (src/lib/theme.ts), so
+ * Color roles (--md-*, --ok, --warn, --deny) are emitted by the root layout from the theme cookie (src/lib/theme.ts), so
  * the user picks the seed color, palette style and light or dark in Settings. Everything else lives here: big
  * rounded shapes, lobed shape-library avatars, wide and heavy display type (Roboto Flex width and weight axes),
  * and spring motion with a visible overshoot.
@@ -26,7 +26,7 @@ code { font: 500 0.85em ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap
 small { font-size: 0.8125rem; }
 :focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 .muted { color: var(--md-on-surface-variant); }
-.error { color: var(--md-error); margin: 0; font-weight: 500; }
+.error { color: var(--deny); margin: 0; font-weight: 500; }
 .ok { color: var(--ok); }
 .nowrap { white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -53,7 +53,7 @@ button, a.secondary, a.btn {
 button:hover:not(:disabled), a.secondary:hover { border-radius: 1.1rem; }
 button:active:not(:disabled), a.secondary:active, a.btn:active { border-radius: 0.6rem; transform: scale(0.95); }
 button.secondary, a.secondary { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
-button.danger { background: var(--md-error-container); color: var(--md-on-error-container); }
+button.danger { background: var(--deny-container); color: var(--on-deny-container); }
 button.link { background: none; color: var(--md-primary); padding: 0 0.75rem; }
 button.icon-btn { width: 2.5rem; padding: 0; background: none; color: var(--md-on-surface-variant); }
 button:disabled { cursor: default; background: color-mix(in srgb, var(--md-on-surface) 12%, transparent); color: color-mix(in srgb, var(--md-on-surface) 38%, transparent); }
@@ -100,6 +100,10 @@ input[role=switch]:active:not(:disabled) { background-size: 1.75rem 1.75rem; }
 .segmented label:last-child span { border-radius: var(--shape-sm) 1.25rem 1.25rem var(--shape-sm); }
 .segmented input:checked + span { border-radius: 1.25rem; background: var(--md-primary-container); color: var(--md-on-primary-container); }
 .segmented input:checked + span::before { content: ""; width: 1rem; height: 1rem; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* Access choices: green, red and tertiary while selected. Default takes the colour of what it resolves to. */
+.segmented input:checked + span[data-tone="allow"] { background: var(--ok-container); color: var(--on-ok-container); }
+.segmented input:checked + span[data-tone="block"] { background: var(--deny-container); color: var(--on-deny-container); }
+.segmented input:checked + span[data-tone="always"] { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); }
 .segmented input:active + span { transform: scale(0.96); }
 .segmented input:focus-visible + span { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 .segmented input:disabled + span { opacity: 0.38; }
@@ -112,7 +116,7 @@ input[role=switch]:active:not(:disabled) { background-size: 1.75rem 1.75rem; }
 /* Chips and status. */
 .chip { display: inline-flex; align-items: center; gap: 0.35rem; height: 1.75rem; padding: 0 0.75rem; border-radius: 0.875rem; font-size: 0.8125rem; font-weight: 600; background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); white-space: nowrap; }
 .chip.ok { background: var(--ok-container); color: var(--on-ok-container); }
-.chip.bad { background: var(--md-error-container); color: var(--md-on-error-container); }
+.chip.bad { background: var(--deny-container); color: var(--on-deny-container); }
 .chip.warn { background: var(--warn-container); color: var(--on-warn-container); }
 .chip.info { background: var(--md-primary-container); color: var(--md-on-primary-container); }
 .chip .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
@@ -218,7 +222,7 @@ button.device-open:focus-visible::after { outline: 3px solid var(--md-primary); 
 .devices { container-type: inline-size; }
 @container (max-width: 26rem) { .device-side { flex-basis: 100%; margin-left: 0; } }
 .card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.alert { display: flex; gap: 0.875rem; align-items: flex-start; padding: 1rem 1.25rem; margin-bottom: 1.25rem; border-radius: var(--shape-xl); background: var(--md-error-container); color: var(--md-on-error-container); }
+.alert { display: flex; gap: 0.875rem; align-items: flex-start; padding: 1rem 1.25rem; margin-bottom: 1.25rem; border-radius: var(--shape-xl); background: var(--deny-container); color: var(--on-deny-container); }
 .alert > div { flex: 1; min-width: 0; }
 .alert p { margin: 0.25rem 0; }
 .alert ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
@@ -238,18 +242,19 @@ a.chip.flagged { position: relative; z-index: 1; }
 .qr svg { display: block; width: 100%; height: 100%; }
 /* The setup wizard code is long and dense, so it is drawn as large as the dialog allows. */
 .qr.plain { width: min(23rem, 100%, 55vh); padding: 0.25rem; }
-/* Cameras need dark dots on a lighter tile, so the tile stays light in dark mode too, but dimmed to a soft tint instead of glaring white. */
-.qr { --qr-tile: color-mix(in srgb, var(--md-primary-container) 80%, #fff); --qr-dots: color-mix(in srgb, var(--md-primary) 45%, #000); --qr-eyes: color-mix(in srgb, var(--md-tertiary) 50%, #000); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .qr { --qr-tile: color-mix(in srgb, var(--md-on-primary-container) 82%, #000); --qr-dots: color-mix(in srgb, var(--md-primary) 25%, #000); --qr-eyes: color-mix(in srgb, var(--md-tertiary) 30%, #000); } }
-:root[data-theme=dark] .qr { --qr-tile: color-mix(in srgb, var(--md-on-primary-container) 82%, #000); --qr-dots: color-mix(in srgb, var(--md-primary) 25%, #000); --qr-eyes: color-mix(in srgb, var(--md-tertiary) 30%, #000); }
+/* Cameras need dark dots on a lighter tile, so the tile stays light in dark mode too: it is the theme's light container there, not white. */
+.qr { --qr-tile: var(--md-primary-container); --qr-dots: var(--md-on-primary-container); --qr-eyes: var(--md-on-tertiary-container); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .qr { --qr-tile: var(--md-on-primary-container); --qr-dots: var(--md-primary-container); --qr-eyes: var(--md-tertiary-container); } }
+:root[data-theme=dark] .qr { --qr-tile: var(--md-on-primary-container); --qr-dots: var(--md-primary-container); --qr-eyes: var(--md-tertiary-container); }
 .qr-dots { fill: var(--qr-dots); }
 .qr-eyes { fill: var(--qr-eyes); }
 .qr-hint { margin: 0; padding: 0 0.75rem; max-width: 20rem; text-align: center; font-size: 0.875rem; line-height: 1.4; }
-.qr-hint.error { color: var(--md-error); }
-.empty { display: grid; justify-items: center; gap: 0.5rem; padding: 3rem 1rem; text-align: center; color: var(--md-on-surface-variant); border-radius: var(--shape-xxl); background: var(--md-surface-container-low); margin-bottom: 1.5rem; }
+.qr-hint.error { color: var(--deny); }
+.empty { display: grid; justify-items: center; gap: 0.5rem; padding: 3rem 1rem; text-align: center; color: var(--md-on-surface-variant); border-radius: var(--shape-xxl); background: var(--md-surface-container); margin-bottom: 1.5rem; }
 .empty .brand-mark { width: 5rem; height: 5rem; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .empty strong { color: var(--md-on-surface); font-size: 1.25rem; }
-.add-user { padding: 1.25rem; border-radius: var(--shape-xl); background: var(--md-surface-container-low); }
+.empty-line { margin: 0; }
+.add-user { padding: 1.25rem; border-radius: var(--shape-xl); background: var(--md-surface-container); }
 form.inline { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
 form.inline .field { flex: 1 1 14rem; max-width: 20rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 1.25rem; padding: 1rem; border-radius: var(--shape-xl); background: var(--md-surface-container); }
@@ -266,13 +271,13 @@ label.setting { cursor: pointer; }
 .list-row form.inline { flex: 0 1 auto; }
 
 /* Tables. */
-.table-wrap { overflow-x: auto; border-radius: var(--shape-xl); background: var(--md-surface-container-low); }
+.table-wrap { overflow-x: auto; border-radius: var(--shape-xl); background: var(--md-surface-container); }
 table { border-collapse: collapse; width: 100%; }
-th { text-align: left; padding: 0.875rem 1rem; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; color: var(--md-on-surface-variant); background: var(--md-surface-container); white-space: nowrap; }
+th { text-align: left; padding: 0.875rem 1rem; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; color: var(--md-on-surface-variant); background: var(--md-surface-container-high); white-space: nowrap; }
 td { padding: 0.75rem 1rem; border-top: 1px solid var(--md-outline-variant); vertical-align: middle; }
 tbody tr { transition: background-color var(--t-effects); }
 tbody tr:hover { background: color-mix(in srgb, var(--md-on-surface) 5%, transparent); }
-tr.tamper td { background: var(--md-error-container); color: var(--md-on-error-container); border-top-color: transparent; }
+tr.tamper td { background: var(--deny-container); color: var(--on-deny-container); border-top-color: transparent; }
 td .app { display: flex; align-items: center; gap: 0.75rem; }
 td .app > span:last-child { display: grid; min-width: 0; }
 .app-table td .app small, .app-table td .app strong { overflow-wrap: anywhere; }
@@ -306,7 +311,14 @@ tr.tamper .log-details { color: inherit; }
 
 /* Policy editor. */
 .editor { display: grid; gap: 1rem; }
-.editor .filters { margin-bottom: 0; }
+/* The app list: its search and filters are a card right on top of the table. */
+.app-list { display: grid; gap: 0.5rem; }
+.list-tools { display: grid; gap: 0.75rem; padding: 1rem; border-radius: var(--shape-xl); background: var(--md-surface-container); }
+.list-tools-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.list-tools-row .search { flex: 1 1 14rem; }
+.list-tools-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 0 0.25rem; }
+.list-tools-meta .summary { margin-left: auto; }
+.list-note { padding: 0 0.75rem; margin-top: 0.25rem; }
 .summary { color: var(--md-on-surface-variant); font-size: 0.875rem; }
 /* The dock: toasts and the unsaved-changes bar are the same snackbar. Toasts stack above, the save bar stays at the bottom, and new toasts slide up from behind it. */
 :root { --toast-bg: var(--md-primary-container); --toast-fg: var(--md-on-primary-container); --toast-edge: color-mix(in srgb, var(--md-primary) 55%, transparent); }
@@ -324,7 +336,7 @@ tr.tamper .log-details { color: inherit; }
 .snackbar.sticky { width: 100%; padding: 0.5rem 0.5rem 0.5rem 1.5rem; gap: 0.75rem; }
 .snackbar.sticky .grow { flex: 1; }
 .snackbar.sticky button.link { color: var(--toast-fg); text-decoration: underline; }
-.snackbar.sticky .error { color: var(--md-error); font-weight: 600; }
+.snackbar.sticky .error { color: var(--deny); font-weight: 600; }
 @keyframes snack-grow { from { grid-template-rows: 0fr; } }
 @keyframes snack-shrink { to { grid-template-rows: 0fr; } }
 @keyframes snack-in { from { translate: 0 100dvh; } }
@@ -346,7 +358,7 @@ dialog .card-actions { justify-content: flex-end; margin-top: 1.5rem; }
 }
 @keyframes pop { from { opacity: 0; transform: scale(0.85); } }
 @keyframes fade { from { opacity: 0; } }
-button.danger.solid { background: var(--md-error); color: var(--md-on-error); }
+button.danger.solid { background: var(--deny); color: var(--md-surface); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
@@ -360,9 +372,11 @@ button.danger.solid { background: var(--md-error); color: var(--md-on-error); }
 [data-tone=primary] { --tone: var(--md-primary); --on-tone: var(--md-on-primary); --tone-container: var(--md-primary-container); --on-tone-container: var(--md-on-primary-container); }
 [data-tone=secondary] { --tone: var(--md-secondary); --on-tone: var(--md-on-secondary); --tone-container: var(--md-secondary-container); --on-tone-container: var(--md-on-secondary-container); }
 [data-tone=tertiary] { --tone: var(--md-tertiary); --on-tone: var(--md-on-tertiary); --tone-container: var(--md-tertiary-container); --on-tone-container: var(--md-on-tertiary-container); }
-[data-tone=blend] { --tone: color-mix(in oklab, var(--md-primary) 50%, var(--md-tertiary)); --on-tone: var(--md-on-primary); --tone-container: color-mix(in oklab, var(--md-primary-container) 50%, var(--md-tertiary-container)); --on-tone-container: var(--md-on-primary-container); }
+[data-tone=blend] { --tone: var(--md-on-surface-variant); --on-tone: var(--md-surface); --tone-container: var(--md-surface-container-highest); --on-tone-container: var(--md-on-surface); }
 .hero h1 { margin: 0; font-size: clamp(3rem, 1rem + 9vw, 6.5rem); font-weight: 850; font-stretch: 135%; line-height: 0.92; letter-spacing: -0.035em; overflow-wrap: anywhere; }
 .hero .lead { margin: 0; color: inherit; opacity: 0.85; font-size: 1.125rem; max-width: 34rem; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-self: start; }
+@media (min-width: 52.0625rem) { .hero-actions { position: absolute; top: 1.5rem; right: 1.75rem; } }
 .hero .avatar { width: 5rem; height: 5rem; }
 .hero .avatar span { font-size: 2.25rem; }
 @keyframes morph { 0%, 100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; } 33% { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; } 66% { border-radius: 50% 50% 40% 60% / 40% 70% 30% 60%; } }
@@ -374,7 +388,6 @@ button.danger.solid { background: var(--md-error); color: var(--md-on-error); }
 .stat { display: grid; gap: 0.25rem; padding: 1.25rem 1.5rem; border-radius: var(--shape-xxl); background: var(--md-secondary-container); color: var(--md-on-secondary-container); transition: border-radius var(--t-spatial), transform var(--t-spatial); }
 .stat:nth-child(2) { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); border-radius: var(--shape-xxl) var(--shape-xxxl) var(--shape-xxl) var(--shape-xxl); }
 .stat:nth-child(3) { background: var(--md-primary-container); color: var(--md-on-primary-container); border-radius: var(--shape-xxxl) var(--shape-xxl) var(--shape-xxl) var(--shape-xxl); }
-.stat[data-bad=true] { background: var(--md-error); color: var(--md-on-error); }
 .stat:hover { transform: translateY(-4px) rotate(-1deg); border-radius: var(--shape-xxxl); }
 .stat b { font-size: 3.5rem; font-weight: 850; font-stretch: 135%; line-height: 1; letter-spacing: -0.03em; }
 .stat b small { font-size: 1.5rem; opacity: 0.6; }
@@ -480,7 +493,7 @@ input, textarea { caret-color: var(--md-primary); }
 .timers-body input[type=text] { width: 12rem; }
 .window { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: var(--shape-lg); background: var(--md-surface-container); }
 .window .times { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.window small.warn-text { color: var(--md-error); }
+.window small.warn-text { color: var(--deny); }
 .days { display: flex; flex-wrap: wrap; gap: 2px; }
 .days label { position: relative; display: inline-flex; }
 .days input[type=checkbox] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -506,7 +519,7 @@ input, textarea { caret-color: var(--md-primary); }
 .m3-handle { position: relative; flex: none; width: 0.25rem; height: 2.75rem; border-radius: 0.125rem; background: var(--md-primary); transition: width var(--t-spatial), border-radius var(--t-spatial); }
 .m3-slider:hover .m3-handle { width: 0.3125rem; }
 .m3-slider[data-held] .m3-handle { width: 0.125rem; }
-.m3-bubble { position: absolute; bottom: calc(100% + 0.25rem); left: 50%; translate: -50% 0.5rem; min-width: 2.75rem; padding: 0.375rem 0.75rem; border-radius: 1.25rem; background: var(--md-inverse-surface, var(--md-primary)); color: var(--md-inverse-on-surface, var(--md-on-primary)); font-size: 0.8125rem; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; opacity: 0; scale: 0.8; transition: opacity var(--t-effects), translate var(--t-spatial), scale var(--t-spatial); }
+.m3-bubble { position: absolute; bottom: calc(100% + 0.25rem); left: 50%; translate: -50% 0.5rem; min-width: 2.75rem; padding: 0.375rem 0.75rem; border-radius: 1.25rem; background: var(--md-primary); color: var(--md-on-primary); font-size: 0.8125rem; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; opacity: 0; scale: 0.8; transition: opacity var(--t-effects), translate var(--t-spatial), scale var(--t-spatial); }
 .m3-slider[data-held] .m3-bubble, .m3-slider:has(input:focus-visible) .m3-bubble { opacity: 1; translate: -50% 0; scale: 1; }
 .m3-slider:has(input:focus-visible) .m3-handle { outline: 3px solid var(--md-primary); outline-offset: 3px; }
 .m3-slider[data-disabled] { opacity: 0.38; }
@@ -560,7 +573,7 @@ dialog.live { width: min(34rem, calc(100% - 2rem)); max-height: calc(100% - 2rem
 .live-app strong { overflow-wrap: anywhere; }
 .live-shot { display: grid; place-items: center; min-height: 8rem; border-radius: var(--shape-xl); background: var(--md-surface-container); color: var(--md-on-surface-variant); overflow: hidden; text-align: center; padding: 0.5rem; }
 .live-shot img { display: block; max-width: 100%; max-height: 55vh; border-radius: var(--shape-l, 0.75rem); }
-.live-error { margin: 0.75rem 0 0; color: var(--md-error); }
+.live-error { margin: 0.75rem 0 0; color: var(--deny); }
 button.secondary.on, .card[data-tone] dialog button.secondary.on { background: var(--md-primary); color: var(--md-on-primary); }
 .live-signin { display: grid; gap: 0.35rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--md-outline-variant); }
 .live-signin .live-actions { margin-top: 0.25rem; }
@@ -610,7 +623,7 @@ button.dd-trigger.dd-outlined:focus-visible, button.dd-trigger.dd-box:focus-visi
 .dd-field-label { position: absolute; z-index: 1; left: 1.0625rem; top: 0.5rem; font-size: 0.75rem; line-height: 1; color: var(--md-on-surface-variant); pointer-events: none; transition: color var(--t-effects); }
 .dd-field:focus-within .dd-field-label, .dd-field:has([aria-expanded=true]) .dd-field-label { color: var(--md-primary); }
 .grant-form button.dd-trigger { flex: 0 1 18rem; }
-.dd-menu { position: fixed; inset: auto; margin: 0; padding: 0.5rem; border: 0; border-radius: var(--shape-xl); list-style: none; background: color-mix(in srgb, var(--md-primary-container) 60%, var(--md-surface-container-high)); color: var(--md-on-surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.3); max-height: min(24rem, 60dvh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent;
+.dd-menu { position: fixed; inset: auto; margin: 0; padding: 0.5rem; border: 0; border-radius: var(--shape-xl); list-style: none; background: var(--md-surface-container-highest); color: var(--md-on-surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.3); max-height: min(24rem, 60dvh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent;
   opacity: 0; transform: translateY(-0.5rem) scale(0.96); transition: opacity var(--t-effects), transform var(--t-spatial), overlay 450ms allow-discrete, display 450ms allow-discrete; }
 .dd-menu:popover-open { opacity: 1; transform: none; }
 @starting-style { .dd-menu:popover-open { opacity: 0; transform: translateY(-0.5rem) scale(0.96); } }
@@ -620,20 +633,16 @@ button.dd-trigger.dd-outlined:focus-visible, button.dd-trigger.dd-box:focus-visi
 .dd-option[aria-selected=true] { background: var(--md-primary); color: var(--md-on-primary); }
 .dd-option[aria-selected=true] .icon { visibility: visible; }
 .dd-note { padding: 0 1rem 0.75rem; margin: 0; font-size: 0.8125rem; color: var(--md-on-surface-variant); }
-.dd-note.live-error { color: var(--md-error); }
+.dd-note.live-error { color: var(--deny); }
 .dd-note.live-ok { color: var(--md-primary); }
-.dd-danger { margin-top: 0.5rem; background: color-mix(in srgb, var(--md-error-container) 40%, transparent); border-radius: var(--shape-xl); }
+.dd-danger { margin-top: 0.5rem; background: color-mix(in srgb, var(--deny-container) 40%, transparent); border-radius: var(--shape-xl); }
 
-/* The device dialog is drawn in the theme's primary container, the colour of the cards, so it reads as part of the palette: the same
-   container, a darker inset for the groups, and chips and buttons that are a translucent wash of the text colour, as inside a card.
-   (It sits inside a tone card, so the card rules are beaten on specificity, not order.) */
-dialog.device-dialog { background: var(--md-primary-container); color: var(--md-on-primary-container); }
-.device-dialog .dd-rows { background: color-mix(in srgb, var(--md-surface) 40%, var(--md-primary-container)); }
-.device-dialog .dd-name .field input:not([type=checkbox]):not([type=radio]) { background: color-mix(in srgb, var(--md-surface) 25%, var(--md-primary-container)); color: inherit; }
-.card[data-tone] .device-dialog .chip:not(.ok):not(.bad):not(.warn), .device-dialog .chip:not(.ok):not(.bad):not(.warn) { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
-.card[data-tone] .device-dialog button.secondary:not(.on), .device-dialog button.secondary:not(.on), .device-dialog button.dd-trigger:not(.dd-outlined):not(.dd-box) { background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
-.device-dialog button.dd-trigger:not(.dd-outlined):not(.dd-box) .icon, .device-dialog button.icon-btn { color: inherit; }
-.device-dialog .dd-label small, .device-dialog .dd-title .meta, .card[data-tone] .device-dialog .dd-title .meta { color: color-mix(in srgb, currentColor 75%, transparent); }
+/* The device dialog is an ordinary dialog: the shared surface, shadow and backdrop of `dialog` above, so it stands apart from the
+   User cards behind it whatever their tone. It sits inside a tone card, so the card's chip and button washes are put back to the
+   standard ones here (the card rules win on specificity, not order). */
+.card[data-tone] .device-dialog .chip:not(.ok):not(.bad):not(.warn) { background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); }
+.card[data-tone] .device-dialog button.secondary:not(.on), .card[data-tone] .device-dialog a.secondary { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.device-dialog .dd-name .field input:not([type=checkbox]):not([type=radio]) { background: var(--md-surface-container-highest); }
 
 /* A device moved to another User flies between their cards (view transition named per device, see DeviceTile). The rest of the page only cross-fades. */
 ::view-transition-group(*) { animation-duration: 650ms; animation-timing-function: var(--spring-spatial); }
