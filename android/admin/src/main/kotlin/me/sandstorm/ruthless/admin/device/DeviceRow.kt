@@ -1,19 +1,21 @@
 package me.sandstorm.ruthless.admin.device
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -26,11 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import me.sandstorm.ruthless.admin.ui.ExpressiveCard
 import me.sandstorm.ruthless.admin.ui.ShapeBadge
 import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.container
 import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.shapeFor
+import me.sandstorm.ruthless.admin.ui.springPress
 
 /**
  * One device as a bold tonal card (a shape badge with its icon, the name, a line of facts, chips for removal pending, "Out
@@ -46,8 +49,18 @@ fun DeviceRow(device: DeviceCard, onChanged: () -> Unit, modifier: Modifier = Mo
     // The battery is a pill among the chips, so it is left out of the facts.
     val facts = deviceMeta(device.copy(batteryPercent = null, charging = null), showOs)
     val tone = deviceTone(device)
-    ExpressiveCard(onClick = { open = true }, modifier = modifier.fillMaxWidth(), tone = tone, contentPadding = PaddingValues(20.dp)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val interaction = remember { MutableInteractionSource() }
+    // Its own surface, not ExpressiveCard: that one thins the tone to 55 %, and a bright container (tertiary in dark mode
+    // on some wallpapers) then turns muddy under its dark text.
+    Surface(
+        onClick = { open = true },
+        modifier = modifier.fillMaxWidth().springPress(interaction),
+        shape = RoundedCornerShape(32.dp),
+        color = tone.container(),
+        contentColor = tone.onContainer(),
+        interactionSource = interaction,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 DeviceIconBadge(device, size = 64.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
