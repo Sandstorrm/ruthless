@@ -38,6 +38,15 @@ fun AdminTheme(mode: ThemeMode = ThemeMode.System, content: @Composable () -> Un
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
     }
+    // The status and navigation bar icons follow the app's theme, which can differ from the phone's (Settings > Appearance).
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { window ->
+            val controller = window.insetsController ?: return@SideEffect
+            val bars = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            controller.setSystemBarsAppearance(if (dark) 0 else bars, bars)
+        }
+    }
     MaterialExpressiveTheme(
         colorScheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context),
         motionScheme = MotionScheme.expressive(),

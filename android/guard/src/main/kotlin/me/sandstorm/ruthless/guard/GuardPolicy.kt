@@ -13,6 +13,6 @@ import me.sandstorm.ruthless.core.policy.withNewApps
  */
 fun effectivePolicy(bundle: PolicyBundle): EffectivePolicy =
     withNewApps(
-        mergePolicy(bundle.shared, bundle.user),
+        mergePolicy(bundle.shared, bundle.user, bundle.playStoreWhileDocked ?: true),
         InstalledApps.lastSeen.map { InstalledApp(it.packageName, it.label, it.hasLauncherIcon, it.isSystem) },
     )

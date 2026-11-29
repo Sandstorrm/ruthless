@@ -33,7 +33,6 @@ class PolicyApiTest {
     @Test fun decodesTheSharedPolicyAsTheServerWritesIt() {
         assertEquals(SharedPolicy.Mode.WHITELIST, shared.mode)
         assertEquals("4321", shared.pin)
-        assertEquals(false, shared.playStoreEnabled)
         assertEquals(true, shared.restrictions?.blockInstalls)
         assertEquals(60, shared.apps!!.size)
         assertEquals(VolumeCap(60), volumeFromRules(shared.rules!!))

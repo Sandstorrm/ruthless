@@ -1,6 +1,18 @@
 package me.sandstorm.ruthless.admin
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.ui.text.font.FontWeight
+import me.sandstorm.ruthless.admin.ui.Blob
+import me.sandstorm.ruthless.admin.ui.ExButton
+import me.sandstorm.ruthless.admin.ui.ExpressiveCard
+import me.sandstorm.ruthless.admin.ui.rememberTurn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +47,7 @@ import me.sandstorm.ruthless.admin.net.Session
 import me.sandstorm.ruthless.admin.ui.LocalAdmin
 
 /** Server URL and the admin password. The Server answers with a token, which the app keeps. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoginScreen() {
     val app = LocalAdmin.current
@@ -65,28 +78,39 @@ fun LoginScreen() {
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(
-            Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Spacer(Modifier.height(48.dp))
-            Text("Ruthless", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Sign in to your Server", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 32.dp))
-            OutlinedTextField(
-                value = server, onValueChange = { server = it }, label = { Text("Server address") }, placeholder = { Text("10.0.0.5:3010") },
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = password, onValueChange = { password = it }, label = { Text("Password") }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
-            )
-            if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp).widthIn(max = 420.dp))
-            Spacer(Modifier.height(24.dp))
-            Button(onClick = ::submit, enabled = !busy, modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().height(56.dp)) { Text(if (busy) "Signing in…" else "Sign in") }
+    val turn = rememberTurn(50)
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxSize(), color = scheme.surface) {
+        Box(Modifier.fillMaxSize()) {
+            // Big shapes turning behind everything, the same family as the page headers.
+            Blob(MaterialShapes.Cookie12Sided, 520.dp, scheme.primaryContainer, Alignment.TopStart, (-180).dp, (-170).dp, turn)
+            Blob(MaterialShapes.Sunny, 360.dp, scheme.tertiaryContainer, Alignment.BottomEnd, 110.dp, 130.dp, -turn * 0.8f)
+            Blob(MaterialShapes.Flower, 220.dp, scheme.secondaryContainer, Alignment.TopEnd, 60.dp, 150.dp, turn * 1.4f)
+            Column(
+                Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp).fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text("Ruthless", style = MaterialTheme.typography.displayLargeEmphasized, fontWeight = FontWeight.Black, color = scheme.onPrimaryContainer)
+                Text("Sign in to your Server", style = MaterialTheme.typography.titleLargeEmphasized, color = scheme.onPrimaryContainer.copy(alpha = 0.85f), modifier = Modifier.padding(top = 4.dp, bottom = 28.dp))
+                ExpressiveCard(Modifier.widthIn(max = 460.dp).fillMaxWidth(), corner = 40.dp, contentPadding = PaddingValues(24.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = server, onValueChange = { server = it }, label = { Text("Server address") }, placeholder = { Text("10.0.0.5:3010") },
+                            singleLine = true, shape = RoundedCornerShape(24.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = password, onValueChange = { password = it }, label = { Text("Password") }, singleLine = true, shape = RoundedCornerShape(24.dp),
+                            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (error != null) Text(error!!, color = scheme.error, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(4.dp))
+                        ExButton(onClick = ::submit, enabled = !busy, modifier = Modifier.fillMaxWidth().height(64.dp)) {
+                            if (busy) LoadingIndicator(Modifier.size(32.dp)) else Text("Sign in", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
     }
 }
