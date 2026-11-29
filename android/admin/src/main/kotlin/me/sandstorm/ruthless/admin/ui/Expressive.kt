@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -93,9 +94,16 @@ val ExpressiveShapes: List<RoundedPolygon> = listOf(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun shapeFor(seed: String): RoundedPolygon = ExpressiveShapes[(seed.hashCode() and 0x7fffffff) % ExpressiveShapes.size]
 
+/** Debug builds can freeze the endless shape rotation (the `still` launch extra). */
+object MotionOverride {
+    @Volatile var still = false
+}
+
 /** A rotation that never stops: [seconds] for a full turn. Use with `graphicsLayer { rotationZ = turn }`. */
 @Composable
 fun rememberTurn(seconds: Int = 40, reverse: Boolean = false): Float {
+    // Screenshot tooling freezes the shapes: endless animation also stops `uiautomator` from ever seeing an idle screen.
+    if (MotionOverride.still) return 0f
     val t = rememberInfiniteTransition(label = "turn")
     val v by t.animateFloat(0f, 360f, infiniteRepeatable(tween(seconds * 1000, easing = LinearEasing), RepeatMode.Restart), label = "turn")
     return if (reverse) -v else v
@@ -106,12 +114,14 @@ fun rememberTurn(seconds: Int = 40, reverse: Boolean = false): Float {
 @Composable
 fun BoxScope.Blob(shape: RoundedPolygon, size: Dp, color: Color, align: Alignment, x: Dp, y: Dp, rotation: Float) {
     Box(
-        Modifier.align(align).offset(x, y).size(size).graphicsLayer { rotationZ = rotation }.clip(shape.toShape()).background(color),
+        // Takes no part in sizing the parent: it matches whatever size the content gives it, then draws past its edges.
+        Modifier.matchParentSize().wrapContentSize(align, unbounded = true).offset(x, y).size(size).graphicsLayer { rotationZ = rotation }
+            .clip(shape.toShape()).background(color),
     )
 }
 
 /**
- * The backdrop of a page header: a [tone] container with turning shapes in its own family, clipped to big bottom corners.
+ * The backdrop of a page header: a [tone] container with turning shapes in its own family, clipped to big corners.
  * [Screen] puts it behind the top bar; use it directly for a hero inside a list.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -120,7 +130,7 @@ fun HeroBackdrop(tone: Tone, modifier: Modifier = Modifier, corner: Dp = 40.dp, 
     val turn = rememberTurn(60)
     val accent = tone.accent()
     Box(
-        modifier.clip(RoundedCornerShape(bottomStart = corner, bottomEnd = corner)).background(tone.container()),
+        modifier.clip(RoundedCornerShape(corner)).background(tone.container()),
     ) {
         Blob(MaterialShapes.Cookie12Sided, 260.dp, accent.copy(alpha = 0.16f), Alignment.TopEnd, 70.dp, (-90).dp, turn)
         Blob(MaterialShapes.Sunny, 170.dp, accent.copy(alpha = 0.12f), Alignment.BottomEnd, (-30).dp, 60.dp, -turn * 1.3f)

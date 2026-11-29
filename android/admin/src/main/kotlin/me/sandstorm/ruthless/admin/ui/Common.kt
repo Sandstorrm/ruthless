@@ -162,8 +162,9 @@ fun ConfirmDialog(
     )
 }
 
-/** The padding every screen's list uses; leave room under the navigation bar. */
-val ScreenPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
+/** The padding every screen's list uses; the bottom leaves room to scroll clear of the floating dock. */
+val ScreenPadding: PaddingValues
+    @Composable get() = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = LocalDockClearance.current)
 
 /** A scrolling list with the standard padding and gap. */
 @Composable

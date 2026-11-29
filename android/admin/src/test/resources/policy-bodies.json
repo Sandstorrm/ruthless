@@ -5,7 +5,6 @@
             "alwaysOnApps": [
                 "com.hidden.sys"
             ],
-            "playStoreEnabled": true,
             "restrictions": {
                 "blockInstalls": true
             },
@@ -36,7 +35,6 @@
         "scope": "shared",
         "body": {
             "alwaysOnApps": [],
-            "playStoreEnabled": true,
             "restrictions": {
                 "blockInstalls": true
             },
@@ -53,7 +51,6 @@
                 "com.tt"
             ],
             "dailyResetTime": "05:15",
-            "playStoreEnabled": false,
             "restrictions": {
                 "blockSafeMode": false,
                 "blockInstalls": true
@@ -168,7 +165,6 @@
                 "com.tt"
             ],
             "dailyResetTime": "03:30",
-            "playStoreEnabled": true,
             "restrictions": {
                 "blockInstalls": false
             },

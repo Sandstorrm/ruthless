@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { EmptyState } from "@/app/empty-state";
 import type { DockCard } from "@/lib/panel";
 import { AddDock } from "../add-dock";
 import { useDocks, type DocksPayload } from "../docks-ui";
@@ -58,7 +59,7 @@ export function DocksSettings({ initial, serverUrlSet, showDockNames }: { initia
         </div>
         <AddDock known={docks.map((d) => d.id)} serverUrlSet={serverUrlSet} />
       </div>
-      {docks.length === 0 ? <p className="muted">No Docks yet.</p> : (
+      {docks.length === 0 ? <EmptyState inline title="No Docks yet.">Use Add a Dock.</EmptyState> : (
         <div className="docks-list">
           {docks.map((d) => <DockRow key={d.id} dock={d} serverVersion={serverVersion} showDockNames={showDockNames} />)}
         </div>

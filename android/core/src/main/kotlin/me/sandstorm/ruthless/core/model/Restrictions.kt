@@ -32,6 +32,7 @@ import kotlinx.serialization.Contextual
  * @param blockDateTimeChanges 
  * @param blockAccountChanges 
  * @param blockInstalls No app can be installed or added by any route (Play Store, sideloading), except over ADB. Lifted while the tablet is docked, so overnight updates still happen. Installed apps are unaffected. 
+ * @param blockUserSwitching Nobody can switch to another Android user (Guest above all). On by default. The Guard only manages the user it is Device Owner of: another user has none of its blocks, limits or schedules, and the Guard is not installed there, so a switch to it bypasses every restriction. Turn it off only on a tablet that has no other users. 
  * @param allowUsbDebugging Default true for now.
  */
 @Serializable
@@ -65,6 +66,10 @@ data class Restrictions (
     /* No app can be installed or added by any route (Play Store, sideloading), except over ADB. Lifted while the tablet is docked, so overnight updates still happen. Installed apps are unaffected.  */
     @SerialName(value = "blockInstalls")
     val blockInstalls: kotlin.Boolean? = null,
+
+    /* Nobody can switch to another Android user (Guest above all). On by default. The Guard only manages the user it is Device Owner of: another user has none of its blocks, limits or schedules, and the Guard is not installed there, so a switch to it bypasses every restriction. Turn it off only on a tablet that has no other users.  */
+    @SerialName(value = "blockUserSwitching")
+    val blockUserSwitching: kotlin.Boolean? = null,
 
     /* Default true for now. */
     @SerialName(value = "allowUsbDebugging")

@@ -53,29 +53,29 @@ export function parseTheme(raw: string | undefined): Theme {
   }
 }
 
+/**
+ * The panel's whole palette, and nothing else may be drawn: the three brand colors with their containers, four surfaces, two text colors
+ * and two lines. Status colors (ok, warn, deny) are added below. Anything a screen needs is one of these, or one of them at an opacity.
+ */
 const ROLES = {
   primary: M.primary, onPrimary: M.onPrimary, primaryContainer: M.primaryContainer, onPrimaryContainer: M.onPrimaryContainer,
   secondary: M.secondary, onSecondary: M.onSecondary, secondaryContainer: M.secondaryContainer, onSecondaryContainer: M.onSecondaryContainer,
   tertiary: M.tertiary, onTertiary: M.onTertiary, tertiaryContainer: M.tertiaryContainer, onTertiaryContainer: M.onTertiaryContainer,
-  error: M.error, onError: M.onError, errorContainer: M.errorContainer, onErrorContainer: M.onErrorContainer,
-  surface: M.surface, onSurface: M.onSurface, surfaceVariant: M.surfaceVariant, onSurfaceVariant: M.onSurfaceVariant,
+  surface: M.surface, surfaceContainer: M.surfaceContainer, surfaceContainerHigh: M.surfaceContainerHigh, surfaceContainerHighest: M.surfaceContainerHighest,
+  onSurface: M.onSurface, onSurfaceVariant: M.onSurfaceVariant,
   outline: M.outline, outlineVariant: M.outlineVariant,
-  inverseSurface: M.inverseSurface, inverseOnSurface: M.inverseOnSurface, inversePrimary: M.inversePrimary,
-  surfaceDim: M.surfaceDim, surfaceBright: M.surfaceBright,
-  surfaceContainerLowest: M.surfaceContainerLowest, surfaceContainerLow: M.surfaceContainerLow, surfaceContainer: M.surfaceContainer,
-  surfaceContainerHigh: M.surfaceContainerHigh, surfaceContainerHighest: M.surfaceContainerHighest,
 };
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
 
 function declarations(scheme: DynamicScheme, dark: boolean): string {
   const out = Object.entries(ROLES).map(([name, role]) => `--md-${kebab(name)}:${hexFromArgb(role.getArgb(scheme))};`);
-  // Success and warning are custom roles built the same way, so they keep working in both modes.
+  // The status colors are custom roles built the same way, so they keep working in both modes: ok (online, Allow), warn (out of date) and deny (Block, errors, removal).
   const custom = (name: string, hue: number, chroma: number) => {
     const p = TonalPalette.fromHueAndChroma(hue, chroma);
     return `--${name}:${hexFromArgb(p.tone(dark ? 80 : 40))};--${name}-container:${hexFromArgb(p.tone(dark ? 30 : 90))};--on-${name}-container:${hexFromArgb(p.tone(dark ? 90 : 10))};`;
   };
-  out.push(custom("ok", 145, 40), custom("warn", 70, 60));
+  out.push(custom("ok", 145, 40), custom("warn", 70, 60), custom("deny", 25, 34));
   const tick = hexFromArgb(M.onPrimary.getArgb(scheme)).slice(1);
   out.push(`--check-on-primary:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23${tick}' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");`);
   return out.join("");
