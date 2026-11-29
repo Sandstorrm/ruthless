@@ -1,23 +1,22 @@
 package me.sandstorm.ruthless.admin.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TabletAndroid
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +26,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.launch
@@ -35,8 +33,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.sandstorm.ruthless.admin.net.AdminApiException
 import me.sandstorm.ruthless.admin.net.AdminJson
+import me.sandstorm.ruthless.admin.ui.ExButton
+import me.sandstorm.ruthless.admin.ui.ExpressiveCard
 import me.sandstorm.ruthless.admin.ui.LocalAdmin
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
+import me.sandstorm.ruthless.admin.ui.ShapeBadge
+import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.rememberClient
 
 /**
@@ -60,13 +63,14 @@ suspend fun SnackbarHostState.showNow(text: String) {
  * Asks a Dock to read its tablets again right now (the panel's refresh button). One press refreshes every tablet of that
  * Dock. [onDone] runs afterwards whatever the answer was, so the list is read again either way.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RefreshTabletButton(dockId: String, name: String, onDone: () -> Unit) {
     val client = rememberClient()
     val toast = rememberToast()
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    IconButton(
+    FilledTonalIconButton(
         onClick = {
             scope.launch {
                 busy = true
@@ -86,7 +90,7 @@ fun RefreshTabletButton(dockId: String, name: String, onDone: () -> Unit) {
         },
         enabled = !busy,
     ) {
-        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        if (busy) LoadingIndicator(Modifier.size(28.dp))
         else Icon(Icons.Filled.Refresh, contentDescription = "Refresh $name")
     }
 }
@@ -95,6 +99,7 @@ fun RefreshTabletButton(dockId: String, name: String, onDone: () -> Unit) {
  * One tablet a Dock can see: what it is, what it needs, a button to read it again, and the button when it can be set
  * up. The whole card opens the setup when it can be started and the Dock is online.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TabletRow(
     tablet: TabletCard,
@@ -114,31 +119,26 @@ fun TabletRow(
         else -> needText(need, tablet.accountTypes)
     }
     val clickable = tablet.startable && dockOnline
-    val body: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                Surface(Modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-                    Icon(Icons.Filled.TabletAndroid, contentDescription = null, modifier = Modifier.padding(8.dp))
+    ExpressiveCard(modifier.fillMaxWidth(), onClick = if (clickable) ({ onSetup(tablet) }) else null, corner = 28.dp, contentPadding = PaddingValues(16.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+                ShapeBadge(tablet.serial, Tone.Secondary, size = 52.dp) {
+                    Icon(Icons.Filled.TabletAndroid, contentDescription = null, tint = Tone.Secondary.onContainer())
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(tablet.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!note.isNullOrEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tablet.displayName, style = MaterialTheme.typography.titleLargeEmphasized)
+                    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!note.isNullOrEmpty()) Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 StatusChip(chip.first, chip.second, working = need == TabletNeed.Busy, pulse = chip.third)
                 if (dockOnline) RefreshTabletButton(tablet.dockId, tablet.displayName, onRefreshed)
-                if (need.canSetUp) Button(onClick = { onSetup(tablet) }, enabled = dockOnline) { Text("Set up device") }
-                if (tablet.unpaired) Button(onClick = { onSetup(tablet) }, enabled = dockOnline) { Text("Pair device") }
-                if (!dockOnline && tablet.startable) Text("This Dock is offline", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (need.canSetUp) ExButton(onClick = { onSetup(tablet) }, enabled = dockOnline) { Text("Set up device") }
+                if (tablet.unpaired) ExButton(onClick = { onSetup(tablet) }, enabled = dockOnline) { Text("Pair device") }
+                if (!dockOnline && tablet.startable) Text("This Dock is offline", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-    }
-    if (clickable) {
-        Surface(onClick = { onSetup(tablet) }, modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHighest, content = body)
-    } else {
-        Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHighest, content = body)
     }
 }
 
