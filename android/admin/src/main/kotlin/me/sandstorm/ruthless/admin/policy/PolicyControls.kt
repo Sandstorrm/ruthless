@@ -196,7 +196,7 @@ fun TimeField(label: String, value: String, onChange: (String) -> Unit, modifier
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun NumberField(label: String, value: Int, onChange: (Int) -> Unit, min: Int, max: Int, modifier: Modifier = Modifier, enabled: Boolean = true, suffix: String? = null, width: Dp = 128.dp) {
+fun NumberField(label: String, value: Int, onChange: (Int) -> Unit, min: Int, max: Int, modifier: Modifier = Modifier, enabled: Boolean = true, suffix: String? = null, width: Dp = 112.dp) {
     var text by remember { mutableStateOf(value.toString()) }
     // Follow outside changes (Discard, a reload), but not the value this field just wrote.
     LaunchedEffect(value) { if (text.toIntOrNull() != value) text = value.toString() }

@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -92,11 +93,14 @@ fun isDarkScheme(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.
 
 /** Allow: the panel's green (hue 145). */
 @Composable
-fun okColors(): StatusColors = if (isDarkScheme()) StatusColors(Color(0xFF1E511E), Color(0xFFB8F1AD)) else StatusColors(Color(0xFFB8F1AD), Color(0xFF002203))
+fun okColors(): StatusColors = if (isDarkScheme()) StatusColors(Color(0xFF1E511E), Color(0xFFB8F1AD)) else StatusColors(Color(0xFF9CD593), Color(0xFF002203))
 
 /** Block and errors. */
 @Composable
-fun denyColors(): StatusColors = StatusColors(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+fun denyColors(): StatusColors = with(MaterialTheme.colorScheme) {
+    // In light, the pale error container hardly differs from an unpicked white button, so it is deepened a little.
+    StatusColors(if (isDarkScheme()) errorContainer else error.copy(alpha = 0.24f).compositeOver(errorContainer), onErrorContainer)
+}
 
 // ---- connected groups --------------------------------------------------------------------------------------------
 
@@ -189,8 +193,9 @@ data class ExSegment<T>(val value: T, val label: String, val enabled: Boolean = 
 fun <T> ExSegmentedGroup(segments: List<ExSegment<T>>, value: T?, onChange: (T) -> Unit, modifier: Modifier = Modifier, description: String? = null) {
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        // A check needs room; with four options on a phone the lit pill alone says it.
-        val roomForCheck = maxWidth / segments.size.coerceAtLeast(1) >= 104.dp
+        // A check needs room beside the label; without it the lit pill alone says it (four options on a phone, long labels).
+        val each = maxWidth / segments.size.coerceAtLeast(1)
+        val fontScale = LocalDensity.current.fontScale
         Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()
                 .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
@@ -198,6 +203,7 @@ fun <T> ExSegmentedGroup(segments: List<ExSegment<T>>, value: T?, onChange: (T) 
         ) {
             segments.forEachIndexed { i, seg ->
                 val selected = seg.value == value
+                val roomForCheck = each >= (40 + seg.label.length * 7 * fontScale).dp
                 val shapes = when {
                     i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     i == segments.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
