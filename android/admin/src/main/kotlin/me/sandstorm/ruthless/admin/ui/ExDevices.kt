@@ -156,7 +156,7 @@ fun DangerConfirm(title: String, text: String, confirmLabel: String, icon: Image
     )
 }
 
-/** A soft filled text field: a rounded block with no outline and no underline. */
+/** A soft filled text field: a rounded block with no outline and no underline. An [error] takes the label's place, inside the block. */
 @Composable
 fun SoftTextField(
     value: String,
@@ -172,10 +172,10 @@ fun SoftTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
-        label = { Text(label) },
+        // The error is said in the label, so it stays in sight when the keyboard or a bar covers what is under the field.
+        label = { Text(error ?: label) },
         singleLine = true,
         isError = error != null,
-        supportingText = error?.let { { Text(it) } },
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         textStyle = MaterialTheme.typography.titleLarge,

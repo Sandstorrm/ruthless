@@ -201,7 +201,7 @@ private fun SaveBar(saving: Boolean, error: Boolean, onDiscard: () -> Unit, onSa
                 Text(
                     if (error) "Could not save" else if (saving) "Saving" else "Unsaved changes",
                     Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    style = MaterialTheme.typography.titleSmallEmphasized,
                 )
                 ExTextButton(onClick = onDiscard, enabled = !saving) { Text("Discard", color = fg) }
                 ExButton(onClick = onSave, enabled = !saving) { Text("Save") }
