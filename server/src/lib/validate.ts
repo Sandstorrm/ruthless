@@ -19,6 +19,7 @@ const restrictions: z.ZodType<S["Restrictions"]> = z.strictObject({
   blockDateTimeChanges: z.boolean().optional(),
   blockAccountChanges: z.boolean().optional(),
   blockInstalls: z.boolean().optional(),
+  blockUserSwitching: z.boolean().optional(),
   allowUsbDebugging: z.boolean().optional(),
 });
 
@@ -70,7 +71,6 @@ const commonShape = {
   alwaysOnApps: appIds.optional(),
   appSettings: z.record(z.string(), appSettings).optional(),
   dailyResetTime: time.optional(),
-  playStoreEnabled: z.boolean().optional(),
   restrictions: restrictions.optional(),
   rules: z
     .array(rule)

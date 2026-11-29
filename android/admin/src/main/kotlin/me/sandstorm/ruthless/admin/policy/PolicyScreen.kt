@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -29,7 +30,7 @@ fun PolicyScreen(nav: AdminNav) {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) { policyEditorItems(state) }
-            PolicySaveBar(state, Modifier.align(Alignment.BottomCenter).widthIn(max = 840.dp))
+            PolicySaveBar(state, Modifier.align(Alignment.BottomCenter).padding(bottom = me.sandstorm.ruthless.admin.ui.LocalDockClearance.current - 16.dp).widthIn(max = 840.dp))
         }
     }
 }

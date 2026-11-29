@@ -1,106 +1,9 @@
 {
+  "id": "b2416375-4a5d-4d48-8ad7-48db85738b35",
+  "prevId": "34e08b05-de1a-4ced-a089-2ed129af948c",
   "version": "6",
   "dialect": "sqlite",
-  "id": "764f5f00-bc5c-4601-ab66-3942a81f35d8",
-  "prevId": "34e08b05-de1a-4ced-a089-2ed129af948c",
   "tables": {
-    "alerts": {
-      "name": "alerts",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "device_id": {
-          "name": "device_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "dock_id": {
-          "name": "dock_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "data": {
-          "name": "data",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'{}'"
-        },
-        "dedupe_key": {
-          "name": "dedupe_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "alerts_dedupe_idx": {
-          "name": "alerts_dedupe_idx",
-          "columns": [
-            "dedupe_key",
-            "created_at"
-          ],
-          "isUnique": false
-        },
-        "alerts_created_idx": {
-          "name": "alerts_created_idx",
-          "columns": [
-            "created_at"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "commands": {
       "name": "commands",
       "columns": {
@@ -198,28 +101,28 @@
         "commands_device_id_devices_id_fk": {
           "name": "commands_device_id_devices_id_fk",
           "tableFrom": "commands",
-          "tableTo": "devices",
           "columnsFrom": [
             "device_id"
           ],
+          "tableTo": "devices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "commands_dock_id_docks_id_fk": {
           "name": "commands_dock_id_docks_id_fk",
           "tableFrom": "commands",
-          "tableTo": "docks",
           "columnsFrom": [
             "dock_id"
           ],
+          "tableTo": "docks",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -270,15 +173,15 @@
         "device_apps_device_id_devices_id_fk": {
           "name": "device_apps_device_id_devices_id_fk",
           "tableFrom": "device_apps",
-          "tableTo": "devices",
           "columnsFrom": [
             "device_id"
           ],
+          "tableTo": "devices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -345,15 +248,15 @@
         "device_timers_device_id_devices_id_fk": {
           "name": "device_timers_device_id_devices_id_fk",
           "tableFrom": "device_timers",
-          "tableTo": "devices",
           "columnsFrom": [
             "device_id"
           ],
+          "tableTo": "devices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -505,15 +408,15 @@
         "devices_user_id_users_id_fk": {
           "name": "devices_user_id_users_id_fk",
           "tableFrom": "devices",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -648,15 +551,15 @@
         "dock_tablets_dock_id_docks_id_fk": {
           "name": "dock_tablets_dock_id_docks_id_fk",
           "tableFrom": "dock_tablets",
-          "tableTo": "docks",
           "columnsFrom": [
             "dock_id"
           ],
+          "tableTo": "docks",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -715,15 +618,15 @@
         "docking_checks_device_id_devices_id_fk": {
           "name": "docking_checks_device_id_devices_id_fk",
           "tableFrom": "docking_checks",
-          "tableTo": "devices",
           "columnsFrom": [
             "device_id"
           ],
+          "tableTo": "devices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -863,15 +766,15 @@
         "log_chains_device_id_devices_id_fk": {
           "name": "log_chains_device_id_devices_id_fk",
           "tableFrom": "log_chains",
-          "tableTo": "devices",
           "columnsFrom": [
             "device_id"
           ],
+          "tableTo": "devices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -965,15 +868,15 @@
         "log_entries_device_id_devices_id_fk": {
           "name": "log_entries_device_id_devices_id_fk",
           "tableFrom": "log_entries",
-          "tableTo": "devices",
           "columnsFrom": [
             "device_id"
           ],
+          "tableTo": "devices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1048,15 +951,15 @@
         "log_flags_device_id_devices_id_fk": {
           "name": "log_flags_device_id_devices_id_fk",
           "tableFrom": "log_flags",
-          "tableTo": "devices",
           "columnsFrom": [
             "device_id"
           ],
+          "tableTo": "devices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1137,15 +1040,15 @@
         "penalties_device_id_devices_id_fk": {
           "name": "penalties_device_id_devices_id_fk",
           "tableFrom": "penalties",
-          "tableTo": "devices",
           "columnsFrom": [
             "device_id"
           ],
+          "tableTo": "devices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1329,41 +1232,41 @@
         "tokens_user_id_users_id_fk": {
           "name": "tokens_user_id_users_id_fk",
           "tableFrom": "tokens",
-          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "tokens_device_id_devices_id_fk": {
           "name": "tokens_device_id_devices_id_fk",
           "tableFrom": "tokens",
-          "tableTo": "devices",
           "columnsFrom": [
             "device_id"
           ],
+          "tableTo": "devices",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "tokens_dock_id_docks_id_fk": {
           "name": "tokens_dock_id_docks_id_fk",
           "tableFrom": "tokens",
-          "tableTo": "docks",
           "columnsFrom": [
             "dock_id"
           ],
+          "tableTo": "docks",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -1420,9 +1323,9 @@
   "views": {},
   "enums": {},
   "_meta": {
+    "columns": {},
     "schemas": {},
-    "tables": {},
-    "columns": {}
+    "tables": {}
   },
   "internal": {
     "indexes": {}

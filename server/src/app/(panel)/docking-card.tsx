@@ -47,7 +47,6 @@ export function DockingCard({ devices, canDock, signIn }: DockingSection) {
   return (
     <div className="docking-card">
       {!canDock && <p className="muted">No device of this User reports the docking capability yet. Update its Guard.</p>}
-      {devices.length === 0 && <p className="muted">No devices yet.</p>}
       {devices.map((d) => {
         const last = d.checks[0];
         return (
