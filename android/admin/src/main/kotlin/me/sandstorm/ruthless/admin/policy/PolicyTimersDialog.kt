@@ -33,8 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.sandstorm.ruthless.admin.ui.ExButton
@@ -43,6 +42,7 @@ import me.sandstorm.ruthless.admin.ui.ExTextButton
 import me.sandstorm.ruthless.admin.ui.ExTile
 import me.sandstorm.ruthless.admin.ui.ExTonalButton
 import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.controlColor
 
 // The timers dialog of the panel (app-timers-dialog.tsx): a daily limit and time windows for one app, for the New apps template,
 // or (bulk) a template written over every app shown. A bottom sheet here. Edits go straight into the policy draft; the Save bar
@@ -64,7 +64,7 @@ private fun TimersFrame(title: String, onClose: () -> Unit, bulk: BulkTimers?, c
         scope.launch { sheet.hide() }.invokeOnCompletion { then() }
     }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet) {
-        Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         Column(
             Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -94,7 +94,7 @@ private fun DayToggle(name: String, selected: Boolean, enabled: Boolean, onClick
     Surface(
         selected = selected, onClick = onClick, enabled = enabled, modifier = modifier,
         shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
-        color = if (selected) scheme.primary else scheme.surfaceContainerHighest,
+        color = if (selected) scheme.primary else controlColor(),
         contentColor = if (!enabled) scheme.onSurface.copy(alpha = 0.38f) else if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
     ) {
         Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
@@ -150,7 +150,7 @@ private fun newWindow(app: String) = TimeWindow(newWindowId(app), WindowMode.All
 @Composable
 private fun WindowsHeading(note: String? = null) {
     Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Time windows", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(top = 8.dp))
+        Text("Time windows", style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
         if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

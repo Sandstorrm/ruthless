@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -52,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,7 +65,7 @@ import kotlinx.serialization.json.put
 import me.sandstorm.ruthless.admin.device.DeviceRow
 import me.sandstorm.ruthless.admin.ui.AnimatedCount
 import me.sandstorm.ruthless.admin.ui.ExButton
-import me.sandstorm.ruthless.admin.ui.ExFilterChip
+import me.sandstorm.ruthless.admin.ui.ExCountFilter
 import me.sandstorm.ruthless.admin.ui.ExFloatingBar
 import me.sandstorm.ruthless.admin.ui.ExGroup
 import me.sandstorm.ruthless.admin.ui.ExSoftTextField
@@ -75,9 +78,10 @@ import me.sandstorm.ruthless.admin.ui.LocalAdmin
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
 import me.sandstorm.ruthless.admin.ui.SectionTitle
 import me.sandstorm.ruthless.admin.ui.ShapeBadge
-import me.sandstorm.ruthless.admin.ui.StatTile
+import me.sandstorm.ruthless.admin.ui.StatusColors
 import me.sandstorm.ruthless.admin.ui.Tone
-import me.sandstorm.ruthless.admin.ui.container
+import me.sandstorm.ruthless.admin.ui.denyColors
+import me.sandstorm.ruthless.admin.ui.okColors
 import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.springInOnce
@@ -145,7 +149,7 @@ fun PolicySaveBar(state: PolicyEditorState, modifier: Modifier = Modifier, fromT
         container = if (failed) scheme.errorContainer else scheme.primaryContainer, onContainer = onBar,
     ) {
         Box(Modifier.size(52.dp).background(if (failed) scheme.error else scheme.primary, RoundedCornerShape(26.dp)), contentAlignment = Alignment.Center) {
-            AnimatedCount(shown[0], style = MaterialTheme.typography.titleLargeEmphasized, color = if (failed) scheme.onError else scheme.onPrimary)
+            AnimatedCount(shown[0], style = MaterialTheme.typography.titleLargeEmphasized.copy(fontWeight = FontWeight.Bold), color = if (failed) scheme.onError else scheme.onPrimary)
         }
         Column(Modifier.weight(1f).padding(start = 6.dp)) {
             val title = when {
@@ -154,7 +158,7 @@ fun PolicySaveBar(state: PolicyEditorState, modifier: Modifier = Modifier, fromT
                 shown[0] == 1 -> "change"
                 else -> "changes"
             }
-            Text(title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleMediumEmphasized, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (failed) Text(state.saveError ?: "Could not save.", style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         ExTextButton(onClick = { state.discard() }, enabled = !saving, modifier = Modifier.heightIn(min = 52.dp)) { Text("Discard", color = onBar, style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1) }
@@ -172,7 +176,7 @@ fun PolicySaveBar(state: PolicyEditorState, modifier: Modifier = Modifier, fromT
                 }
             },
             enabled = !saving,
-        ) { Text("Save", style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1) }
+        ) { Text("Save", style = MaterialTheme.typography.titleMediumEmphasized, fontWeight = FontWeight.Bold, maxLines = 1) }
     }
 }
 
@@ -258,7 +262,7 @@ private fun EmptyCard(icon: ImageVector, title: String, text: String) {
     ExpressiveCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ShapeBadge(title, Tone.Tertiary, size = 72.dp) { Icon(icon, null, Modifier.size(34.dp), tint = Tone.Tertiary.onContainer()) }
-            Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
+            Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
@@ -277,24 +281,31 @@ private fun AppsHead(state: PolicyEditorState, s: SavedPolicy, counts: Map<Show,
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = if (state.query.isNotEmpty()) ({ IconButton(onClick = { state.query = "" }) { Icon(Icons.Filled.Clear, contentDescription = "Clear search") } }) else null,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (option in Show.entries) ExFilterChip(selected = state.show == option, onClick = { state.show = option }, label = option.label, count = counts[option])
+        // The filter, as big counts: how many apps each choice would show.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (option in Show.entries) {
+                val lit = when (option) {
+                    Show.All -> StatusColors(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                    Show.Blocked -> denyColors()
+                    Show.Allowed -> okColors()
+                    Show.Always -> StatusColors(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+                }
+                ExCountFilter(
+                    state.show == option, { state.show = option }, if (option == Show.All) "All" else option.label, counts[option] ?: 0, lit,
+                    Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "${option.label}, ${counts[option] ?: 0}" },
+                )
+            }
         }
+        Text(
+            "$shownCount ${if (shownCount == 1) "app" else "apps"} shown · $allowedCount of $total allowed",
+            style = MaterialTheme.typography.titleSmallEmphasized, modifier = Modifier.padding(horizontal = 12.dp),
+        )
         ExGroup {
             val systemOk = s.supports("show_system_apps")
             ViewSwitch(Icons.Filled.Android, "System apps", state.showSystem, systemOk) { state.showSystem = it }
             ViewSwitch(Icons.Filled.Tag, "Package names", state.showPackages, true) {
                 state.showPackages = it
                 PolicyPrefs.setShowPackages(context, it)
-            }
-        }
-        if (s.apps.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().background(Tone.Tertiary.container(), RoundedCornerShape(32.dp)).padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatTile(shownCount.toString(), if (shownCount == 1) "app shown" else "apps shown", Tone.Tertiary, Modifier.weight(1f))
-                StatTile(allowedCount.toString(), "allowed", Tone.Tertiary, Modifier.weight(1f), small = "of $total")
             }
         }
     }
@@ -330,7 +341,7 @@ private fun RowHeader(icon: @Composable () -> Unit, title: String, small: String
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         icon()
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!small.isNullOrEmpty()) Text(small, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (summary != null) Text(summary, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

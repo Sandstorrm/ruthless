@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -61,6 +62,7 @@ import me.sandstorm.ruthless.admin.ui.ExTextButton
 import me.sandstorm.ruthless.admin.ui.ExTonalButton
 import me.sandstorm.ruthless.admin.ui.ShapeBadge
 import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.controlColor
 import me.sandstorm.ruthless.admin.ui.denyColors
 import me.sandstorm.ruthless.admin.ui.okColors
 
@@ -86,23 +88,20 @@ fun SettingBadge(icon: ImageVector, seed: String, modifier: Modifier = Modifier,
     }
 }
 
-/** A setting's name and what it does. */
+/**
+ * The head of a setting: its badge (when it has an [icon]), its name and [end] in one row, and what it does under them
+ * across the whole width.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingText(title: String, hint: String?, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+fun SettingHead(title: String, hint: String?, icon: ImageVector?, modifier: Modifier = Modifier, end: @Composable () -> Unit = {}) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (icon != null) SettingBadge(icon, title)
+            Text(title, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            end()
+        }
         if (!hint.isNullOrEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** The head of a setting: its badge (when it has an [icon]), name and hint, with [end] beside them. */
-@Composable
-private fun SettingHead(title: String, hint: String?, icon: ImageVector?, modifier: Modifier = Modifier, end: @Composable () -> Unit = {}) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (icon != null) SettingBadge(icon, title)
-        SettingText(title, hint, Modifier.weight(1f))
-        end()
     }
 }
 
@@ -176,7 +175,7 @@ fun TimeField(label: String, value: String, onChange: (String) -> Unit, modifier
     ExTonalButton(onClick = { open = true }, enabled = enabled, modifier = modifier.semantics { contentDescription = "$label, $value" }) {
         Icon(Icons.Filled.Schedule, null, Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(value, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, softWrap = false)
+        Text(value, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     }
     if (open) {
         val parts = value.split(':')
@@ -212,6 +211,7 @@ fun NumberField(label: String, value: Int, onChange: (Int) -> Unit, min: Int, ma
         enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         textStyle = MaterialTheme.typography.titleLargeEmphasized.copy(textAlign = TextAlign.End),
+        container = controlColor(),
         modifier = modifier.width(width).semantics { contentDescription = label },
     )
 }
@@ -234,6 +234,7 @@ fun PinField(digits: String, onChange: (String) -> Unit, invalid: Boolean, modif
         visualTransformation = if (focused) VisualTransformation.None else PasswordVisualTransformation(),
         textStyle = MaterialTheme.typography.headlineMediumEmphasized.copy(textAlign = TextAlign.Center),
         interactionSource = interaction,
+        container = controlColor(),
     )
 }
 
@@ -262,7 +263,7 @@ fun PercentSlider(label: String, value: Int, onChange: (Int) -> Unit, max: Int, 
                 thumb = { SliderDefaults.Thumb(interactionSource = interaction, enabled = enabled, thumbSize = DpSize(4.dp, 52.dp)) },
                 track = { SliderDefaults.Track(sliderState = it, enabled = enabled, modifier = Modifier.heightIn(min = 32.dp)) },
             )
-            Text("$value%", style = MaterialTheme.typography.headlineSmallEmphasized, modifier = Modifier.widthIn(min = 68.dp), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+            Text("$value%", style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 68.dp), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
         }
     }
 }

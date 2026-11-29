@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import me.sandstorm.ruthless.admin.AdminNav
 import me.sandstorm.ruthless.admin.ui.LocalDockClearance
 import me.sandstorm.ruthless.admin.ui.Screen
@@ -34,7 +38,10 @@ fun PolicyScreen(nav: AdminNav) {
     Screen(title = "Shared policy", subtitle = "Applies to every User. A User's own policy is merged over it.") {
         val clearance = LocalDockClearance.current
         // Room at the end for the Save bar, whether or not it is showing, so it never covers the last item for good.
-        val bottom = clearance + 80.dp
+        // The Save bar also stays above the keyboard.
+        val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        val barBottom = max(clearance - 12.dp, keyboard)
+        val bottom = barBottom + 92.dp
         BoxWithConstraints(Modifier.fillMaxSize()) {
             if (maxWidth >= 840.dp) {
                 Row(
@@ -48,7 +55,7 @@ fun PolicyScreen(nav: AdminNav) {
                 EditorColumn(bottom, Modifier.widthIn(max = 840.dp).align(Alignment.TopCenter).padding(horizontal = 12.dp)) { policyEditorItems(state) }
             }
             // The dock's clearance includes some air above the dock; the bar brings its own.
-            PolicySaveBar(state, Modifier.align(Alignment.BottomCenter).padding(bottom = clearance - 12.dp).widthIn(max = 560.dp))
+            PolicySaveBar(state, Modifier.align(Alignment.BottomCenter).padding(bottom = barBottom).widthIn(max = 560.dp))
         }
     }
 }

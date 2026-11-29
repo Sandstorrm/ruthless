@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Dock
 import androidx.compose.material.icons.filled.GppBad
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.InstallMobile
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pin
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SwitchAccount
@@ -63,7 +64,7 @@ fun LazyListScope.policySettingSections(
     section("rules", if (s.isShared) "Rules" else "Overrides for this User", 0) {
         if (s.isShared) SharedRules(state, s, d, ::unsupported) else UserRules(state, s, d, ::unsupported)
     }
-    section("time", "Daily reset", 1) {
+    section("time", "Time", 1) {
         if (s.isShared) SharedTime(state, s, d, ::unsupported) else UserTime(state, s, d, ::unsupported)
     }
     section("sound", "Sound", 2) {
@@ -79,7 +80,7 @@ fun LazyListScope.policySettingSections(
             DockingDevices(s, docking) { scope.launch { state.refresh(app.client) } }
         }
     }
-    section("pin", "Offline PIN", 4) { PinSetting(state, s, d, userName) }
+    section("pin", "Offline panel", 4) { PinSetting(state, s, d, userName) }
 }
 
 /** A title and a connected group in [tone]; it springs in the first time it shows. */
@@ -203,14 +204,11 @@ private fun tidy(max: Int, phones: Int) = VolumeCap(max, phones.takeIf { it < ma
 private fun VolumeSliders(cap: VolumeCap, enabled: Boolean, onChange: (VolumeCap) -> Unit) {
     val phones = cap.headphoneMaxPercent ?: cap.maxPercent
     SettingTile {
-        SettingText("Media", "The loudest music, video and game sound can get, as a share of the tablet's range.")
+        SettingHead("Media", "The loudest music, video and game sound can get, as a share of the tablet's range.", Icons.Filled.MusicNote)
         PercentSlider("Media volume cap", cap.maxPercent, { onChange(tidy(it, phones)) }, 100, enabled = enabled)
     }
     SettingTile {
-        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            SettingBadge(Icons.Filled.Headphones, "Headphones")
-            SettingText("Headphones", "While the sound goes to headphones, wired or Bluetooth (a Bluetooth speaker counts too). Never above the media cap.")
-        }
+        SettingHead("Headphones", "While the sound goes to headphones, wired or Bluetooth (a Bluetooth speaker counts too). Never above the media cap.", Icons.Filled.Headphones)
         PercentSlider("Headphone volume cap", phones, { onChange(tidy(cap.maxPercent, it)) }, cap.maxPercent, enabled = enabled)
     }
 }

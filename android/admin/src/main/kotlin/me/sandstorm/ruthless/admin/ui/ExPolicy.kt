@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -77,7 +78,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 // Pieces the Policy editor needed that the kit (Expressive.kt) does not have yet. Candidates to promote: ExSegmentedGroup (every
-// "pick one of a few" in the app), ExGroup/ExTile (connected list groups), ExFilterChip, ExSoftTextField, the status colors,
+// "pick one of a few" in the app), ExGroup/ExTile (connected list groups), ExCountFilter, ExSoftTextField, the status colors,
 // springInOnce (a list item that arrives with a spring the first time only) and ExFloatingBar.
 
 // ---- status colors -----------------------------------------------------------------------------------------------
@@ -111,11 +112,14 @@ fun ExGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
     )
 }
 
-/** The color of a tile in [tone]: the tone's container washed over the page, so text on it stays readable in both themes. */
+/**
+ * The color of a tile in [tone]: the tone's accent washed over the page. The accents are equally light in every family (a
+ * dynamic scheme's containers are not), so text on a tile stays readable in both themes whatever the wallpaper.
+ */
 @Composable
 fun Tone.tileColor(): Color {
     val scheme = MaterialTheme.colorScheme
-    return if (this == Tone.Neutral) scheme.surfaceContainer else container().copy(alpha = if (isDarkScheme()) 0.34f else 0.5f).compositeOver(scheme.surface)
+    return if (this == Tone.Neutral) scheme.surfaceContainer else accent().copy(alpha = if (isDarkScheme()) 0.17f else 0.12f).compositeOver(scheme.surface)
 }
 
 /** One tile of an [ExGroup], tinted in [tone]. */
@@ -125,6 +129,10 @@ fun ExTile(tone: Tone, modifier: Modifier = Modifier, content: @Composable Colum
         Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
+
+/** The color of an unpicked control (a toggle, a field) that sits on a tile or card: it has to stand out in both themes. */
+@Composable
+fun controlColor(): Color = if (isDarkScheme()) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLowest
 
 // ---- fields ------------------------------------------------------------------------------------------------------
 
@@ -144,6 +152,7 @@ fun ExSoftTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     interactionSource: MutableInteractionSource? = null,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
     val scheme = MaterialTheme.colorScheme
     TextField(
@@ -153,8 +162,8 @@ fun ExSoftTextField(
         visualTransformation = visualTransformation, textStyle = textStyle, interactionSource = interactionSource,
         shape = RoundedCornerShape(28.dp),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = scheme.surfaceContainerHighest, unfocusedContainerColor = scheme.surfaceContainerHighest,
-            disabledContainerColor = scheme.surfaceContainerHighest.copy(alpha = 0.5f), errorContainerColor = scheme.errorContainer,
+            focusedContainerColor = container, unfocusedContainerColor = container,
+            disabledContainerColor = container.copy(alpha = 0.5f), errorContainerColor = scheme.errorContainer,
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent, errorIndicatorColor = Color.Transparent,
         ),
@@ -195,7 +204,7 @@ fun <T> ExSegmentedGroup(segments: List<ExSegment<T>>, value: T?, onChange: (T) 
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 }
                 val colors = ToggleButtonDefaults.colors(
-                    containerColor = scheme.surfaceContainerHighest,
+                    containerColor = controlColor(),
                     contentColor = scheme.onSurfaceVariant,
                     disabledContainerColor = scheme.onSurface.copy(alpha = 0.08f),
                     disabledContentColor = scheme.onSurface.copy(alpha = 0.38f),
@@ -230,36 +239,24 @@ fun <T> ExSegmentedGroup(segments: List<ExSegment<T>>, value: T?, onChange: (T) 
 }
 
 /**
- * A filter chip that morphs: its corners go from a soft square to a pill as it is lit, with a spring, and it carries an optional
- * [count] in emphasized type. Big enough to hit (44 dp).
+ * A filter that is also its count: a big number over its name. The picked one fills with [lit] and morphs from a soft square
+ * to a pill. Put them side by side in a row.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ExFilterChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, count: Int? = null, enabled: Boolean = true) {
-    val corner by animateDpAsState(if (selected) 22.dp else 12.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chip-corner")
+fun ExCountFilter(selected: Boolean, onClick: () -> Unit, label: String, count: Int, lit: StatusColors, modifier: Modifier = Modifier) {
+    val corner by animateDpAsState(if (selected) 36.dp else 16.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "count-corner")
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     Surface(
-        selected = selected, onClick = onClick, enabled = enabled, interactionSource = interaction,
-        modifier = modifier.springPress(interaction),
+        selected = selected, onClick = onClick, interactionSource = interaction, modifier = modifier.springPress(interaction, 0.94f),
         shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
-        color = if (selected) scheme.primary else scheme.surfaceContainerHighest,
-        contentColor = when {
-            !enabled -> scheme.onSurface.copy(alpha = 0.38f)
-            selected -> scheme.onPrimary
-            else -> scheme.onSurfaceVariant
-        },
+        color = if (selected) lit.container else scheme.surfaceContainerHigh,
+        contentColor = if (selected) lit.onContainer else scheme.onSurfaceVariant,
     ) {
-        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            AnimatedVisibility(
-                selected,
-                enter = expandHorizontally(spring(0.6f, Spring.StiffnessMediumLow)) + fadeIn(),
-                exit = shrinkHorizontally(spring(stiffness = Spring.StiffnessMedium)) + fadeOut(),
-            ) {
-                Row { Icon(Icons.Filled.Check, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
-            }
-            Text(label, style = if (selected) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge, maxLines = 1)
-            if (count != null) Text(count.toString(), style = MaterialTheme.typography.titleSmallEmphasized, modifier = Modifier.padding(start = 8.dp))
+        Column(Modifier.heightIn(min = 76.dp).padding(horizontal = 2.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            AnimatedCount(count, style = MaterialTheme.typography.headlineMediumEmphasized.copy(fontWeight = FontWeight.Bold))
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
         }
     }
 }
