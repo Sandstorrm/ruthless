@@ -49,8 +49,8 @@ class PolicyApiTest {
         assertTrue(overview.users.flatMap { it.devices }.any { "block_installs" in it.features })
     }
 
-    private fun savedShared() = SavedPolicy(Scope.Shared, shared, null, allApps.filter { !isNeverBlocked(it.id) }, emptyList(), overview.users.flatMap { it.devices }.flatMap { it.features }.toSet(), PinState(shared.pin), shared.pin != null)
-    private fun savedUser() = SavedPolicy(Scope.User("u"), shared, user, userApps, allApps, overview.users.first().devices.flatMap { it.features }.toSet(), PinState(user.pin, user.pinOff == true), shared.pin != null)
+    private fun savedShared() = SavedPolicy(Scope.Shared, shared, null, allApps.filter { !isNeverBlocked(it.id) }, emptyList(), overview.users.flatMap { it.devices }.flatMap { it.features }.toSet(), PinState(shared.pin))
+    private fun savedUser() = SavedPolicy(Scope.User("u"), shared, user, userApps, allApps, overview.users.first().devices.flatMap { it.features }.toSet(), PinState(user.pin))
 
     @Test fun theRealPoliciesOpenWithNoUnsavedChanges() {
         for (s in listOf(savedShared(), savedUser())) {

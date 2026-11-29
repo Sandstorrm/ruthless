@@ -6,7 +6,8 @@
                 "com.hidden.sys"
             ],
             "restrictions": {
-                "blockInstalls": true
+                "blockInstalls": true,
+                "blockUserSwitching": true
             },
             "rules": [
                 {
@@ -36,7 +37,8 @@
         "body": {
             "alwaysOnApps": [],
             "restrictions": {
-                "blockInstalls": true
+                "blockInstalls": true,
+                "blockUserSwitching": true
             },
             "mode": "whitelist",
             "apps": [],
@@ -53,7 +55,8 @@
             "dailyResetTime": "05:15",
             "restrictions": {
                 "blockSafeMode": false,
-                "blockInstalls": true
+                "blockInstalls": true,
+                "blockUserSwitching": true
             },
             "rules": [
                 {

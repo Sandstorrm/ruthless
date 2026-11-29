@@ -48,10 +48,10 @@ class PolicyDraftTest {
     )
 
     private fun shared(doc: SharedPolicy = sharedDoc, pin: PinState = PinState(doc.pin)) =
-        SavedPolicy(Scope.Shared, doc, null, apps, emptyList(), emptySet(), pin, doc.pin != null)
+        SavedPolicy(Scope.Shared, doc, null, apps, emptyList(), emptySet(), pin)
 
     private fun user(doc: UserPolicy = UserPolicy(version = 3), sharedDoc: SharedPolicy = this.sharedDoc) =
-        SavedPolicy(Scope.User("u1"), sharedDoc, doc, apps, apps, setOf("rules_engine", "block_installs"), PinState(doc.pin, doc.pinOff == true), sharedDoc.pin != null)
+        SavedPolicy(Scope.User("u1"), sharedDoc, doc, apps, apps, setOf("rules_engine", "block_installs"), PinState(doc.pin))
 
     private fun fresh(s: SavedPolicy) = initialDraft(s, Random(1))
 
@@ -69,6 +69,7 @@ class PolicyDraftTest {
             user(UserPolicy(version = 2, alwaysOnApps = linkedSetOf("com.tt"))),
             user(UserPolicy(version = 2, whitelist = linkedSetOf("com.hidden.sys"), alwaysOnApps = linkedSetOf())),
             user(UserPolicy(version = 2, pin = "9876")),
+            // An old per-User "Off" is gone: it reads as Default.
             user(UserPolicy(version = 2, pinOff = true)),
         )
         for (s in shapes) {
@@ -104,7 +105,7 @@ class PolicyDraftTest {
             { it.copy(newAccess = NewApps.Access.ALWAYS) },
             { it.copy(newTimers = AppTimers(20)) },
             { it.copy(timers = it.timers + ("com.tt" to AppTimers(10))) },
-            { it.copy(pinMode = PinMode.Default) },
+            { it.copy(sharedSwitching = false) },
             { it.copy(pinDigits = "5678") },
         )
         for (edit in edits) {
@@ -126,7 +127,8 @@ class PolicyDraftTest {
             { it.copy(userVolume = UserVolume.Off) },
             { it.copy(userDocking = UserDocking.Off) },
             { it.copy(userTimers = it.userTimers + ("com.yt" to UserAppTimers(UserLimit.None))) },
-            { it.copy(pinMode = PinMode.Off) },
+            { it.copy(userSwitching = Tri.Off) },
+            { it.copy(pinMode = PinMode.On, pinDigits = "4321") },
         )
         for (edit in edits) {
             state.discard()
@@ -158,8 +160,8 @@ class PolicyDraftTest {
         assertFalse("version" in body)
         assertEquals(JsonPrimitive("1234"), body["pin"])
         assertEquals(JsonArray(listOf(JsonPrimitive("com.yt"), JsonPrimitive("com.hidden.sys"))), body["apps"])
-        // Block installs is written explicitly, and the Play Store flag too.
-        assertEquals(buildJsonObject { put("blockInstalls", true) }, body["restrictions"])
+        // Block installs and Block user switching are written explicitly.
+        assertEquals(buildJsonObject { put("blockInstalls", true); put("blockUserSwitching", true) }, body["restrictions"])
         // `knownApps` and the rules the editor does not own survive.
         assertEquals(JsonArray(listOf(JsonPrimitive("com.tt"), JsonPrimitive("com.yt"))), body["knownApps"])
     }
@@ -309,6 +311,13 @@ class PolicyDraftTest {
         assertTrue(problems(fresh(s)) { it }.isEmpty())
     }
 
+    @Test fun aUsersSwitchesAreWrittenOnlyWhenSetAndOwnPinsStartFromSixDigits() {
+        val s = user()
+        val body = policyBody(buildDocs(fresh(s).copy(userSwitching = Tri.Off), s), s.scope)
+        assertEquals(buildJsonObject { put("blockUserSwitching", false) }, body["restrictions"])
+        repeat(50) { assertTrue(Regex("\\d{6}").matches(randomPin(java.util.Random(it.toLong())))) }
+    }
+
     @Test fun pinsAreFourToEightDigits() {
         assertTrue(validPin("1234") && validPin("12345678"))
         assertFalse(validPin("123") || validPin("123456789") || validPin("12a4") || validPin(""))
@@ -316,16 +325,15 @@ class PolicyDraftTest {
 
     @Test fun pinChoicesMapToTheirEndpoints() {
         assertEquals(PinCall.Clear, pinCall(fresh(shared()).copy(pinMode = PinMode.Default)))
-        assertEquals(PinCall.SwitchOff, pinCall(fresh(user()).copy(pinMode = PinMode.Off)))
         assertEquals(PinCall.Set("4321"), pinCall(fresh(user()).copy(pinMode = PinMode.On, pinDigits = "4321")))
         assertEquals("/api/admin/policy/shared/pin", pinPath(Scope.Shared))
         assertEquals("/api/admin/policy/users/u1/pin", pinPath(Scope.User("u1")))
         assertEquals("/api/admin/policy/users/u1", policyPath(Scope.User("u1")))
     }
 
-    @Test fun theSavedPinOfAUserShowsAsOnAndAnOffUserAsOff() {
+    @Test fun theSavedPinOfAUserShowsAsOwnAndWithoutOneAsDefault() {
         assertEquals(PinMode.On, fresh(user(UserPolicy(version = 1, pin = "4444"))).pinMode)
-        assertEquals(PinMode.Off, fresh(user(UserPolicy(version = 1, pinOff = true))).pinMode)
+        assertEquals(PinMode.Default, fresh(user(UserPolicy(version = 1, pinOff = true))).pinMode)
         assertEquals(PinMode.Default, fresh(user()).pinMode)
         assertEquals(PinMode.On, fresh(shared()).pinMode)
     }
@@ -336,7 +344,7 @@ class PolicyDraftTest {
         assertTrue(pinChanged(fresh(s).copy(pinDigits = "0000"), s))
         assertTrue(pinChanged(fresh(s).copy(pinMode = PinMode.Default), s))
         // Digits typed while the PIN is not On do not count.
-        assertFalse(pinChanged(fresh(shared(sharedDoc.copy(pin = null))).copy(pinDigits = "1234"), shared(sharedDoc.copy(pin = null))))
+        assertFalse(pinChanged(fresh(user()).copy(pinDigits = "1234"), user()))
     }
 
     // ---- bodies the Server accepts ----

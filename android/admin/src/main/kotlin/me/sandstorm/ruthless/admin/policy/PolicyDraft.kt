@@ -26,10 +26,16 @@ enum class Tri { Inherit, On, Off }
 private fun Boolean?.tri() = when (this) { null -> Tri.Inherit; true -> Tri.On; false -> Tri.Off }
 private fun Tri.value(): Boolean? = when (this) { Tri.Inherit -> null; Tri.On -> true; Tri.Off -> false }
 
-/** What the Offline PIN row is set to. Default is no PIN of its own: the shared PIN for a User, none in the shared policy. */
-enum class PinMode { Default, On, Off }
+/**
+ * What the Offline PIN row is set to. Default is no PIN of its own: a User follows the shared PIN. The shared policy is always
+ * On: the PIN is not optional.
+ */
+enum class PinMode { Default, On }
 
 fun validPin(digits: String) = Regex("^\\d{4,8}$").matches(digits)
+
+/** Six random digits, like the Server makes when no PIN is set: what Own PIN starts from. */
+fun randomPin(random: java.util.Random = java.security.SecureRandom()): String = random.nextInt(1_000_000).toString().padStart(6, '0')
 
 /** A User's own choice for new apps. */
 enum class UserNewLevel(val label: String) { Default("Default"), Allow("Allow"), Block("Block"), Always("Always") }
@@ -39,8 +45,8 @@ sealed interface Scope {
     data class User(val id: String) : Scope
 }
 
-/** The saved offline PIN of this scope (the plain digits, as the admin API returns them) and, for a User, whether it is switched off. */
-data class PinState(val value: String? = null, val off: Boolean = false)
+/** The saved offline PIN of this scope (the plain digits, as the admin API returns them); a User without one follows the shared PIN. */
+data class PinState(val value: String? = null)
 
 /** Everything the editor reads from the Server: the saved policy documents, the apps, and what the devices can do. */
 data class SavedPolicy(
@@ -54,8 +60,6 @@ data class SavedPolicy(
     val allApps: List<InstalledApp>,
     val features: Set<String>,
     val pin: PinState,
-    /** Whether a shared PIN exists, for what Default means for a User. */
-    val sharedPinSet: Boolean,
 ) {
     val isShared get() = scope is Scope.Shared
     val initialUser: UserPolicy get() = user ?: UserPolicy(version = 0)
@@ -89,6 +93,8 @@ data class Draft(
     val pinDigits: String,
     val sharedInstalls: Boolean,
     val userInstalls: Tri,
+    val sharedSwitching: Boolean,
+    val userSwitching: Tri,
     val timers: Map<String, AppTimers>,
     val userTimers: Map<String, UserAppTimers>,
     val sharedReset: String,
@@ -141,9 +147,9 @@ fun userNewAppsDoc(level: UserNewLevel, timers: AppTimers?): NewApps? {
     return NewApps(access = accessOf(level), timer = timers?.let { timerDoc(it) ?: NewAppsTimer() })
 }
 
-/** `restrictions` with `blockInstalls` set, or removed when [value] is null. The other keys are kept as they are. */
-fun withBlockInstalls(restrictions: Restrictions?, value: Boolean?): Restrictions? {
-    val next = (restrictions ?: Restrictions()).copy(blockInstalls = value)
+/** `restrictions` with the two switches the editor owns set, or removed when a value is null. The other keys are kept as they are. */
+fun withRestrictions(restrictions: Restrictions?, blockInstalls: Boolean?, blockUserSwitching: Boolean?): Restrictions? {
+    val next = (restrictions ?: Restrictions()).copy(blockInstalls = blockInstalls, blockUserSwitching = blockUserSwitching)
     return if (next == Restrictions()) null else next
 }
 
@@ -162,10 +168,13 @@ fun initialDraft(s: SavedPolicy, random: Random = Random): Draft {
         userNewLevel = userNewLevelOf(iu.newApps?.access),
         userNewTimers = iu.newApps?.timer?.let { timersFromNew(it, random) },
         levels = userLevelsFrom(iu, s.sharedAlways),
-        pinMode = if (!s.isShared && s.pin.off) PinMode.Off else if (!s.pin.value.isNullOrEmpty()) PinMode.On else PinMode.Default,
+        pinMode = if (s.isShared || !s.pin.value.isNullOrEmpty()) PinMode.On else PinMode.Default,
         pinDigits = s.pin.value ?: "",
         sharedInstalls = sh.restrictions?.blockInstalls ?: true,
         userInstalls = iu.restrictions?.blockInstalls.tri(),
+        // Block user switching is on unless a policy says otherwise, like Block installs.
+        sharedSwitching = sh.restrictions?.blockUserSwitching ?: true,
+        userSwitching = iu.restrictions?.blockUserSwitching.tri(),
         timers = timersFromRules(sharedRules),
         userTimers = userTimersFromRules(userRules, sharedRules),
         sharedReset = sh.dailyResetTime ?: DEFAULT_RESET,
@@ -201,7 +210,7 @@ fun buildDocs(d: Draft, s: SavedPolicy): Docs {
     val sharedBase = if (isShared) initialShared.copy(
         mode = d.mode, blockedBehaviour = d.blockedBehaviour, apps = LinkedHashSet(d.listed), alwaysOnApps = LinkedHashSet(d.sharedAlwaysOn),
         newApps = newAppsDoc(d.newAccess, d.newTimers),
-        restrictions = withBlockInstalls(initialShared.restrictions, d.sharedInstalls),
+        restrictions = withRestrictions(initialShared.restrictions, d.sharedInstalls, d.sharedSwitching),
         rules = newRulesShared.orNull(),
         dailyResetTime = if (d.sharedReset == (initialShared.dailyResetTime ?: DEFAULT_RESET)) initialShared.dailyResetTime else d.sharedReset,
     ) else initialShared
@@ -210,7 +219,7 @@ fun buildDocs(d: Draft, s: SavedPolicy): Docs {
     val userBase = if (isShared) initialUser else initialUser.copy(
         whitelist = LinkedHashSet(userDoc.whitelist), blacklist = LinkedHashSet(userDoc.blacklist), alwaysOnApps = userDoc.alwaysOnApps?.let { LinkedHashSet(it) },
         newApps = userNewAppsDoc(d.userNewLevel, d.userNewTimers),
-        restrictions = withBlockInstalls(initialUser.restrictions, d.userInstalls.value()),
+        restrictions = withRestrictions(initialUser.restrictions, d.userInstalls.value(), d.userSwitching.value()),
         rules = newRulesUser.orNull(), dailyResetTime = d.userReset,
     )
 
@@ -268,13 +277,11 @@ fun policyBody(doc: Docs, scope: Scope): JsonObject = if (scope is Scope.Shared)
 /** How the PIN is written: its own endpoints change only the PIN. */
 sealed interface PinCall {
     data object Clear : PinCall
-    data object SwitchOff : PinCall
     data class Set(val pin: String) : PinCall
 }
 
 fun pinCall(d: Draft): PinCall = when (d.pinMode) {
     PinMode.Default -> PinCall.Clear
-    PinMode.Off -> PinCall.SwitchOff
     PinMode.On -> PinCall.Set(d.pinDigits)
 }
 

@@ -2,45 +2,43 @@ package me.sandstorm.ruthless.admin.policy
 
 import android.content.Context
 import android.text.format.DateUtils
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,10 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.io.IOException
@@ -60,13 +60,29 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.sandstorm.ruthless.admin.device.DeviceRow
-import me.sandstorm.ruthless.admin.ui.EmptyState
-import me.sandstorm.ruthless.admin.ui.ErrorState
+import me.sandstorm.ruthless.admin.ui.AnimatedCount
+import me.sandstorm.ruthless.admin.ui.ExButton
+import me.sandstorm.ruthless.admin.ui.ExFilterChip
+import me.sandstorm.ruthless.admin.ui.ExFloatingBar
+import me.sandstorm.ruthless.admin.ui.ExGroup
+import me.sandstorm.ruthless.admin.ui.ExSoftTextField
+import me.sandstorm.ruthless.admin.ui.ExSwitch
+import me.sandstorm.ruthless.admin.ui.ExTextButton
+import me.sandstorm.ruthless.admin.ui.ExTile
+import me.sandstorm.ruthless.admin.ui.ExTonalButton
+import me.sandstorm.ruthless.admin.ui.ExpressiveCard
 import me.sandstorm.ruthless.admin.ui.LocalAdmin
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
+import me.sandstorm.ruthless.admin.ui.SectionTitle
+import me.sandstorm.ruthless.admin.ui.ShapeBadge
+import me.sandstorm.ruthless.admin.ui.StatTile
+import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.container
+import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.readable
+import me.sandstorm.ruthless.admin.ui.springInOnce
+import me.sandstorm.ruthless.admin.ui.toneAt
 import me.sandstorm.ruthless.core.model.NewApps
-import me.sandstorm.ruthless.core.model.SharedPolicy
 
 // The policy editor as list content: one editor for both scopes (the shared Policy page and a User's own policy), as the panel's
 // policy-editor.tsx is. The state lives in a PolicyEditorState (see there), so this only draws it.
@@ -74,6 +90,8 @@ import me.sandstorm.ruthless.core.model.SharedPolicy
 private val Scope.key: String get() = when (this) { Scope.Shared -> "policy:shared"; is Scope.User -> "policy:user:$id" }
 
 private const val SAVED_MESSAGE = "Saved. Online devices update within a few seconds; offline ones at their next sync."
+
+private const val ALWAYS_NOTE = "Always means allowed, and the app keeps working when a daily limit or a schedule would block it, or a docking penalty applies. A blocked app stays blocked."
 
 /** Reads the Server when first shown and each time it says something changed. Put it where it stays composed while the editor shows. */
 @Composable
@@ -100,183 +118,252 @@ object PolicyPrefs {
 
 // ---- the Save bar ------------------------------------------------------------------------------------------------------
 
-/** The unsaved-changes bar: Discard and Save, shown while the draft differs from what is saved, while saving, and after a failed save. */
+/**
+ * The unsaved-changes bar: how many changes, Discard and Save, shown while the draft differs from what is saved, while
+ * saving, and after a failed save. A floating pill that springs in; [fromTop] when it sticks to the top of a list.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PolicySaveBar(state: PolicyEditorState, modifier: Modifier = Modifier) {
+fun PolicySaveBar(state: PolicyEditorState, modifier: Modifier = Modifier, fromTop: Boolean = false) {
     val app = LocalAdmin.current
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val visible = state.dirty || state.status == SaveStatus.Saving || state.status == SaveStatus.Error
-    AnimatedVisibility(visible, modifier, enter = expandVertically(), exit = shrinkVertically()) {
-        val saving = state.status == SaveStatus.Saving
-        Surface(Modifier.fillMaxWidth().padding(12.dp).semantics { contentDescription = "Unsaved changes" }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, shadowElevation = 6.dp) {
-            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Column(Modifier.weight(1f)) {
-                    when (state.status) {
-                        SaveStatus.Error -> {
-                            Text("Could not save.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.inversePrimary)
-                            state.saveError?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+    val saved = state.saved
+    val draft = state.draft
+    val start = remember(saved) { saved?.let { initialDraft(it) } }
+    val count = if (draft != null && start != null) countChanges(draft, start).coerceAtLeast(1) else 1
+    // While the bar slides away it keeps showing the last count instead of dropping to nothing.
+    val shown = remember { intArrayOf(1) }
+    if (visible) shown[0] = count
+    val failed = state.status == SaveStatus.Error
+    val saving = state.status == SaveStatus.Saving
+    val scheme = MaterialTheme.colorScheme
+    val onBar = if (failed) scheme.onErrorContainer else scheme.onPrimaryContainer
+    ExFloatingBar(
+        visible, modifier.semantics { contentDescription = "Unsaved changes" }, fromTop,
+        container = if (failed) scheme.errorContainer else scheme.primaryContainer, onContainer = onBar,
+    ) {
+        Box(Modifier.size(52.dp).background(if (failed) scheme.error else scheme.primary, RoundedCornerShape(26.dp)), contentAlignment = Alignment.Center) {
+            AnimatedCount(shown[0], style = MaterialTheme.typography.titleLargeEmphasized, color = if (failed) scheme.onError else scheme.onPrimary)
+        }
+        Column(Modifier.weight(1f).padding(start = 6.dp)) {
+            val title = when {
+                failed -> "Not saved"
+                saving -> "Saving…"
+                shown[0] == 1 -> "change"
+                else -> "changes"
+            }
+            Text(title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (failed) Text(state.saveError ?: "Could not save.", style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        ExTextButton(onClick = { state.discard() }, enabled = !saving, modifier = Modifier.heightIn(min = 52.dp)) { Text("Discard", color = onBar, style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1) }
+        ExButton(
+            onClick = {
+                scope.launch {
+                    when (val r = state.save(app.client) { id -> state.saved?.apps?.firstOrNull { it.id == id }?.label ?: id }) {
+                        SaveOutcome.Saved -> {
+                            snackbar.showSnackbar(SAVED_MESSAGE)
+                            state.refresh(app.client)
                         }
-                        SaveStatus.Saving -> Text("Saving…", style = MaterialTheme.typography.bodyMedium)
-                        else -> Text("Unsaved changes", style = MaterialTheme.typography.bodyMedium)
+                        is SaveOutcome.Refused -> snackbar.showSnackbar(r.message)
+                        is SaveOutcome.Failed -> Unit
                     }
                 }
-                TextButton(onClick = { state.discard() }, enabled = !saving) { Text("Discard", color = MaterialTheme.colorScheme.inversePrimary) }
-                Button(
-                    onClick = {
-                        scope.launch {
-                            when (val r = state.save(app.client) { id -> state.saved?.apps?.firstOrNull { it.id == id }?.label ?: id }) {
-                                SaveOutcome.Saved -> {
-                                    snackbar.showSnackbar(SAVED_MESSAGE)
-                                    state.refresh(app.client)
-                                }
-                                is SaveOutcome.Refused -> snackbar.showSnackbar(r.message)
-                                is SaveOutcome.Failed -> Unit
-                            }
-                        }
-                    },
-                    enabled = !saving,
-                ) { Text("Save") }
-            }
-        }
+            },
+            enabled = !saving,
+        ) { Text("Save", style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1) }
     }
 }
 
 // ---- the list ----------------------------------------------------------------------------------------------------------
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EditorLoading(state: PolicyEditorState) {
     val app = LocalAdmin.current
     val scope = rememberCoroutineScope()
     val error = state.loadError
     if (error != null) {
-        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Could not load", style = MaterialTheme.typography.titleLarge)
-            Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
-            OutlinedButton(onClick = { scope.launch { state.refresh(app.client) } }) { Text("Try again") }
+        ExpressiveCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Could not load", style = MaterialTheme.typography.headlineSmallEmphasized)
+                Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                ExButton(onClick = { scope.launch { state.refresh(app.client) } }) { Text("Try again") }
+            }
         }
     } else {
-        Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { @OptIn(ExperimentalMaterial3ExpressiveApi::class) LoadingIndicator() }
+        Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(64.dp)) }
     }
 }
 
 /** The editor's items. Call it from a LazyColumn's content; [PolicyEffects] and [PolicySaveBar] go with it. */
-@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.policyEditorItems(state: PolicyEditorState) {
+    policySettingItems(state)
+    policyAppItems(state)
+}
+
+/** The first half of the editor: the settings (or, until they are loaded, the spinner). */
+fun LazyListScope.policySettingItems(state: PolicyEditorState) {
     val key = state.scope.key
     val s = state.saved
     val d = state.draft
-    val docs = state.current
-    if (s == null || d == null || docs == null) {
+    if (s == null || d == null || state.current == null) {
         item(key = "$key:loading") { EditorLoading(state) }
         return
     }
     val loaded = state.loaded!!
-    val isShared = s.isShared
+    policySettingSections(key, state, s, d, loaded.userName, loaded.docking)
+}
+
+/** The second half of the editor: the app list. Nothing until the policy is loaded. */
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.policyAppItems(state: PolicyEditorState) {
+    val key = state.scope.key
+    val s = state.saved
+    val d = state.draft
+    val docs = state.current
+    if (s == null || d == null || docs == null) return
     val sharedNow = s.sharedNow
     val rows = appRows(s, d, state.showSystem, state.query)
     val levelOf = { id: String -> docs.levelOf(id) }
     val visible = rows.filter { showMatches(state.show, levelOf(it.id)) }
     val allowedCount = rows.count { levelOf(it.id) != SharedLevel.Blocked }
+    val counts = Show.entries.associateWith { show -> rows.count { showMatches(show, levelOf(it.id)) } }
     val effectiveTimers = timersFromRules(docs.effective.rules)
     val alwaysDisabled = !s.supports("always_on_apps")
     val timersDisabled = !s.supports("rules_engine")
 
-    item(key = "$key:settings") {
-        val app = LocalAdmin.current
-        val scope = rememberCoroutineScope()
-        SettingsCard(state, s, d, loaded.userName, loaded.docking) { scope.launch { state.refresh(app.client) } }
-    }
-    item(key = "$key:filters") { FilterBlock(state, s) }
-    item(key = "$key:always") {
-        Text(
-            "Always means allowed, and the app keeps working when a daily limit or a schedule would block it, or a docking penalty applies. A blocked app stays blocked.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    item(key = "$key:apps-head") { AppsHead(state, s, counts, visible.size, allowedCount, rows.size, Modifier.animateItem()) }
     if (s.apps.isEmpty()) {
-        item(key = "$key:none") { EmptyState("No apps yet", "They appear here after a paired device syncs.") }
+        item(key = "$key:none") { EmptyCard(Icons.Filled.Apps, "No apps yet", "They appear here after a paired device syncs.") }
         return
     }
-    item(key = "$key:summary") {
-        Text("${visible.size} ${if (visible.size == 1) "app" else "apps"} shown · $allowedCount of ${rows.size} allowed", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    item(key = "$key:new-apps") { NewAppsRow(state, s, d, docs, alwaysDisabled, timersDisabled) }
-    if (visible.isNotEmpty()) item(key = "$key:bulk") { BulkRow(state, s, d, visible, alwaysDisabled, timersDisabled) }
+    item(key = "$key:new-apps") { Box(Modifier.animateItem()) { NewAppsRow(state, s, d, docs, alwaysDisabled, timersDisabled) } }
+    if (visible.isNotEmpty()) item(key = "$key:bulk") { Box(Modifier.animateItem()) { BulkRow(state, s, d, visible, alwaysDisabled, timersDisabled) } }
     items(visible.size, key = { "$key:app:${visible[it].id}" }) { i ->
         val row = visible[i]
-        AppRowCard(state, s, d, row, sharedNow, effectiveTimers[row.id], alwaysDisabled)
+        Box(Modifier.animateItem()) { AppRowCard(state, s, d, row, sharedNow, effectiveTimers[row.id], alwaysDisabled) }
     }
-    if (visible.isEmpty()) item(key = "$key:nomatch") { EmptyState("No apps match", "Clear the search or switch the filter back to All.") }
+    if (visible.isEmpty()) item(key = "$key:nomatch") { EmptyCard(Icons.Filled.Search, "No apps match", "Clear the search or switch the filter back to All.") }
+    item(key = "$key:always") {
+        Text(ALWAYS_NOTE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp))
+    }
 }
 
-/** Search, the Show filter and the two view switches. */
+/** An empty list's explanation, on a card with a shape-cut icon. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EmptyCard(icon: ImageVector, title: String, text: String) {
+    ExpressiveCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ShapeBadge(title, Tone.Tertiary, size = 72.dp) { Icon(icon, null, Modifier.size(34.dp), tint = Tone.Tertiary.onContainer()) }
+            Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** The list's heading: search, the Show filter, the two view switches and the totals. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilterBlock(state: PolicyEditorState, s: SavedPolicy) {
+private fun AppsHead(state: PolicyEditorState, s: SavedPolicy, counts: Map<Show, Int>, shownCount: Int, allowedCount: Int, total: Int, modifier: Modifier) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = state.query, onValueChange = { state.query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search apps") },
+    Column(modifier.fillMaxWidth().springInOnce("${state.scope.key}:apps-head", 5), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle("Apps")
+        ExSoftTextField(
+            value = state.query, onValueChange = { state.query = it }, modifier = Modifier.fillMaxWidth(),
+            placeholder = "Search apps",
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = { if (state.query.isNotEmpty()) IconButton(onClick = { state.query = "" }) { Icon(Icons.Filled.Clear, contentDescription = "Clear search") } },
+            trailingIcon = if (state.query.isNotEmpty()) ({ IconButton(onClick = { state.query = "" }) { Icon(Icons.Filled.Clear, contentDescription = "Clear search") } }) else null,
         )
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (option in Show.entries) FilterChip(selected = state.show == option, onClick = { state.show = option }, label = { Text(option.label) })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (option in Show.entries) ExFilterChip(selected = state.show == option, onClick = { state.show = option }, label = option.label, count = counts[option])
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ExGroup {
             val systemOk = s.supports("show_system_apps")
-            LabelledSwitch("System apps", state.showSystem, systemOk) { state.showSystem = it }
-            LabelledSwitch("Package names", state.showPackages, true) {
+            ViewSwitch(Icons.Filled.Android, "System apps", state.showSystem, systemOk) { state.showSystem = it }
+            ViewSwitch(Icons.Filled.Tag, "Package names", state.showPackages, true) {
                 state.showPackages = it
                 PolicyPrefs.setShowPackages(context, it)
+            }
+        }
+        if (s.apps.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().background(Tone.Tertiary.container(), RoundedCornerShape(32.dp)).padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatTile(shownCount.toString(), if (shownCount == 1) "app shown" else "apps shown", Tone.Tertiary, Modifier.weight(1f))
+                StatTile(allowedCount.toString(), "allowed", Tone.Tertiary, Modifier.weight(1f), small = "of $total")
             }
         }
     }
 }
 
 @Composable
-private fun LabelledSwitch(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.selectable(selected = checked, enabled = enabled, role = Role.Switch, onClick = { onChange(!checked) }).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+private fun ViewSwitch(icon: ImageVector, label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    ExTile(Tone.Neutral, Modifier.selectable(selected = checked, enabled = enabled, role = Role.Switch, onClick = { onChange(!checked) })) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            ExSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
+        }
     }
 }
 
 // ---- rows --------------------------------------------------------------------------------------------------------------
 
+/** The timers of the template rows, as a wide tonal button that says what is set. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RowCard(container: androidx.compose.ui.graphics.Color, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
-    }
-}
-
-@Composable
-private fun TimersButton(summary: String, description: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().semantics { contentDescription = description }) {
-        Icon(Icons.Filled.Timer, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-        Text(summary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+private fun TimersButton(summary: String, description: String, onClick: () -> Unit, enabled: Boolean = true) {
+    ExTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().semantics { contentDescription = description }) {
+        Icon(Icons.Filled.Timer, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(summary, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLargeEmphasized, textAlign = TextAlign.Center)
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RowHeader(icon: @Composable () -> Unit, title: String, small: String?) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun RowHeader(icon: @Composable () -> Unit, title: String, small: String?, summary: String? = null, end: @Composable () -> Unit = {}) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         icon()
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!small.isNullOrEmpty()) Text(small, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (summary != null) Text(summary, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        end()
+    }
+}
+
+/** An app's letter on a shape picked by its package, in a tone picked by its name (the Server only knows names). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AppBadge(title: String, id: String) {
+    val tone = toneAt(title.hashCode() and 0x7fffffff)
+    ShapeBadge(id, tone, size = 48.dp) {
+        Text(title.trim().take(1).uppercase(), style = MaterialTheme.typography.titleLargeEmphasized, color = tone.onContainer())
     }
 }
 
 private fun sharedAccessLabel(a: NewApps.Access?) = when (a) { NewApps.Access.ALLOWED -> "Allow"; NewApps.Access.ALWAYS -> "Always"; else -> "Block" }
+
+private fun sharedAccessTone(a: NewApps.Access?) = when (a) { NewApps.Access.ALLOWED -> LevelTone.Allow; NewApps.Access.ALWAYS -> LevelTone.Always; else -> LevelTone.Block }
+
+private fun sharedLevels(alwaysDisabled: Boolean) = listOf(
+    ChoiceOption(SharedLevel.Blocked, "Block", tone = LevelTone.Block),
+    ChoiceOption(SharedLevel.Allowed, "Allow", tone = LevelTone.Allow),
+    ChoiceOption(SharedLevel.Always, "Always", !alwaysDisabled, LevelTone.Always),
+)
+
+private fun userLevels(default: ChoiceOption<UserLevel>, alwaysDisabled: Boolean) = listOf(
+    default,
+    ChoiceOption(UserLevel.Allow, "Allow", tone = LevelTone.Allow),
+    ChoiceOption(UserLevel.Block, "Block", tone = LevelTone.Block),
+    ChoiceOption(UserLevel.Always, "Always", !alwaysDisabled, LevelTone.Always),
+)
 
 /** What an app gets when it first turns up: the access, and a timers template. A setting, not a filter: search and the filter never hide it. */
 @Composable
@@ -285,26 +372,34 @@ private fun NewAppsRow(state: PolicyEditorState, s: SavedPolicy, d: Draft, docs:
     val sharedNow = s.sharedNow
     val sharedTemplate = remember(sharedNow.newApps.timer) { timersFromNew(sharedNow.newApps.timer) }
     val effectiveTemplate = remember(docs.effective.newApps.timer) { timersFromNew(docs.effective.newApps.timer) }
-    RowCard(MaterialTheme.colorScheme.surfaceContainerHigh) {
-        RowHeader(
-            { ShapedIcon(Icons.Filled.Add) }, "New apps",
-            "What an app gets when it first turns up. System apps with no icon start as Always.",
-        )
-        if (s.isShared) {
-            Choice(
-                listOf(ChoiceOption(NewApps.Access.BLOCKED, "Block", supported), ChoiceOption(NewApps.Access.ALLOWED, "Allow", supported), ChoiceOption(NewApps.Access.ALWAYS, "Always", supported && !alwaysDisabled)),
-                d.newAccess, { a -> state.edit { it.copy(newAccess = a) } }, description = "Access for new apps",
+    ExpressiveCard(Modifier.fillMaxWidth(), Tone.Secondary, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            RowHeader(
+                { ShapeBadge("new apps", Tone.Secondary) { Icon(Icons.Filled.Add, null, tint = Tone.Secondary.onContainer()) } }, "New apps",
+                "What an app gets when it first turns up. System apps with no icon start as Always.",
             )
-        } else {
-            Choice(
-                listOf(
-                    ChoiceOption(UserNewLevel.Default, "Default ${sharedAccessLabel(sharedNow.newApps.access)}", supported),
-                    ChoiceOption(UserNewLevel.Allow, "Allow", supported), ChoiceOption(UserNewLevel.Block, "Block", supported), ChoiceOption(UserNewLevel.Always, "Always", supported && !alwaysDisabled),
-                ),
-                d.userNewLevel, { l -> state.edit { it.copy(userNewLevel = l) } }, description = "Access for new apps for this User",
-            )
+            if (s.isShared) {
+                Choice(
+                    listOf(
+                        ChoiceOption(NewApps.Access.BLOCKED, "Block", supported, LevelTone.Block),
+                        ChoiceOption(NewApps.Access.ALLOWED, "Allow", supported, LevelTone.Allow),
+                        ChoiceOption(NewApps.Access.ALWAYS, "Always", supported && !alwaysDisabled, LevelTone.Always),
+                    ),
+                    d.newAccess, { a -> state.edit { it.copy(newAccess = a) } }, description = "Access for new apps",
+                )
+            } else {
+                Choice(
+                    listOf(
+                        ChoiceOption(UserNewLevel.Default, "Default ${sharedAccessLabel(sharedNow.newApps.access)}", supported, sharedAccessTone(sharedNow.newApps.access)),
+                        ChoiceOption(UserNewLevel.Allow, "Allow", supported, LevelTone.Allow),
+                        ChoiceOption(UserNewLevel.Block, "Block", supported, LevelTone.Block),
+                        ChoiceOption(UserNewLevel.Always, "Always", supported && !alwaysDisabled, LevelTone.Always),
+                    ),
+                    d.userNewLevel, { l -> state.edit { it.copy(userNewLevel = l) } }, description = "Access for new apps for this User",
+                )
+            }
+            TimersButton(describeTimers(effectiveTemplate), "Timers for new apps", { state.newTimersOpen = true })
         }
-        TimersButton(describeTimers(effectiveTemplate), "Timers for new apps") { state.newTimersOpen = true }
     }
     if (state.newTimersOpen) {
         if (s.isShared) {
@@ -315,43 +410,46 @@ private fun NewAppsRow(state: PolicyEditorState, s: SavedPolicy, d: Draft, docs:
                 "new", "Timers for new apps", d.userNewTimers ?: sharedTemplate, { v -> state.edit { it.copy(userNewTimers = v) } }, { state.newTimersOpen = false },
                 enabled = !timersDisabled && custom,
                 header = {
-                    ChoiceSetting(
-                        "Limits for new apps", "Custom replaces the shared limit and windows as a whole.",
-                        listOf(ChoiceOption(false, "Default", !timersDisabled), ChoiceOption(true, "Custom", !timersDisabled)),
-                        custom, { c -> state.edit { it.copy(userNewTimers = if (c) timersFromNew(sharedNow.newApps.timer) else null) } },
-                    )
+                    ExGroup {
+                        ExTile(Tone.Secondary) {
+                            ChoiceSetting(
+                                "Limits for new apps", "Custom replaces the shared limit and windows as a whole.",
+                                listOf(ChoiceOption(false, "Default", !timersDisabled), ChoiceOption(true, "Custom", !timersDisabled)),
+                                custom, { c -> state.edit { it.copy(userNewTimers = if (c) timersFromNew(sharedNow.newApps.timer) else null) } },
+                            )
+                        }
+                    }
                 },
             )
         }
     }
 }
 
-/** The first row of the list: access and timers for every app shown at once (search and the filter decide which). */
+/** Access and timers for every app shown at once (search and the filter decide which). */
 @Composable
 private fun BulkRow(state: PolicyEditorState, s: SavedPolicy, d: Draft, visible: List<AppRow>, alwaysDisabled: Boolean, timersDisabled: Boolean) {
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     val ids = visible.map { it.id }
-    RowCard(MaterialTheme.colorScheme.surfaceContainerHigh) {
-        RowHeader(
-            { ShapedIcon(Icons.Filled.Settings) }, "All shown apps",
-            "${visible.size} ${if (visible.size == 1) "app" else "apps"}. Search and the filter narrow it.",
-        )
-        if (s.isShared) {
-            Choice(
-                listOf(ChoiceOption(SharedLevel.Blocked, "Block"), ChoiceOption(SharedLevel.Allowed, "Allow"), ChoiceOption(SharedLevel.Always, "Always", !alwaysDisabled)),
-                commonLevel(visible.map { sharedLevelOf(d.mode, d.listed, d.sharedAlwaysOn, it.id) }), { l -> state.edit { it.setShared(ids, l) } }, description = "Access for all shown apps",
+    ExpressiveCard(Modifier.fillMaxWidth(), Tone.Primary, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            RowHeader(
+                { ShapeBadge("all shown apps", Tone.Primary) { Icon(Icons.Filled.Apps, null, tint = Tone.Primary.onContainer()) } }, "All shown apps",
+                "${visible.size} ${if (visible.size == 1) "app" else "apps"}. Search and the filter narrow it.",
             )
-        } else {
-            Choice(
-                listOf(ChoiceOption(UserLevel.Default, "Default"), ChoiceOption(UserLevel.Allow, "Allow"), ChoiceOption(UserLevel.Block, "Block"), ChoiceOption(UserLevel.Always, "Always", !alwaysDisabled)),
-                commonLevel(visible.map { d.levels[it.id] ?: UserLevel.Default }), { l -> state.edit { it.setUser(ids, l) } }, description = "Access for all shown apps",
-            )
+            if (s.isShared) {
+                Choice(
+                    sharedLevels(alwaysDisabled),
+                    commonLevel(visible.map { sharedLevelOf(d.mode, d.listed, d.sharedAlwaysOn, it.id) }), { l -> state.edit { it.setShared(ids, l) } }, description = "Access for all shown apps",
+                )
+            } else {
+                Choice(
+                    userLevels(ChoiceOption(UserLevel.Default, "Default"), alwaysDisabled),
+                    commonLevel(visible.map { d.levels[it.id] ?: UserLevel.Default }), { l -> state.edit { it.setUser(ids, l) } }, description = "Access for all shown apps",
+                )
+            }
+            TimersButton("Set timers", "Set timers for all shown apps", { state.bulkShared = AppTimers(); state.bulkUser = UserAppTimers(); state.bulkOpen = true }, enabled = !timersDisabled)
         }
-        OutlinedButton(
-            onClick = { state.bulkShared = AppTimers(); state.bulkUser = UserAppTimers(); state.bulkOpen = true },
-            enabled = !timersDisabled, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Set timers for all shown apps" },
-        ) { Text("Set timers") }
     }
     if (state.bulkOpen) {
         val bulk = BulkTimers(ids.size) {
@@ -367,7 +465,8 @@ private fun BulkRow(state: PolicyEditorState, s: SavedPolicy, d: Draft, visible:
     }
 }
 
-/** One app: its access, and its timers in a dialog. */
+/** One app: its access, and its timers in a sheet. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppRowCard(state: PolicyEditorState, s: SavedPolicy, d: Draft, row: AppRow, sharedNow: me.sandstorm.ruthless.core.policy.EffectivePolicy, timers: AppTimers?, alwaysDisabled: Boolean) {
     val timersDisabled = !s.supports("rules_engine")
@@ -376,25 +475,39 @@ private fun AppRowCard(state: PolicyEditorState, s: SavedPolicy, d: Draft, row: 
         if (row.unknown) append(" (not reported by any device)")
         if (!row.launchable) append(if (isEmpty()) "system" else " system")
     }
-    RowCard(MaterialTheme.colorScheme.surfaceContainer) {
-        RowHeader({ AppIcon(row.title) }, row.title, small)
-        if (s.isShared) {
-            Choice(
-                listOf(ChoiceOption(SharedLevel.Blocked, "Block"), ChoiceOption(SharedLevel.Allowed, "Allow"), ChoiceOption(SharedLevel.Always, "Always", !alwaysDisabled)),
-                sharedLevelOf(d.mode, d.listed, d.sharedAlwaysOn, row.id), { l -> state.edit { it.setShared(listOf(row.id), l) } }, description = "Access: ${row.label}",
-            )
-        } else {
-            val defaultLabel = when {
-                me.sandstorm.ruthless.core.policy.appAccess(sharedNow, row.id) == me.sandstorm.ruthless.core.policy.AppAccess.BLOCKED -> "Default Block"
-                row.id in sharedNow.alwaysOnApps -> "Default Always"
-                else -> "Default Allow"
+    val timed = timers != null && (timers.limit != null || timers.windows.isNotEmpty())
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(
+            Modifier.animateContentSize(spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            RowHeader({ AppBadge(row.title, row.id) }, row.title, small, if (timed) describeTimers(timers) else null) {
+                // Lit when the app has a limit or a window.
+                FilledTonalIconButton(
+                    onClick = { state.timersApp = row.id },
+                    shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(52.dp).semantics { contentDescription = "Timers for ${row.label}" },
+                    colors = if (timed) IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
+                    else IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                ) { Icon(Icons.Filled.Timer, contentDescription = null) }
             }
-            Choice(
-                listOf(ChoiceOption(UserLevel.Default, defaultLabel), ChoiceOption(UserLevel.Allow, "Allow"), ChoiceOption(UserLevel.Block, "Block"), ChoiceOption(UserLevel.Always, "Always", !alwaysDisabled)),
-                d.levels[row.id] ?: UserLevel.Default, { l -> state.edit { it.setUser(listOf(row.id), l) } }, description = "Access for this User: ${row.label}",
-            )
+            if (s.isShared) {
+                Choice(
+                    sharedLevels(alwaysDisabled),
+                    sharedLevelOf(d.mode, d.listed, d.sharedAlwaysOn, row.id), { l -> state.edit { it.setShared(listOf(row.id), l) } }, description = "Access: ${row.label}",
+                )
+            } else {
+                val default = when {
+                    me.sandstorm.ruthless.core.policy.appAccess(sharedNow, row.id) == me.sandstorm.ruthless.core.policy.AppAccess.BLOCKED -> ChoiceOption(UserLevel.Default, "Default Block", tone = LevelTone.Block)
+                    row.id in sharedNow.alwaysOnApps -> ChoiceOption(UserLevel.Default, "Default Always", tone = LevelTone.Always)
+                    else -> ChoiceOption(UserLevel.Default, "Default Allow", tone = LevelTone.Allow)
+                }
+                Choice(
+                    userLevels(default, alwaysDisabled),
+                    d.levels[row.id] ?: UserLevel.Default, { l -> state.edit { it.setUser(listOf(row.id), l) } }, description = "Access for this User: ${row.label}",
+                )
+            }
         }
-        TimersButton(describeTimers(timers), "Timers for ${row.label}") { state.timersApp = row.id }
     }
     if (state.timersApp == row.id) {
         val close = { state.timersApp = null }
@@ -419,28 +532,27 @@ private fun formatTime(context: Context, ts: Long) = DateUtils.formatDateTime(co
 /**
  * Where each of a User's devices stands with the docking rule, shown under the rule while it is on: the usual device tile, a line for
  * docked now and how the last deadline went, a Default / Exempt choice (it saves at once: it belongs to the device, not to the draft)
- * and the penalties in force, with a way to take them back.
+ * and the penalties in force, with a way to take them back. Draws tiles of the group it sits in.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DockingDevices(s: SavedPolicy, docking: DockingInfo?, onRefresh: () -> Unit) {
     val app = LocalAdmin.current
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    if ("docking" !in s.features) Text("No device of this User reports the docking capability yet. Update its Guard.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val devices = docking?.devices ?: emptyList()
-    if (devices.isEmpty()) Text("No devices yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    for (device in devices) {
+    if ("docking" !in s.features) SettingTile { Text("No device of this User reports the docking capability yet. Update its Guard.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    for (device in docking?.devices ?: emptyList()) {
         val status = docking?.statuses?.get(device.id)
         val last = status?.checks?.firstOrNull()
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            DeviceRow(device, onChanged = onRefresh)
+        DeviceRow(device, onChanged = onRefresh)
+        SettingTile {
             Text(
                 buildString {
                     append(if (status?.dockedSince != null) "Docked since ${formatTime(context, status.dockedSince)}" else "Not docked")
                     if (last != null) append(" · Last deadline: ${CHECK_RESULT[last.result] ?: last.result} (${formatTime(context, last.deadlineAt)})")
                 },
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
             )
             ChoiceSetting(
                 "Docking", null,
@@ -459,15 +571,13 @@ internal fun DockingDevices(s: SavedPolicy, docking: DockingInfo?, onRefresh: ()
                 },
             )
             for (p in status?.penalties ?: emptyList()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "${if (p.type == me.sandstorm.ruthless.core.model.Penalty.Type.RESTRICTED_DAY) "Restricted day" else "${p.minutes} min off every limit"} for ${device.name}",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text("Applies on the day that starts ${p.day}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    OutlinedButton(onClick = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "${if (p.type == me.sandstorm.ruthless.core.model.Penalty.Type.RESTRICTED_DAY) "Restricted day" else "${p.minutes} min off every limit"} for ${device.name}",
+                        style = MaterialTheme.typography.titleMediumEmphasized, color = MaterialTheme.colorScheme.error,
+                    )
+                    Text("Applies on the day that starts ${p.day}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ExTonalButton(onClick = {
                         scope.launch {
                             try {
                                 app.client.delete("/api/admin/penalties/${p.id}")

@@ -65,7 +65,7 @@ suspend fun AdminClient.loadPolicy(scope: Scope): Loaded = coroutineScope {
             val apps = async { getAs<AppsReply>("/api/admin/apps").apps }
             val sh = shared.await()
             val features = overview.await().users.flatMap { it.devices }.flatMap { it.features }.toSet()
-            Loaded(SavedPolicy(scope, sh, null, apps.await().filter { !isNeverBlocked(it.id) }, emptyList(), features, PinState(sh.pin), sh.pin != null), null, null)
+            Loaded(SavedPolicy(scope, sh, null, apps.await().filter { !isNeverBlocked(it.id) }, emptyList(), features, PinState(sh.pin)), null, null)
         }
         is Scope.User -> {
             val user = async { getAs<UserPolicy>("/api/admin/policy/users/${scope.id}") }
@@ -77,7 +77,7 @@ suspend fun AdminClient.loadPolicy(scope: Scope): Loaded = coroutineScope {
             val card = overview.await().users.firstOrNull { it.id == scope.id }
             val devices = card?.devices ?: emptyList()
             Loaded(
-                SavedPolicy(scope, sh, u, apps.await().filter { !isNeverBlocked(it.id) }, allApps.await().filter { !isNeverBlocked(it.id) }, devices.flatMap { it.features }.toSet(), PinState(u.pin, u.pinOff == true), sh.pin != null),
+                SavedPolicy(scope, sh, u, apps.await().filter { !isNeverBlocked(it.id) }, allApps.await().filter { !isNeverBlocked(it.id) }, devices.flatMap { it.features }.toSet(), PinState(u.pin)),
                 card?.name,
                 DockingInfo(devices, docking.await().associateBy { it.deviceId }),
             )
@@ -182,7 +182,7 @@ class PolicyEditorState(val scope: Scope) {
     fun discard() {
         val s = saved ?: return
         draft = initialDraft(s)
-        showSystem = SharedLevelHelper.showSystemOf(s)
+        showSystem = false
         pinTried = false
         saveError = null
         status = SaveStatus.Idle
@@ -196,7 +196,6 @@ class PolicyEditorState(val scope: Scope) {
         loadError = null
         if (old == null) {
             draft = initialDraft(fresh.saved)
-            showSystem = SharedLevelHelper.showSystemOf(fresh.saved)
         } else if (old.saved.signature != fresh.saved.signature && !wasDirty) {
             discard()
         }
@@ -230,7 +229,6 @@ class PolicyEditorState(val scope: Scope) {
             if (pinDirty) {
                 when (val call = pinCall(d)) {
                     PinCall.Clear -> client.delete(pinPath(s.scope))
-                    PinCall.SwitchOff -> client.put(pinPath(s.scope), buildJsonObject { put("off", true) })
                     is PinCall.Set -> client.put(pinPath(s.scope), buildJsonObject { put("pin", call.pin) })
                 }
             }
@@ -252,11 +250,6 @@ sealed interface SaveOutcome {
     data object Saved : SaveOutcome
     data class Refused(val message: String) : SaveOutcome
     data class Failed(val message: String) : SaveOutcome
-}
-
-private object SharedLevelHelper {
-    /** The System apps switch only says which rows to show; it starts as the merged `showSystemApps`. */
-    fun showSystemOf(s: SavedPolicy): Boolean = me.sandstorm.ruthless.core.policy.mergePolicy(s.shared, s.initialUser).showSystemApps
 }
 
 /** One editor per scope, kept for the life of the app so a draft outlives the list items (and the screens) that show it. */
