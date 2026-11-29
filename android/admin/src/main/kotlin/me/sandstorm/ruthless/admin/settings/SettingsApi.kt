@@ -18,6 +18,7 @@ data class SettingsData(
     val timeZone: String,
     val heartbeatMs: Long,
     val countGrants: Boolean,
+    val playStoreWhileDocked: Boolean,
     val quick: QuickSignInDto,
     val wifi: WifiDto,
 )
@@ -28,9 +29,10 @@ suspend fun AdminClient.loadSettings(): SettingsData = coroutineScope {
     val zone = async { getAs<TimeZoneDto>("/api/admin/settings/time-zone") }
     val heartbeat = async { getAs<HeartbeatDto>("/api/admin/settings/heartbeat") }
     val grants = async { getAs<GrantsDto>("/api/admin/settings/grants") }
+    val playStore = async { getAs<PlayStoreDto>("/api/admin/settings/play-store") }
     val quick = async { getAs<QuickSignInDto>("/api/admin/settings/quick-sign-in") }
     val wifi = async { getAs<WifiDto>("/api/admin/settings/wifi") }
-    SettingsData(url.await().serverUrl?.takeIf { it.isNotBlank() }, zone.await().timeZone, heartbeat.await().intervalMs, grants.await().countTowardsLimits, quick.await(), wifi.await())
+    SettingsData(url.await().serverUrl?.takeIf { it.isNotBlank() }, zone.await().timeZone, heartbeat.await().intervalMs, grants.await().countTowardsLimits, playStore.await().whileDocked, quick.await(), wifi.await())
 }
 
 suspend fun AdminClient.loadDocks(): DocksDto = getAs<DocksDto>("/api/admin/docks")
@@ -55,6 +57,7 @@ suspend fun AdminClient.saveServerUrl(url: String?) { put("/api/admin/settings/s
 suspend fun AdminClient.saveTimeZone(zone: String) { put("/api/admin/settings/time-zone", body("timeZone" to JsonPrimitive(zone))) }
 suspend fun AdminClient.saveHeartbeat(ms: Long) { put("/api/admin/settings/heartbeat", body("intervalMs" to JsonPrimitive(ms))) }
 suspend fun AdminClient.saveGrants(count: Boolean) { put("/api/admin/settings/grants", body("countTowardsLimits" to JsonPrimitive(count))) }
+suspend fun AdminClient.savePlayStore(whileDocked: Boolean) { put("/api/admin/settings/play-store", body("whileDocked" to JsonPrimitive(whileDocked))) }
 suspend fun AdminClient.saveQuickEnabled(on: Boolean) { put("/api/admin/settings/quick-sign-in", body("enabled" to JsonPrimitive(on))) }
 suspend fun AdminClient.saveQuick(patch: JsonObject) { put("/api/admin/settings/quick-sign-in", patch) }
 suspend fun AdminClient.clearQuick() { delete("/api/admin/settings/quick-sign-in") }

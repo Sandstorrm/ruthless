@@ -3,6 +3,8 @@ package me.sandstorm.ruthless.admin.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
@@ -10,11 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -75,15 +79,42 @@ fun <T> ExConnectedChoice(
             ToggleButton(
                 checked = option == selected,
                 onCheckedChange = { if (it) onSelect(option) },
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                modifier = Modifier.weight(1f).heightIn(min = if (glyph != null) 72.dp else 56.dp),
                 enabled = enabled,
-                icon = glyph?.let { g -> { Icon(g, contentDescription = null, Modifier.size(ToggleButtonDefaults.IconSize)) } },
                 shapes = shapes,
+                // A step above the panels and sheets the group sits on, so the unlit buttons still read as buttons.
+                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
             ) {
-                Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLargeEmphasized)
+                // The icon sits over its label, so whole labels fit three abreast even with a large font.
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (glyph != null) Icon(glyph, contentDescription = null, Modifier.size(24.dp))
+                    Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLargeEmphasized)
+                }
             }
         }
     }
+}
+
+/** A filled button in the error colors, for the one thing to do on an error panel. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExErrorButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.defaultMinSize(minHeight = 56.dp),
+        shapes = ButtonDefaults.shapes(),
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+        contentPadding = ButtonDefaults.contentPaddingFor(56.dp),
+        content = content,
+    )
+}
+
+/** The morphing loading indicator, held still when screenshots need a still screen ([MotionOverride]). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExSpinner(modifier: Modifier = Modifier) {
+    if (MotionOverride.still) LoadingIndicator(progress = { 0.5f }, modifier = modifier) else LoadingIndicator(modifier)
 }
 
 /** The color that reads on a tone's [accent] (the accent is the stronger color of the family, so it needs the "on" color of that family). */

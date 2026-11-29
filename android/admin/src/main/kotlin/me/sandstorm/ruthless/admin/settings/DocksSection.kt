@@ -1,37 +1,32 @@
 package me.sandstorm.ruthless.admin.settings
 
 import android.content.ClipData
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
+import me.sandstorm.ruthless.admin.ui.ExSpinner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import java.text.DateFormat
@@ -56,19 +53,25 @@ import me.sandstorm.ruthless.admin.net.AdminApiException
 import me.sandstorm.ruthless.admin.net.AdminClient
 import me.sandstorm.ruthless.admin.net.AdminJson
 import me.sandstorm.ruthless.admin.ui.ConfirmDialog
+import me.sandstorm.ruthless.admin.ui.ExButton
+import me.sandstorm.ruthless.admin.ui.ExErrorTonalButton
+import me.sandstorm.ruthless.admin.ui.ExStrongBadge
+import me.sandstorm.ruthless.admin.ui.ExTonalButton
 import me.sandstorm.ruthless.admin.ui.LoadState
 import me.sandstorm.ruthless.admin.ui.LocalAdmin
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
+import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.rememberClient
 
 /**
- * Settings > Docks: the paired Docks and how to add one. Their tablets are on Home. Each Dock is an item of a connected list:
- * its name, `Dock v27 · linux`, chips (Removing, Out of date, Online) and the buttons it allows (Update, Remove or Remove now).
+ * Settings > Docks: the paired Docks and how to add one. Their tablets are on Home. Each Dock is a card of its own:
+ * its name, version in big type and platform, chips (Removing, Out of date, Online) and the buttons it allows (Update,
+ * Remove or Remove now).
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun DocksGroup(docks: LoadState<DocksDto>, serverUrlSet: Boolean, nav: AdminNav, onChanged: () -> Unit, onRetry: () -> Unit) {
+fun DocksGroup(docks: LoadState<DocksDto>, serverUrlSet: Boolean, nav: AdminNav, onChanged: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val app = LocalAdmin.current
     val client = rememberClient()
     val snack = LocalSnackbar.current
@@ -78,68 +81,45 @@ fun DocksGroup(docks: LoadState<DocksDto>, serverUrlSet: Boolean, nav: AdminNav,
     var updating by remember { mutableStateOf(setOf<String>()) }
     val ready = (docks as? LoadState.Ready)?.value
 
-    ConnectedGroup {
-        row {
-            RowText(
-                "Paired Docks",
-                "Computers with ADB access to the tablets, usually the one that charges them overnight. A Dock finds tablets that are plugged in and sets up new ones." +
-                    if (serverUrlSet) "" else " Set the Server URL before adding one.",
-            )
-            FilledTonalButton(onClick = { adding = true }, enabled = serverUrlSet && ready != null) {
-                Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(18.dp))
-                Text("Add a Dock", Modifier.padding(start = 8.dp))
+    SettingsSection("Docks", Icons.Filled.Computer, Tone.Tertiary, modifier) {
+        ConnectedGroup {
+            row {
+                RowText(
+                    "Paired Docks",
+                    "Computers with ADB access to the tablets, usually the one that charges them overnight. A Dock finds tablets that are plugged in and sets up new ones." +
+                        if (serverUrlSet) "" else " Set the Server URL before adding one.",
+                )
+                ExButton(onClick = { adding = true }, enabled = serverUrlSet && ready != null, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(24.dp))
+                    Text("Add a Dock", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMediumEmphasized)
+                }
             }
         }
         when (docks) {
-            LoadState.Loading -> row { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) } }
-            is LoadState.Failed -> row(onClick = onRetry) {
-                Text("Could not load the Docks", style = MaterialTheme.typography.titleMedium)
-                Text("${docks.message}. Tap to try again.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LoadState.Loading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { ExSpinner() }
+            is LoadState.Failed -> ConnectedGroup {
+                row(onClick = onRetry) { RowText("Could not load the Docks", "${docks.message}. Tap to try again.") }
             }
             is LoadState.Ready -> {
-                if (docks.value.docks.isEmpty()) row { Text("No Docks yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                for (d in docks.value.docks) row {
-                    val outdated = DockRules.outdated(d, docks.value.serverVersion)
-                    val removingNow = d.removalRequestedAt != null
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Surface(Modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Computer, contentDescription = null, Modifier.size(22.dp)) }
-                        }
-                        androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(d.name, style = MaterialTheme.typography.titleMedium)
-                            val meta = DockRules.meta(d)
-                            if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (outdated && !d.canSelfManage) Text("Too old to update from here. Update it by hand once.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (removingNow) StatusChip("Removing", ChipTone.Warn)
-                                if (outdated) StatusChip("Out of date", ChipTone.Warn)
-                                StatusChip(if (d.online) "Online" else "Offline", if (d.online) ChipTone.Good else ChipTone.Neutral)
-                            }
-                            if (!d.online) Text("Last seen ${DockRules.ago(d.lastSeenAt, System.currentTimeMillis())}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (removingNow) Text("Waiting for the Dock to remove itself.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        // The panel's buttons: Update when it is out of date, online and can update itself; Remove / Revoke, or Remove now once asked.
-                        androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (outdated && d.canSelfManage && d.online && !removingNow && d.version != null) {
-                                val busy = d.id in updating
-                                FilledTonalButton(enabled = !busy, onClick = {
-                                    updating = updating + d.id
-                                    app.scope.launch {
-                                        val message = updateDock(client, d, docks.value.serverVersion)
-                                        updating = updating - d.id
-                                        onChanged()
-                                        snack.showSnackbar(message)
-                                    }
-                                }) {
-                                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.Download, contentDescription = null, Modifier.size(18.dp))
-                                    Text("Update", Modifier.padding(start = 8.dp))
+                if (docks.value.docks.isEmpty()) ConnectedGroup { row { RowText("No Docks yet.", "Use Add a Dock.") } }
+                for (d in docks.value.docks) {
+                    androidx.compose.runtime.key(d.id) {
+                        DockCard(
+                            d,
+                            serverVersion = docks.value.serverVersion,
+                            busy = d.id in updating,
+                            onUpdate = {
+                                updating = updating + d.id
+                                app.scope.launch {
+                                    val message = updateDock(client, d, docks.value.serverVersion)
+                                    updating = updating - d.id
+                                    onChanged()
+                                    snack.showSnackbar(message)
                                 }
-                            }
-                            if (removingNow) TextButton(onClick = { forgetting = d }) { Text("Remove now", color = MaterialTheme.colorScheme.error) }
-                            else IconButton(onClick = { removing = d }) {
-                                Icon(Icons.Filled.LinkOff, contentDescription = "${if (d.canSelfManage) "Remove" else "Revoke"} ${d.name}", tint = MaterialTheme.colorScheme.error)
-                            }
-                        }
+                            },
+                            onRemove = { removing = d },
+                            onForget = { forgetting = d },
+                        )
                     }
                 }
             }
@@ -147,7 +127,7 @@ fun DocksGroup(docks: LoadState<DocksDto>, serverUrlSet: Boolean, nav: AdminNav,
     }
 
     if (adding) {
-        AddDockDialog(
+        AddDockSheet(
             known = ready?.docks?.map { it.id }.orEmpty().toSet(),
             nav = nav,
             onDismiss = { adding = false },
@@ -186,6 +166,48 @@ fun DocksGroup(docks: LoadState<DocksDto>, serverUrlSet: Boolean, nav: AdminNav,
                 }
             },
         )
+    }
+}
+
+/** One Dock: a badge that turns while it is online, its name and version in big type, status chips, and what can be done. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DockCard(d: DockDto, serverVersion: Int, busy: Boolean, onUpdate: () -> Unit, onRemove: () -> Unit, onForget: () -> Unit) {
+    val outdated = DockRules.outdated(d, serverVersion)
+    val removingNow = d.removalRequestedAt != null
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = rowColor(), contentColor = scheme.onSurface) {
+        Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                ExStrongBadge("dock ${d.id}", if (d.online) Tone.Tertiary else Tone.Neutral, size = 64.dp, spin = d.online) {
+                    Icon(Icons.Filled.Computer, contentDescription = null, Modifier.size(30.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(d.name, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold)
+                    d.platform?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
+                }
+            }
+            d.version?.let { Text("Dock v$it", style = MaterialTheme.typography.displaySmallEmphasized, fontWeight = FontWeight.Bold, color = scheme.tertiary) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusChip(if (d.online) "Online" else "Offline", if (d.online) ChipTone.Good else ChipTone.Neutral)
+                if (outdated) StatusChip("Out of date", ChipTone.Warn)
+                if (removingNow) StatusChip("Removing", ChipTone.Warn)
+            }
+            if (!d.online) Text("Last seen ${DockRules.ago(d.lastSeenAt, System.currentTimeMillis())}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            if (outdated && !d.canSelfManage) Text("Too old to update from here. Update it by hand once.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            if (removingNow) Text("Waiting for the Dock to remove itself.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            // The panel's buttons: Update when it is out of date, online and can update itself; Remove / Revoke, or Remove now once asked.
+            if (outdated && d.canSelfManage && d.online && !removingNow && d.version != null) {
+                ExButton(enabled = !busy, onClick = onUpdate, modifier = Modifier.fillMaxWidth()) {
+                    if (busy) ExSpinner(Modifier.size(28.dp)) else Icon(Icons.Filled.Download, contentDescription = null, Modifier.size(24.dp))
+                    Text("Update", Modifier.padding(start = 8.dp))
+                }
+            }
+            ExErrorTonalButton(onClick = if (removingNow) onForget else onRemove, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.LinkOff, contentDescription = null, Modifier.size(24.dp))
+                Text(if (removingNow) "Remove now" else if (d.canSelfManage) "Remove" else "Revoke", Modifier.padding(start = 8.dp))
+            }
+        }
     }
 }
 
@@ -233,10 +255,10 @@ private enum class DockMode(val label: String, val text: String) {
     Install("Install", "Keeps the Dock in ~/.local/share/ruthless-dock and starts it on boot as a systemd service (asks for sudo). Linux with systemd only."),
 }
 
-/** Makes a one-time code and the two commands that carry it. The Dock that uses one shows up in the list and the dialog says so. */
+/** Makes a one-time code and the two commands that carry it. The Dock that uses one shows up in the list and the sheet says so. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AddDockDialog(known: Set<String>, nav: AdminNav, onDismiss: () -> Unit, onPaired: () -> Unit) {
+private fun AddDockSheet(known: Set<String>, nav: AdminNav, onDismiss: () -> Unit, onPaired: () -> Unit) {
     val client = rememberClient()
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -275,66 +297,70 @@ private fun AddDockDialog(known: Set<String>, nav: AdminNav, onDismiss: () -> Un
     }
 
     val current = code
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add a Dock") },
-        text = {
-            androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when {
-                    paired -> {
-                        Text("The Dock is paired.", style = MaterialTheme.typography.bodyLarge)
-                        Text("Tablets plugged into its computer show up on Home, where you can set them up.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
-                    current == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        LoadingIndicator(Modifier.size(32.dp))
-                        Text("Making a code...")
-                    }
-                    else -> {
-                        Text(
-                            "Paste one command into a terminal on the computer that will hold the tablets' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Choice(DockMode.entries, mode, { it.label }, { mode = it })
-                        Text(mode.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                            SelectionContainer {
-                                Text(if (mode == DockMode.Run) current.run else current.install, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                            }
-                        }
-                        Text(
-                            "One use. The code expires ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(current.expiresAt))}. It will not be shown again.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (note != null) Text(note!!, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Text("Waiting for the Dock to pair. This closes when it does.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
+    SettingsSheet(
+        title = "Add a Dock",
+        icon = Icons.Filled.Computer,
+        onDismiss = onDismiss,
+        actions = {
             when {
-                paired -> Button(onClick = { onDismiss(); nav.tab(Route.Home) }) { Text("Go to Home") }
-                current != null -> Button(onClick = {
-                    scope.launch {
-                        val text = if (mode == DockMode.Run) current.run else current.install
-                        val copied = try {
-                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Dock command", text)))
-                            true
-                        } catch (_: Exception) {
-                            false
+                paired -> ExButton(onClick = { onDismiss(); nav.tab(Route.Home) }, modifier = Modifier.fillMaxWidth()) { Text("Go to Home") }
+                current != null -> ExButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        scope.launch {
+                            val text = if (mode == DockMode.Run) current.run else current.install
+                            val copied = try {
+                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Dock command", text)))
+                                true
+                            } catch (_: Exception) {
+                                false
+                            }
+                            note = if (copied) "Command copied." else "Could not copy. Select the command and copy it by hand."
                         }
-                        note = if (copied) "Command copied." else "Could not copy. Select the command and copy it by hand."
-                    }
-                }) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = null, Modifier.size(18.dp))
-                    Text("Copy", Modifier.padding(start = 8.dp))
+                    },
+                ) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = null, Modifier.size(24.dp))
+                    Text("Copy", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMediumEmphasized)
                 }
             }
+            ExTonalButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(if (paired) "Stay here" else if (current != null) "Done" else "Close") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(if (paired) "Stay here" else if (current != null) "Done" else "Close") } },
-    )
+    ) {
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        when {
+            paired -> {
+                Text("The Dock is paired.", style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.primary)
+                Text("Tablets plugged into its computer show up on Home, where you can set them up.", style = MaterialTheme.typography.bodyLarge, color = muted)
+            }
+            error != null -> Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                Text(error!!, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
+            }
+            current == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                ExSpinner()
+                Text("Making a code...", style = MaterialTheme.typography.titleMedium)
+            }
+            else -> {
+                Text(
+                    "Paste one command into a terminal on the computer that will hold the tablets' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
+                    style = MaterialTheme.typography.bodyLarge, color = muted,
+                )
+                Choice(DockMode.entries, mode, { it.label }, { mode = it }, icon = { if (it == DockMode.Run) Icons.Filled.PlayArrow else Icons.Filled.SaveAlt })
+                Text(mode.text, style = MaterialTheme.typography.bodyMedium, color = muted)
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                    SelectionContainer {
+                        Text(if (mode == DockMode.Run) current.run else current.install, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
+                    }
+                }
+                Text(
+                    "One use. The code expires ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(current.expiresAt))}. It will not be shown again.",
+                    style = MaterialTheme.typography.bodyMedium, color = muted,
+                )
+                note?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ExSpinner(Modifier.size(32.dp))
+                    Text("Waiting for the Dock to pair. This closes when it does.", style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
 }
