@@ -1,30 +1,22 @@
 package me.sandstorm.ruthless.admin.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.TabletAndroid
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,12 +24,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -51,6 +45,18 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.sandstorm.ruthless.admin.net.AdminJson
+import me.sandstorm.ruthless.admin.ui.ExButton
+import me.sandstorm.ruthless.admin.ui.ExChoiceList
+import me.sandstorm.ruthless.admin.ui.ExChoiceRow
+import me.sandstorm.ruthless.admin.ui.ExSheet
+import me.sandstorm.ruthless.admin.ui.ExSheetTitle
+import me.sandstorm.ruthless.admin.ui.ExSoftField
+import me.sandstorm.ruthless.admin.ui.ExTonalButton
+import me.sandstorm.ruthless.admin.ui.ShapeAvatar
+import me.sandstorm.ruthless.admin.ui.ShapeBadge
+import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.container
+import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.rememberClient
 
 private sealed interface Phase {
@@ -64,7 +70,7 @@ private sealed interface Phase {
  * device; queues the setup (or, for a tablet whose Guard is already Device Owner, the pairing) and follows it to the end.
  * Shown while [target] is not null. [onChanged] runs when a setup finished so Home reads the new device.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SetupDialog(target: TabletCard?, users: List<UserChoice>, onClose: () -> Unit, onChanged: () -> Unit) {
     if (target == null) return
@@ -142,77 +148,82 @@ fun SetupDialog(target: TabletCard?, users: List<UserChoice>, onClose: () -> Uni
     }
 
     val title = "${if (pairing) "Pair" else "Set up"} ${target.displayName}"
-    AlertDialog(
-        onDismissRequest = { if (phase !is Phase.Working) onClose() },
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (val p = phase) {
-                    is Phase.Working -> {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text(progress.ifEmpty { "Waiting for the Dock..." }, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    ExSheet(onDismiss = onClose, dismissable = phase !is Phase.Working) { close ->
+        ExSheetTitle(title, Tone.Tertiary) { Icon(Icons.Filled.TabletAndroid, contentDescription = null, Modifier.size(32.dp), tint = Tone.Tertiary.onContainer()) }
+        when (val p = phase) {
+            is Phase.Working -> {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Tone.Primary.container()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    Text(
+                        progress.ifEmpty { "Waiting for the Dock..." }, style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.Bold, color = Tone.Primary.onContainer(),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                }
+                Muted(if (pairing) "The Dock pairs the Guard with the User. Keep the tablet plugged in." else "The Dock installs the Guard, makes it Device Owner and pairs it. Keep the tablet plugged in. This takes a minute or two.")
+            }
+            is Phase.Failed -> {
+                ErrorBlock(p.detail)
+                ExButton(onClick = { phase = Phase.Form }, Modifier.fillMaxWidth()) { Text("Try again", style = MaterialTheme.typography.titleMedium) }
+                ExTonalButton(onClick = close, Modifier.fillMaxWidth()) { Text("Close") }
+            }
+            Phase.Form -> {
+                Muted(
+                    if (pairing) "The Guard is already on this tablet. The Dock pairs it with the User you choose, who then gets their policy."
+                    else "The Dock installs the Guard on this tablet, makes it Device Owner and pairs it with the User you choose, who then gets their policy.",
+                )
+                ExSoftField(
+                    value = deviceName, onValueChange = { deviceName = it.take(100) }, label = "Device name",
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                )
+                val options = users.map { it.id to it.name } + if (pairing) emptyList() else listOf("" to "New User...")
+                if (options.isNotEmpty()) {
+                    SheetLabel("User")
+                    ExChoiceList(options, selected = { it.first == userId }, label = { it.second }, onSelect = { userId = it.first; replace = false }) { (id, name) ->
+                        if (id.isEmpty()) {
+                            ShapeBadge("new-user", Tone.Secondary, size = 40.dp) { Icon(Icons.Filled.PersonAdd, contentDescription = null, tint = Tone.Secondary.onContainer()) }
+                        } else {
+                            ShapeAvatar(name, size = 40.dp)
                         }
-                        Muted(if (pairing) "The Dock pairs the Guard with the User. Keep the tablet plugged in." else "The Dock installs the Guard, makes it Device Owner and pairs it. Keep the tablet plugged in. This takes a minute or two.")
-                    }
-                    is Phase.Failed -> Text(p.detail, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
-                    Phase.Form -> {
-                        Muted(
-                            if (pairing) "The Guard is already on this tablet. The Dock pairs it with the User you choose, who then gets their policy."
-                            else "The Dock installs the Guard on this tablet, makes it Device Owner and pairs it with the User you choose, who then gets their policy.",
-                        )
-                        OutlinedTextField(
-                            value = deviceName, onValueChange = { deviceName = it.take(100) }, label = { Text("Device name") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                        )
-                        val options = users.map { it.id to it.name } + if (pairing) emptyList() else listOf("" to "New User...")
-                        var open by remember { mutableStateOf(false) }
-                        ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
-                            OutlinedTextField(
-                                value = options.firstOrNull { it.first == userId }?.second ?: "", onValueChange = {}, readOnly = true, singleLine = true, label = { Text("User") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                            )
-                            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                                for ((id, label) in options) {
-                                    DropdownMenuItem(text = { Text(label) }, onClick = { userId = id; replace = false; open = false })
-                                }
-                            }
-                        }
-                        if (isNew) {
-                            OutlinedTextField(
-                                value = newName, onValueChange = { newName = it.take(100) }, label = { Text("New User's name") }, singleLine = true,
-                                modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                            )
-                        }
-                        if (existing.isNotEmpty() && !pairing) {
-                            Muted("${user?.name} already has ${existing.joinToString(", ") { it.second }}.")
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = "Existing devices" }) {
-                                SegmentedButton(selected = replace, onClick = { replace = true }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Replace it") }
-                                SegmentedButton(selected = !replace, onClick = { replace = false }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Add as another") }
-                            }
-                            if (replace) Muted("The old device is asked to remove its Guard once this one has paired. Its logs stay.")
-                        }
-                        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
                     }
                 }
-            }
-        },
-        confirmButton = {
-            when (phase) {
-                is Phase.Working -> {}
-                is Phase.Failed -> Button(onClick = { phase = Phase.Form }) { Text("Try again") }
-                Phase.Form -> Button(onClick = ::submit, enabled = !busy) {
-                    if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                    Text(if (pairing) "Pair device" else "Set up device", Modifier.padding(start = if (busy) 8.dp else 0.dp))
+                if (isNew) {
+                    ExSoftField(
+                        value = newName, onValueChange = { newName = it.take(100) }, label = "New User's name",
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    )
                 }
+                if (existing.isNotEmpty() && !pairing) {
+                    Muted("${user?.name} already has ${existing.joinToString(", ") { it.second }}.")
+                    ExChoiceRow(listOf("Replace it", "Add as another"), if (replace) 0 else 1, onSelect = { replace = it == 0 }, Modifier.semantics { contentDescription = "Existing devices" })
+                    if (replace) Muted("The old device is asked to remove its Guard once this one has paired. Its logs stay.")
+                }
+                if (error.isNotEmpty()) ErrorBlock(error)
+                ExButton(onClick = ::submit, Modifier.fillMaxWidth(), enabled = !busy) {
+                    if (busy) LoadingIndicator(Modifier.size(28.dp))
+                    Text(if (pairing) "Pair device" else "Set up device", Modifier.padding(start = if (busy) 8.dp else 0.dp), style = MaterialTheme.typography.titleMedium)
+                }
+                ExTonalButton(onClick = close, Modifier.fillMaxWidth()) { Text("Cancel") }
             }
-        },
-        dismissButton = {
-            if (phase !is Phase.Working) TextButton(onClick = onClose) { Text(if (phase is Phase.Failed) "Close" else "Cancel") }
-        },
+        }
+    }
+}
+
+/** A failure in its own error-colored block. */
+@Composable
+private fun ErrorBlock(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(20.dp)
+            .semantics { liveRegion = LiveRegionMode.Assertive },
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Muted(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SheetLabel(text: String) = Text(text, style = MaterialTheme.typography.titleMediumEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp).semantics { heading() })
+
+@Composable
+private fun Muted(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

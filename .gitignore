@@ -22,3 +22,6 @@ local.properties
 .env
 .env.*
 .kotlin-gen/
+
+# Kotlin compiler session files
+.kotlin/

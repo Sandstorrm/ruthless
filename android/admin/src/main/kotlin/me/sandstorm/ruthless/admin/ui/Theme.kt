@@ -2,7 +2,10 @@ package me.sandstorm.ruthless.admin.ui
 
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -48,7 +51,7 @@ fun AdminTheme(mode: ThemeMode = ThemeMode.System, content: @Composable () -> Un
         }
     }
     MaterialExpressiveTheme(
-        colorScheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context),
+        colorScheme = if (dark) dynamicDarkColorScheme(context).calmed() else dynamicLightColorScheme(context),
         motionScheme = MotionScheme.expressive(),
         shapes = androidx.compose.material3.Shapes(
             extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp), small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
@@ -58,3 +61,11 @@ fun AdminTheme(mode: ThemeMode = ThemeMode.System, content: @Composable () -> Un
         content = content,
     )
 }
+
+/**
+ * Some wallpaper palettes (seen on One UI) give a pale tertiary container in dark mode, which glares as a large block. Such a
+ * one is mixed into the surface, and its text takes the pale color instead.
+ */
+private fun ColorScheme.calmed(): ColorScheme =
+    if (tertiaryContainer.luminance() < 0.4f) this
+    else copy(tertiaryContainer = lerp(surface, tertiaryContainer, 0.28f), onTertiaryContainer = tertiaryContainer)

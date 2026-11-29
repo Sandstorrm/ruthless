@@ -1,9 +1,15 @@
 package me.sandstorm.ruthless.admin.pairing
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,15 +18,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,9 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import java.io.IOException
@@ -41,21 +45,30 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import me.sandstorm.ruthless.admin.device.DEVICE_KINDS
 import me.sandstorm.ruthless.admin.device.StartedCommand
+import me.sandstorm.ruthless.admin.device.DeviceKindPicker
 import me.sandstorm.ruthless.admin.device.awaitCommand
-import me.sandstorm.ruthless.admin.device.deviceIcon
-import me.sandstorm.ruthless.admin.device.deviceKindLabel
 import me.sandstorm.ruthless.admin.net.AdminApiException
 import me.sandstorm.ruthless.admin.net.AdminJson
 import me.sandstorm.ruthless.admin.ui.DialogFrame
+import me.sandstorm.ruthless.admin.ui.ExButton
+import me.sandstorm.ruthless.admin.ui.ExTextButton
+import me.sandstorm.ruthless.admin.ui.HeroBackdrop
 import me.sandstorm.ruthless.admin.ui.LocalAdmin
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
+import me.sandstorm.ruthless.admin.ui.PairedCelebration
+import me.sandstorm.ruthless.admin.ui.SoftTextField
+import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.accent
+import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.rememberClient
 import me.sandstorm.ruthless.admin.ui.rememberToast
 
 private enum class Stage { Form, Dock, Token }
+
+/** How long the "Paired" picture stays before the sheet closes itself. */
+private const val CELEBRATE_MS = 1_800L
 
 /** The pairing token is waiting; the Dock is busy with a tablet. */
 internal data class Working(val serial: String, val dockId: String, val commandId: String, val kind: String)
@@ -80,7 +93,7 @@ private val SETUP_ERRORS = mapOf(
  * is read every 2 seconds, and when the new device appears this runs [onPaired] (so the caller reloads), says so in a
  * snackbar and calls [onDismiss].
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPaired: () -> Unit) {
     val app = LocalAdmin.current
@@ -105,6 +118,19 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
     var docks by remember { mutableStateOf<List<DockInfo>>(emptyList()) }
     var working by remember { mutableStateOf<Working?>(null) }
     var failure by remember { mutableStateOf<Pair<String, String>?>(null) }
+    /** Set once the device has paired: what to say while the celebration shows. */
+    var paired by remember { mutableStateOf<String?>(null) }
+
+    /** Shows the celebration for a moment, then closes and says [message] in the app's snackbar (also if closed early). */
+    suspend fun celebrate(message: String) {
+        paired = message
+        try {
+            delay(CELEBRATE_MS)
+        } finally {
+            onDismiss()
+            app.scope.launch { outer.showSnackbar(message) }
+        }
+    }
 
     // Pairing by hand is the way when no Dock is looking, and the fallback when one is.
     val dockOnline = docks.any { it.online }
@@ -158,8 +184,7 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
             }
             if (added != null) {
                 onPaired()
-                onDismiss()
-                app.scope.launch { outer.showSnackbar("${added.name} paired.") }
+                celebrate("${added.name} paired.")
                 return@LaunchedEffect
             }
         }
@@ -186,15 +211,17 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
     LaunchedEffect(working) {
         val w = working ?: return@LaunchedEffect
         val c = client.awaitCommand("/api/admin/docks/${w.dockId}/commands", w.commandId, tries = Int.MAX_VALUE, everyMs = 1500)
+        if (w.kind == "pair" && c?.status == "done") {
+            // `working` stays set: clearing it would restart this effect and cut the celebration short.
+            onPaired()
+            celebrate("Paired. The Guard is connecting.")
+            return@LaunchedEffect
+        }
         working = null
         if (c == null || c.status != "done") {
             failure = w.serial to (c?.detail ?: if (c?.status == "expired") "The Dock did not pick it up in time." else "The Dock could not do it.")
-        } else if (w.kind == "install") {
-            toast("Guard installed. Pair it next.")
         } else {
-            onPaired()
-            onDismiss()
-            app.scope.launch { outer.showSnackbar("Paired. The Guard is connecting.") }
+            toast("Guard installed. Pair it next.")
         }
     }
 
@@ -258,12 +285,28 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
         }
     }
 
+    // The steps shown in the header: naming, the Dock's tablets (only with a Dock looking), and the codes.
+    val steps = if (wantsQr && dockOnline) 3 else 2
+    val step = when (stage) {
+        Stage.Form -> 1
+        Stage.Dock -> 2
+        Stage.Token -> steps
+    }
+
     DialogFrame(onDismiss = onDismiss, snackbar = host) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column {
-                Text(if (stage == Stage.Token && token != null) "Pairing token" else "Pair a device", style = MaterialTheme.typography.headlineSmall)
-                Text("For $userName", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            val done = paired
+            if (done != null) {
+                PairedCelebration(done)
+                return@Column
             }
+            StepHeader(
+                title = if (stage == Stage.Token && token != null) "Pairing token" else "Pair a device",
+                userName = userName, step = step, steps = steps,
+            )
             when {
                 stage == Stage.Dock -> DockStage(
                     tablets = unpairedTablets(docks), working = working, failure = failure, busy = busy, error = error,
@@ -280,37 +323,60 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
                 else -> {
                     val focus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { focus.requestFocus() }
-                    OutlinedTextField(
+                    SoftTextField(
                         value = name,
                         onValueChange = { name = it.take(100) },
-                        label = { Text("Device name") },
-                        singleLine = true,
+                        label = "Device name",
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false),
                         keyboardActions = KeyboardActions(onNext = { next() }),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        modifier = Modifier.focusRequester(focus),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Device kind", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            DEVICE_KINDS.forEach { k ->
-                                FilterChip(
-                                    selected = icon == k,
-                                    onClick = { icon = k },
-                                    label = { Text(deviceKindLabel(k)) },
-                                    leadingIcon = { Icon(deviceIcon(k), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                )
-                            }
+                        Text("Device kind", style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(horizontal = 8.dp))
+                        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            DeviceKindPicker(icon, { icon = it }, Modifier.padding(8.dp))
                         }
                     }
-                    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDismiss) { Text("Cancel") }
-                        Button(onClick = { next() }, enabled = !busy && name.isNotBlank(), modifier = Modifier.padding(start = 8.dp)) {
-                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text(if (wantsQr && dockOnline) "Next" else "Make token", Modifier.padding(start = if (busy) 8.dp else 0.dp))
-                        }
-                    }
+                    if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 8.dp))
                 }
+            }
+        }
+        // The form's buttons stay put under the scrolling part, so they are in reach with the keyboard up.
+        if (paired == null && stage == Stage.Form) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ExTextButton(onClick = onDismiss) { Text("Cancel") }
+                ExButton(onClick = { next() }, enabled = !busy && name.isNotBlank(), modifier = Modifier.weight(1f)) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(if (wantsQr && dockOnline) "Next" else "Make token", style = MaterialTheme.typography.titleMediumEmphasized)
+                }
+            }
+        }
+    }
+}
+
+/** The sheet's header: the title big on the primary color, who it is for, and a bar per step (the current one wide). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun StepHeader(title: String, userName: String, step: Int, steps: Int) {
+    val tone = Tone.Primary
+    HeroBackdrop(tone, Modifier.fillMaxWidth(), corner = 36.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column {
+                Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, color = tone.onContainer())
+                Text("For $userName", style = MaterialTheme.typography.titleMedium, color = tone.onContainer().copy(alpha = 0.8f))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (i in 1..steps) {
+                    val width by animateDpAsState(if (i == step) 48.dp else 16.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "step")
+                    Box(Modifier.width(width.coerceAtLeast(0.dp)).height(8.dp).clip(CircleShape).background(if (i <= step) tone.accent() else tone.onContainer().copy(alpha = 0.25f)))
+                }
+                Text("Step $step of $steps", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLargeEmphasized, color = tone.onContainer().copy(alpha = 0.8f))
             }
         }
     }

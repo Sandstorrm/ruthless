@@ -2,27 +2,29 @@ package me.sandstorm.ruthless.admin.device
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,17 +35,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import me.sandstorm.ruthless.admin.net.AdminJson
+import me.sandstorm.ruthless.admin.ui.ConnectedChoice
 import me.sandstorm.ruthless.admin.ui.DialogFrame
+import me.sandstorm.ruthless.admin.ui.ExButton
+import me.sandstorm.ruthless.admin.ui.ExTextButton
+import me.sandstorm.ruthless.admin.ui.HeroBackdrop
 import me.sandstorm.ruthless.admin.ui.LocalAdmin
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
+import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.rememberClient
 import me.sandstorm.ruthless.admin.ui.rememberToast
@@ -51,14 +57,15 @@ import me.sandstorm.ruthless.admin.ui.rememberToast
 private enum class SaveState { Idle, Saving, Error, Saved }
 
 /**
- * What opens when a device tile is tapped. A header says which device it is and how it is doing. An online device has two
- * tabs: Live (the app in front, a screenshot while watching, find it, Quick sign in) and Settings (name, type, which User
- * it belongs to, the Guard, removal). Any other device only has Settings. The body is only composed while the dialog is
- * open, so nothing polls while it is closed.
+ * What opens when a device tile is tapped: a bottom sheet. A header says which device it is and how it is doing. An online
+ * device has two tabs: Live (the app in front, a screenshot while watching, find it, Quick sign in) and Settings (name,
+ * type, which User it belongs to, the Guard, removal). Any other device only has Settings. The body is only composed while
+ * the sheet is open, so nothing polls while it is closed.
  *
  * Name, type and User are edits like those of the policy screen: they change a draft, and the save bar saves or discards
- * them together. Closing the dialog drops them. A dialog covers the app's snackbar, so it has one of its own.
+ * them together. Closing the sheet drops them. A sheet covers the app's snackbar, so it has one of its own.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: () -> Unit) {
     val d = device
@@ -129,24 +136,29 @@ internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: ()
         }
     }
 
+    val heroTone = if (d.online) deviceTone(d) else Tone.Secondary
+
     DialogFrame(onDismiss = onClose, snackbar = host) {
-        Row(Modifier.padding(start = 24.dp, end = 8.dp, top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            DeviceIconBadge(d.icon)
-            Column(Modifier.weight(1f)) {
-                Text(d.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text(deviceDialogFacts(d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") }
-        }
-        DeviceChips(d, Modifier.padding(horizontal = 24.dp), withBattery = true)
-        if (live) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-                listOf("Live", "Settings").forEachIndexed { i, label ->
-                    SegmentedButton(selected = tab == i, onClick = { tab = i }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // The hero: the device on its own shape, big, with its state chips, on the color of that state.
+            HeroBackdrop(heroTone, Modifier.fillMaxWidth(), corner = 36.dp) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        DeviceIconBadge(d, size = 80.dp, onHero = true)
+                        Box(Modifier.weight(1f))
+                        IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = heroTone.onContainer()) }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(d.name, style = MaterialTheme.typography.headlineMediumEmphasized, color = heroTone.onContainer())
+                        Text(deviceDialogFacts(d).replace(" · ", "\u00a0· "), style = MaterialTheme.typography.bodyMedium, color = heroTone.onContainer().copy(alpha = 0.8f))
+                    }
+                    DeviceChips(d, withBattery = true)
                 }
             }
-        }
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
+            if (live) ConnectedChoice(listOf("Live", "Settings"), tab, { tab = it })
             if (showLive) {
                 LiveSection(d.id, d.name, canScreenshot = "screenshot" in d.features, docked = d.docked, signIn = signIn, say = toast)
             } else {
@@ -165,25 +177,35 @@ internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: ()
                 )
             }
         }
-        AnimatedVisibility(dirty || state == SaveState.Saving || state == SaveState.Error, enter = expandVertically(), exit = shrinkVertically()) {
+        val motion = MaterialTheme.motionScheme
+        AnimatedVisibility(
+            dirty || state == SaveState.Saving || state == SaveState.Error,
+            enter = expandVertically(motion.defaultSpatialSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.85f) + fadeIn(motion.defaultEffectsSpec()),
+            exit = shrinkVertically(motion.fastSpatialSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.85f) + fadeOut(motion.fastEffectsSpec()),
+        ) {
             SaveBar(saving = state == SaveState.Saving, error = state == SaveState.Error, onDiscard = { draft = DeviceDraft(); state = SaveState.Idle }, onSave = { save() })
         }
     }
 }
 
-/** The unsaved-changes bar of the dialog: Discard and Save. */
+/** The unsaved-changes bar of the sheet: a floating tonal pill that springs in at the bottom, with Discard and Save. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SaveBar(saving: Boolean, error: Boolean, onDiscard: () -> Unit, onSave: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                if (error) "Could not save" else if (saving) "Saving" else "Unsaved changes",
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-            TextButton(onClick = onDiscard, enabled = !saving) { Text("Discard") }
-            Button(onClick = onSave, enabled = !saving) { Text("Save") }
+    val scheme = MaterialTheme.colorScheme
+    val bg = if (error) scheme.errorContainer else scheme.primaryContainer
+    val fg = if (error) scheme.onErrorContainer else scheme.onPrimaryContainer
+    Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(36.dp), color = bg, contentColor = fg, shadowElevation = 6.dp) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (error) "Could not save" else if (saving) "Saving" else "Unsaved changes",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                )
+                ExTextButton(onClick = onDiscard, enabled = !saving) { Text("Discard", color = fg) }
+                ExButton(onClick = onSave, enabled = !saving) { Text("Save") }
+            }
         }
     }
 }
