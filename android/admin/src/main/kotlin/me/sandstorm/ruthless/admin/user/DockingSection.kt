@@ -1,29 +1,39 @@
 package me.sandstorm.ruthless.admin.user
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import java.text.DateFormat
@@ -33,19 +43,23 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.sandstorm.ruthless.admin.device.DeviceCard
 import me.sandstorm.ruthless.admin.device.DeviceRow
+import me.sandstorm.ruthless.admin.ui.ExpressiveCard
+import me.sandstorm.ruthless.admin.ui.GroupGap
+import me.sandstorm.ruthless.admin.ui.GroupItem
 import me.sandstorm.ruthless.admin.ui.LoadState
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
+import me.sandstorm.ruthless.admin.ui.SectionTitle
+import me.sandstorm.ruthless.admin.ui.ShapeBadge
+import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.rememberClient
 import me.sandstorm.ruthless.admin.ui.rememberLoader
+import me.sandstorm.ruthless.admin.ui.springIn
 
 /** The User's devices, set by [UserScreen] so the docking section does not fetch them a second time. */
 internal val LocalUserDevices = compositionLocalOf<UserDevices?> { null }
 
 /** The User's devices as the overview has them, and a way to reload them. */
 internal class UserDevices(val devices: List<DeviceCard>, val reload: () -> Unit)
-
-private val SMALL = 6.dp
-private val LARGE = 28.dp
 
 /** "14 Nov 2026, 21:00", in this phone's own time zone and language, as the panel writes it. */
 internal fun localTime(ts: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ts))
@@ -60,6 +74,7 @@ fun LazyListScope.userDockingSection(userId: String) {
     item(key = "docking-$userId", contentType = "docking") { DockingStatusCard(userId) }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DockingStatusCard(userId: String) {
     val user = LocalUserDevices.current ?: return
@@ -68,30 +83,24 @@ private fun DockingStatusCard(userId: String) {
     val on = (detail.state.value as? LoadState.Ready)?.value?.dockingOn == true
     val reply = (status.state.value as? LoadState.Ready)?.value
     if (!on) return
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Docking", style = MaterialTheme.typography.titleMedium)
+    Column(Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionTitle("Docking")
         if (reply == null) {
             InlineLoaded(status) {}
             return@Column
         }
         val byDevice = reply.devices.filterNotNull().associateBy { it.deviceId }
         val canDock = user.devices.any { "docking" in it.features }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val items = buildList<@Composable (Modifier) -> Unit> {
-                if (!canDock) add { m -> Note("No device of this User reports the docking capability yet. Update its Guard.", m) }
-                if (user.devices.isEmpty()) add { m -> Note("No devices yet.", m) }
-                for (d in user.devices) {
-                    add { m -> DockingDevice(d, byDevice[d.id], user.reload, status.reload, m) }
-                    for (p in byDevice[d.id]?.penalties.orEmpty()) add { m -> PenaltyRow(p, d.name, status.reload, m) }
-                }
-            }
-            items.forEachIndexed { i, content ->
-                val shape = RoundedCornerShape(
-                    topStart = if (i == 0) LARGE else SMALL, topEnd = if (i == 0) LARGE else SMALL,
-                    bottomStart = if (i == items.lastIndex) LARGE else SMALL, bottomEnd = if (i == items.lastIndex) LARGE else SMALL,
-                )
-                Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-                    content(Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+        if (!canDock) Note("No device of this User reports the docking capability yet. Update its Guard.")
+        if (user.devices.isEmpty()) Note("No devices yet.")
+        // Per device: its tile, then one connected group with where it stands, its rule choice and each penalty in force.
+        user.devices.forEachIndexed { index, d ->
+            key(d.id) {
+                val penalties = byDevice[d.id]?.penalties.orEmpty()
+                Column(Modifier.fillMaxWidth().springIn(index), verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+                    DeviceRow(d, onChanged = { user.reload(); status.reload() })
+                    DockingDevice(d, byDevice[d.id], penalties.size + 1, user.reload, status.reload)
+                    penalties.forEachIndexed { i, p -> key(p.id) { PenaltyRow(p, d.name, i + 1, penalties.size + 1, status.reload) } }
                 }
             }
         }
@@ -99,21 +108,33 @@ private fun DockingStatusCard(userId: String) {
 }
 
 @Composable
-private fun Note(text: String, modifier: Modifier) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+private fun Note(text: String) {
+    ExpressiveCard(Modifier.fillMaxWidth()) { Text(text, style = MaterialTheme.typography.bodyLarge) }
 }
 
+/** Where one device stands: docked since (or not), how the last deadline went, and its rule choice. First item of its group. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DockingDevice(device: DeviceCard, status: DockingStatus?, onDeviceChanged: () -> Unit, onDockingChanged: () -> Unit, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DeviceRow(device, onChanged = { onDeviceChanged(); onDockingChanged() })
-        val last = status?.checks?.firstOrNull()
-        val line = buildString {
-            append(if (status?.dockedSince != null) "Docked since ${localTime(status.dockedSince)}" else "Not docked")
-            if (last != null) append(" · Last deadline: ${checkResult(last.result)} (${localTime(last.deadlineAt)})")
+private fun DockingDevice(device: DeviceCard, status: DockingStatus?, count: Int, onDeviceChanged: () -> Unit, onDockingChanged: () -> Unit) {
+    val docked = status?.dockedSince
+    val last = status?.checks?.firstOrNull()
+    GroupItem(0, count) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column {
+                Text(
+                    if (docked != null) "Docked since ${localTime(docked)}" else "Not docked",
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = if (docked != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+                if (last != null) {
+                    Text(
+                        "Last deadline: ${checkResult(last.result)}\n${localTime(last.deadlineAt)}", style = MaterialTheme.typography.bodyMedium,
+                        color = if (last.result == "missed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            DockingChoice(device, onDeviceChanged, onDockingChanged)
         }
-        Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        DockingChoice(device, onDeviceChanged, onDockingChanged)
     }
 }
 
@@ -148,42 +169,56 @@ private fun DockingChoice(device: DeviceCard, onDeviceChanged: () -> Unit, onDoc
         }
     }
 
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Docking", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-            SegmentedButton(selected = shown, onClick = { choose(true) }, enabled = !busy, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Default") }
-            SegmentedButton(selected = !shown, onClick = { choose(false) }, enabled = !busy, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Exempt") }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        listOf(true to "Default", false to "Exempt").forEachIndexed { i, (value, text) ->
+            ToggleButton(
+                checked = shown == value, onCheckedChange = { choose(value) }, enabled = !busy,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
+                shapes = if (i == 0) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                if (shown == value) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                Text(text, style = MaterialTheme.typography.labelLargeEmphasized)
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PenaltyRow(p: DockingPenalty, deviceName: String, onChanged: () -> Unit, modifier: Modifier) {
+private fun PenaltyRow(p: DockingPenalty, deviceName: String, index: Int, count: Int, onChanged: () -> Unit) {
     val client = rememberClient()
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     var busy by remember { mutableStateOf(false) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column {
-            Text(penaltyTitle(p, deviceName), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text("Applies on the day that starts ${p.day}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        OutlinedButton(
-            enabled = !busy,
-            onClick = {
-                scope.launch {
-                    busy = true
-                    try {
-                        client.delete("/api/admin/penalties/${p.id}")
-                        scope.toast(snackbar, "Penalty for $deviceName taken back.")
-                        onChanged()
-                    } catch (e: IOException) {
-                        scope.toast(snackbar, "Could not take the penalty back.")
-                    } finally {
-                        busy = false
-                    }
+    val scheme = MaterialTheme.colorScheme
+    GroupItem(index, count, color = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                ShapeBadge(p.id, Tone.Neutral, size = 48.dp) { Icon(Icons.Filled.Warning, contentDescription = null, tint = scheme.tertiary) }
+                Column(Modifier.weight(1f)) {
+                    Text(penaltyTitle(p, deviceName), style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text("Applies on the day that starts ${p.day}", style = MaterialTheme.typography.bodyMedium)
                 }
-            },
-        ) { Text("Take back") }
+            }
+            Button(
+                enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.buttonColors(containerColor = scheme.onTertiaryContainer, contentColor = scheme.tertiaryContainer),
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            client.delete("/api/admin/penalties/${p.id}")
+                            scope.toast(snackbar, "Penalty for $deviceName taken back.")
+                            onChanged()
+                        } catch (e: IOException) {
+                            scope.toast(snackbar, "Could not take the penalty back.")
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+            ) { Text("Take back", style = MaterialTheme.typography.labelLargeEmphasized) }
+        }
     }
 }
