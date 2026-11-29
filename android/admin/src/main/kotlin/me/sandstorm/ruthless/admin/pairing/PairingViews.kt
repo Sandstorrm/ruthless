@@ -4,9 +4,10 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,20 +16,15 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,10 +33,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import java.text.DateFormat
@@ -50,13 +47,25 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import me.sandstorm.ruthless.admin.device.DeviceIconBadge
+import me.sandstorm.ruthless.admin.device.ChipKind
 import me.sandstorm.ruthless.admin.device.StatusChip
-import me.sandstorm.ruthless.admin.device.Tone
 import me.sandstorm.ruthless.admin.net.AdminApiException
 import me.sandstorm.ruthless.admin.ui.QrCode
+import me.sandstorm.ruthless.admin.ui.ConnectedChoice
+import me.sandstorm.ruthless.admin.ui.ExButton
+import me.sandstorm.ruthless.admin.ui.ExTextButton
+import me.sandstorm.ruthless.admin.ui.ExTonalButton
+import me.sandstorm.ruthless.admin.ui.ExpressiveCard
+import me.sandstorm.ruthless.admin.ui.NoteCard
+import me.sandstorm.ruthless.admin.ui.ShapeSpinner
+import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.WavyWaiting
+import me.sandstorm.ruthless.admin.ui.bounceIn
+import me.sandstorm.ruthless.admin.ui.springIn
 import me.sandstorm.ruthless.admin.ui.rememberClient
 
 /** The "Pairing token" step: the QR codes (once a Server URL is saved), the token itself, Copy and Done. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TokenStage(
     token: PairingToken,
@@ -71,87 +80,86 @@ internal fun TokenStage(
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (wantsQr && serverUrlKnown) {
             if (serverUrl != null) {
                 QrPanel(serverUrl, token.pairingToken, view, onView, setup)
             } else {
-                Text("QR codes need a Server URL. Set it in Settings first; the token below works on its own meanwhile.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                NoteCard(Icons.Filled.Info, "QR codes need a Server URL. Set it in Settings first; the token below works on its own meanwhile.")
             }
         }
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SelectionContainer { Text(token.pairingToken, style = MaterialTheme.typography.bodyLarge, fontFamily = FontFamily.Monospace) }
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp), color = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Token", style = MaterialTheme.typography.titleLargeEmphasized)
+                SelectionContainer { Text(token.pairingToken, style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace) }
                 Text(
                     "One use. Expires ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(token.expiresAt))}. It will not be shown again.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    Text("Waiting for the device to pair. This closes when it does.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ExButton(
+                    onClick = {
+                        scope.launch {
+                            val clip = ClipData.newPlainText("Pairing token", token.pairingToken)
+                            // Keep the token out of the keyboard's clipboard suggestions and the paste preview.
+                            clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                            clipboard.setClipEntry(ClipEntry(clip))
+                            toast("Pairing token copied.")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text("Copy", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMediumEmphasized)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onDone) { Text("Done") }
-            Button(
-                onClick = {
-                    scope.launch {
-                        val clip = ClipData.newPlainText("Pairing token", token.pairingToken)
-                        // Keep the token out of the keyboard's clipboard suggestions and the paste preview.
-                        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-                        clipboard.setClipEntry(ClipEntry(clip))
-                        toast("Pairing token copied.")
-                    }
-                },
-                modifier = Modifier.padding(start = 8.dp),
-            ) {
-                Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Copy", Modifier.padding(start = 8.dp))
+        WavyWaiting("Waiting for the device to pair. This closes when it does.", Modifier.padding(horizontal = 8.dp))
+        ExTonalButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done", style = MaterialTheme.typography.titleMedium) }
+    }
+}
+
+/** The Pair / Guard app / Setup switcher and the code it shows. The code is dark on a white tile in both themes. */
+@Composable
+private fun QrPanel(serverUrl: String, pairingToken: String, view: Int, onView: (Int) -> Unit, setup: SetupCode?) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        ConnectedChoice(listOf("Pair", "Guard app", "Setup"), view, onView)
+        when (view) {
+            0 -> QrTile(view) { QrCode(pairingPayload(serverUrl, pairingToken), contentDescription = "QR code that pairs the device") }
+            1 -> QrTile(view) { QrCode(guardApkUrl(serverUrl), contentDescription = "QR code that downloads the Guard app") }
+            else -> when (setup) {
+                null -> Column(Modifier.padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ShapeSpinner(Modifier.size(72.dp))
+                    Text("Making the setup code.", style = MaterialTheme.typography.titleMedium)
+                }
+                is SetupCode.Failed -> Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+                    Text(setup.message, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(20.dp))
+                }
+                is SetupCode.Ready -> {
+                    QrTile(view) { QrCode(setup.payload, plain = true, contentDescription = "QR code for the Android setup wizard") }
+                    NoteCard(
+                        Icons.Filled.Info,
+                        "For a tablet that has just been factory reset: on the first screen tap the same spot six times, then scan this. It sets up the Guard and pairs it. " +
+                            if (setup.wifi) "It joins the Wi-Fi saved in Settings." else "No Wi-Fi is saved, so connect the tablet by hand when it asks. You can save one in Settings.",
+                    )
+                }
             }
+        }
+        if (isLoopback(serverUrl)) {
+            Text("The Server URL only works on this machine. Tablets can't reach it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 8.dp))
         }
     }
 }
 
-/** The Pair / Guard app / Setup switcher and the code it shows. The code is dark on white in both themes. */
+/** The big rounded white tile a code sits on; it bounces in, and again for each code. */
 @Composable
-private fun QrPanel(serverUrl: String, pairingToken: String, view: Int, onView: (Int) -> Unit, setup: SetupCode?) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf("Pair", "Guard app", "Setup").forEachIndexed { i, label ->
-                    SegmentedButton(selected = view == i, onClick = { onView(i) }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(label, maxLines = 1) }
-                }
-            }
-            when (view) {
-                0 -> QrCode(pairingPayload(serverUrl, pairingToken), contentDescription = "QR code that pairs the device")
-                1 -> QrCode(guardApkUrl(serverUrl), contentDescription = "QR code that downloads the Guard app")
-                else -> when (setup) {
-                    null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text("Making the setup code.", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    is SetupCode.Failed -> Text(setup.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp))
-                    is SetupCode.Ready -> {
-                        QrCode(setup.payload, plain = true, contentDescription = "QR code for the Android setup wizard")
-                        Text(
-                            "For a tablet that has just been factory reset: on the first screen tap the same spot six times, then scan this. It sets up the Guard and pairs it. " +
-                                if (setup.wifi) "It joins the Wi-Fi saved in Settings." else "No Wi-Fi is saved, so connect the tablet by hand when it asks. You can save one in Settings.",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
-                }
-            }
-            if (isLoopback(serverUrl)) {
-                Text("The Server URL only works on this machine. Tablets can't reach it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 12.dp))
-            }
-        }
-    }
+private fun QrTile(view: Int, code: @Composable () -> Unit) {
+    // White in both themes, as the code itself is: a scanner needs dark on light. The long setup code gets less margin.
+    Box(Modifier.bounceIn(view).clip(RoundedCornerShape(44.dp)).background(Color.White).padding(if (view == 2) 4.dp else 20.dp)) { code() }
 }
 
 /** The Dock step: the tablets a Dock sees that no device is paired with, to install the Guard on or pair. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DockStage(
     tablets: List<Tablet>,
@@ -165,30 +173,29 @@ internal fun DockStage(
     onManual: () -> Unit,
     toast: (String) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            Text("Dock is looking for new devices.", style = MaterialTheme.typography.bodyMedium)
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        WavyWaiting("Dock is looking for new devices.", Modifier.padding(horizontal = 8.dp))
         if (tablets.isEmpty()) {
-            Text("Nothing new yet. Plug a tablet into the Dock's computer.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            NoteCard(Icons.Filled.Usb, "Nothing new yet. Plug a tablet into the Dock's computer.")
         }
-        tablets.forEach { t ->
-            UnpairedRow(t, working, failure?.takeIf { it.first == t.serial }?.second, onAsk, onRefreshed, toast)
+        tablets.forEachIndexed { i, t ->
+            Box(Modifier.springIn(i)) {
+                UnpairedRow(t, working, failure?.takeIf { it.first == t.serial }?.second, onAsk, onRefreshed, toast)
+            }
         }
-        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onCancel) { Text("Cancel") }
-            OutlinedButton(onClick = onManual, enabled = !busy && working == null, modifier = Modifier.padding(start = 8.dp)) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text("Pair manually", Modifier.padding(start = if (busy) 8.dp else 0.dp))
+        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            ExTextButton(onClick = onCancel) { Text("Cancel") }
+            ExTonalButton(onClick = onManual, enabled = !busy && working == null, modifier = Modifier.weight(1f)) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text("Pair manually", Modifier.padding(start = if (busy) 8.dp else 0.dp), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
 }
 
 /** A tablet the Dock found that no device is paired with: install the Guard on it, or pair it once the Guard is there. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun UnpairedRow(t: Tablet, working: Working?, failure: String?, onAsk: (String, Tablet) -> Unit, onRefreshed: () -> Unit, toast: (String) -> Unit) {
     val client = rememberClient()
@@ -211,15 +218,13 @@ private fun UnpairedRow(t: Tablet, working: Working?, failure: String?, onAsk: (
         else -> needText(t.need, t.accountTypes)
     }
     val name = t.displayName()
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                DeviceIconBadge("phone")
+    ExpressiveCard(Modifier.fillMaxWidth(), tone = if (action != null) Tone.Secondary else Tone.Neutral) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                DeviceIconBadge("tablet", Tone.Primary, size = 56.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (failure != null) Text(failure, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(name, style = MaterialTheme.typography.titleLargeEmphasized)
+                    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium)
                 }
                 IconButton(
                     enabled = !refreshing,
@@ -244,10 +249,16 @@ private fun UnpairedRow(t: Tablet, working: Working?, failure: String?, onAsk: (
                     if (refreshing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Filled.Refresh, contentDescription = "Refresh $name")
                 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                if (mine || t.need == "busy") StatusChip(if (mine && working.kind == "pair") "Pairing" else "Working", Tone.Warn)
-                if (action != null && !mine && t.need != "busy") {
-                    Button(enabled = working == null, onClick = { onAsk(action, t) }) { Text(if (action == "install") "Install Guard" else "Pair") }
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+            if (failure != null) {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+                    Text(failure, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
+                }
+            }
+            if (mine || t.need == "busy") StatusChip(if (mine && working.kind == "pair") "Pairing" else "Working", ChipKind.Busy)
+            if (action != null && !mine && t.need != "busy") {
+                ExButton(enabled = working == null, onClick = { onAsk(action, t) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (action == "install") "Install Guard" else "Pair", style = MaterialTheme.typography.titleMediumEmphasized)
                 }
             }
         }
