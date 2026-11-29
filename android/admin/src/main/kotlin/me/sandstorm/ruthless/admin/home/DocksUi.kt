@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.launch
@@ -126,7 +127,7 @@ fun TabletRow(
                     Icon(Icons.Filled.TabletAndroid, contentDescription = null, tint = Tone.Secondary.onContainer())
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(tablet.displayName, style = MaterialTheme.typography.titleLargeEmphasized)
+                    Text(tablet.displayName, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold)
                     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (!note.isNullOrEmpty()) Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

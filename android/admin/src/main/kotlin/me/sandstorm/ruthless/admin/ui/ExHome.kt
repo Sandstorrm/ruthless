@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -65,6 +67,8 @@ fun ExSheet(onDismiss: () -> Unit, dismissable: Boolean = true, content: @Compos
     val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
     ModalBottomSheet(
         onDismissRequest = { if (canHide) onDismiss() }, sheetState = state,
+        // A tall sheet stops under the status bar instead of sliding behind its icons.
+        modifier = Modifier.statusBarsPadding(),
         shape = RoundedCornerShape(topStart = 44.dp, topEnd = 44.dp), containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
@@ -128,6 +132,7 @@ fun ExChoiceRow(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
             ToggleButton(
                 checked = i == selected, onCheckedChange = { onSelect(i) },
                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp), shapes = shapes,
+                colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
             ) { Text(label, style = MaterialTheme.typography.titleSmall) }
         }
     }

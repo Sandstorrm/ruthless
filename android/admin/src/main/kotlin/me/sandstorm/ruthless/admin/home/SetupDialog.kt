@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -156,7 +157,7 @@ fun SetupDialog(target: TabletCard?, users: List<UserChoice>, onClose: () -> Uni
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Text(
-                        progress.ifEmpty { "Waiting for the Dock..." }, style = MaterialTheme.typography.headlineSmallEmphasized, color = Tone.Primary.onContainer(),
+                        progress.ifEmpty { "Waiting for the Dock..." }, style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.Bold, color = Tone.Primary.onContainer(),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     LinearWavyProgressIndicator(Modifier.fillMaxWidth())
@@ -222,7 +223,7 @@ private fun ErrorBlock(text: String) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SheetLabel(text: String) = Text(text, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.padding(start = 8.dp).semantics { heading() })
+private fun SheetLabel(text: String) = Text(text, style = MaterialTheme.typography.titleMediumEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp).semantics { heading() })
 
 @Composable
 private fun Muted(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

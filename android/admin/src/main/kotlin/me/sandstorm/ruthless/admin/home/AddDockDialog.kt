@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import java.text.DateFormat
@@ -109,7 +110,7 @@ fun AddDockDialog(known: Set<String>, onDismiss: () -> Unit, onPaired: () -> Uni
         when {
             paired -> {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Tone.Primary.container()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("The Dock is paired.", style = MaterialTheme.typography.headlineSmallEmphasized, color = Tone.Primary.onContainer())
+                    Text("The Dock is paired.", style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.Bold, color = Tone.Primary.onContainer())
                     Text("Tablets plugged into its computer show up on this page.", style = MaterialTheme.typography.bodyLarge, color = Tone.Primary.onContainer())
                 }
                 ExButton(onClick = close, Modifier.fillMaxWidth()) { Text("Done", style = MaterialTheme.typography.titleMedium) }
