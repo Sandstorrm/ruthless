@@ -1,4 +1,4 @@
-import { pbkdf2Sync, randomBytes } from "node:crypto";
+import { pbkdf2Sync, randomBytes, randomInt } from "node:crypto";
 import type { components } from "@/generated/schema";
 
 export type PinHash = components["schemas"]["PinHash"];
@@ -17,3 +17,6 @@ export function hashPin(pin: string, salt: string): PinHash {
   const hash = pbkdf2Sync(pin, Buffer.from(salt, "base64"), ITERATIONS, 32, "sha256").toString("base64");
   return { algorithm: "pbkdf2-sha256", iterations: ITERATIONS, salt, hash };
 }
+
+/** A random 6-digit PIN, leading zeros kept. What the shared PIN becomes when none is set. */
+export const randomPin = (): string => String(randomInt(0, 1_000_000)).padStart(6, "0");

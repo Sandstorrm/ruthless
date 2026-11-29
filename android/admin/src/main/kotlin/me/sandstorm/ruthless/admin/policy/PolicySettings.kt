@@ -37,12 +37,6 @@ import me.sandstorm.ruthless.core.model.SharedPolicy
 private const val UNSUPPORTED_SHARED = "No device reports this capability."
 private const val UNSUPPORTED_USER = "No device of this User reports this capability."
 
-/** The Play Store row sits under Block installs. It is worded Disable Play Store, the other way round from the stored `playStoreEnabled`. */
-private fun storeHint(isShared: Boolean, installsBlocked: Boolean) =
-    "On: the Play Store is hidden, and only shows while docked with the screen off, so apps update overnight but nobody can open it. Off: it is always there." +
-        (if (isShared) "" else " Default follows the shared policy.") +
-        (if (installsBlocked) " Installs are blocked, so with the store available, apps still only install while docked with the screen off." else "")
-
 @Composable
 fun SettingsCard(state: PolicyEditorState, s: SavedPolicy, d: Draft, userName: String?, docking: DockingInfo?, onRefresh: () -> Unit) {
     val note = if (s.isShared) UNSUPPORTED_SHARED else UNSUPPORTED_USER
@@ -73,10 +67,6 @@ private fun SharedSettings(state: PolicyEditorState, s: SavedPolicy, d: Draft, u
         "Block installs", "No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked with the screen off; the PIN screen on the tablet can lift it for 5 minutes.",
         d.sharedInstalls, { on -> state.edit { it.copy(sharedInstalls = on) } }, enabled = s.supports("block_installs"), note = unsupported("block_installs"),
     )
-    SwitchRow(
-        "Disable Play Store", storeHint(true, d.sharedInstalls), !d.sharedPlayStore, { disabled -> state.edit { it.copy(sharedPlayStore = !disabled) } },
-        enabled = s.supports("play_store_toggle"), note = unsupported("play_store_toggle"),
-    )
     ValueSetting("Daily reset", "When daily limits start counting again. It follows each device's own time zone.", note = if (s.supports("rules_engine")) null else unsupported("rules_engine")) {
         TimeField("Daily reset time", d.sharedReset, { t -> state.edit { it.copy(sharedReset = t) } }, enabled = s.supports("rules_engine"))
     }
@@ -98,16 +88,6 @@ private fun UserSettings(state: PolicyEditorState, s: SavedPolicy, d: Draft, doc
         "Block installs", "No app can be installed or added, over ADB included. Allowed while docked with the screen off; the PIN screen can lift it for 5 minutes. Default follows the shared policy.",
         listOf(ChoiceOption(Tri.Inherit, "Default ${if (initialInstalls) "On" else "Off"}", installs), ChoiceOption(Tri.On, "On", installs), ChoiceOption(Tri.Off, "Off", installs)),
         d.userInstalls, { v -> state.edit { it.copy(userInstalls = v) } }, note = unsupported("block_installs"),
-    )
-    val installsBlocked = when (d.userInstalls) { Tri.Inherit -> initialInstalls; Tri.On -> true; Tri.Off -> false }
-    val store = s.supports("play_store_toggle")
-    val sharedStore = shared.playStoreEnabled ?: true
-    // Stored as `playStoreEnabled`, shown the other way round: On means disabled.
-    ChoiceSetting(
-        "Disable Play Store", storeHint(false, installsBlocked),
-        listOf(ChoiceOption(Tri.Inherit, "Default ${if (sharedStore) "Off" else "On"}", store), ChoiceOption(Tri.On, "On", store), ChoiceOption(Tri.Off, "Off", store)),
-        when (d.userPlayStore) { Tri.Inherit -> Tri.Inherit; Tri.On -> Tri.Off; Tri.Off -> Tri.On },
-        { v -> state.edit { it.copy(userPlayStore = when (v) { Tri.Inherit -> Tri.Inherit; Tri.On -> Tri.Off; Tri.Off -> Tri.On }) } }, note = unsupported("play_store_toggle"),
     )
     val rules = s.supports("rules_engine")
     val sharedReset = shared.dailyResetTime ?: DEFAULT_RESET

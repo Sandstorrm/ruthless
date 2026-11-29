@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FilterBar, SearchField } from "@/app/controls";
 import { Dropdown } from "@/app/dropdown";
+import { EmptyState } from "@/app/empty-state";
 import { Icon } from "@/app/icons";
 import { devices as deviceRows, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -114,7 +115,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
           })}
         </tbody>
       </DataTable>}
-      {shown.length === 0 && <div className="empty"><strong>No events match</strong><span>Try a different User, device or search.</span></div>}
+      {shown.length === 0 && <EmptyState icon="search" title="No events match">Try a different User, device or search.</EmptyState>}
       {more && <p><Link href={nextHref} className="secondary">Older events</Link></p>}
     </>
   );
