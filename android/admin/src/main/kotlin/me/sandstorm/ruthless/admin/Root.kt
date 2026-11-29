@@ -1,6 +1,21 @@
 package me.sandstorm.ruthless.admin
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.ui.Alignment
+import me.sandstorm.ruthless.admin.ui.DockHeight
+import me.sandstorm.ruthless.admin.ui.DockItem
+import me.sandstorm.ruthless.admin.ui.DockMargin
+import me.sandstorm.ruthless.admin.ui.FloatingDock
+import me.sandstorm.ruthless.admin.ui.LocalDockClearance
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.fadeIn
@@ -21,14 +36,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -51,13 +62,13 @@ import me.sandstorm.ruthless.admin.ui.LocalAdmin
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
 import me.sandstorm.ruthless.admin.user.UserScreen
 
-private class Tab(val route: Route, val label: String, val icon: ImageVector)
+private class Tab(val route: Route, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 private val TABS = listOf(
-    Tab(Route.Home, "Home", Icons.Filled.Home),
-    Tab(Route.Policy, "Policy", Icons.Filled.Security),
-    Tab(Route.Logs(), "Logs", Icons.Filled.List),
-    Tab(Route.Settings, "Settings", Icons.Filled.Settings),
+    Tab(Route.Home, "Home", Icons.Outlined.Home, Icons.Filled.Home),
+    Tab(Route.Policy, "Policy", Icons.Outlined.Shield, Icons.Filled.Shield),
+    Tab(Route.Logs(), "Logs", Icons.Outlined.ReceiptLong, Icons.Filled.ReceiptLong),
+    Tab(Route.Settings, "Settings", Icons.Outlined.Settings, Icons.Filled.Settings),
 )
 
 /** Sign-in until there is a token, then the app: a navigation bar on a phone, a rail on a tablet. */
@@ -84,18 +95,27 @@ fun AdminRoot(launchRoute: Route? = null, onLaunchRouteHandled: () -> Unit = {})
     CompositionLocalProvider(LocalSnackbar provides snackbar) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                if (maxWidth >= 600.dp) {
-                    Row(Modifier.fillMaxSize()) {
-                        Rail(nav)
-                        Box(Modifier.weight(1f).fillMaxSize()) { Page(nav) }
+                val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val wide = maxWidth >= 600.dp
+                // Pages run to the bottom edge; on a phone the dock floats over them, so they leave this much room at the end.
+                val clearance = if (wide) navInset + 24.dp else navInset + DockHeight + DockMargin + 16.dp
+                CompositionLocalProvider(LocalDockClearance provides clearance) {
+                    if (wide) {
+                        Row(Modifier.fillMaxSize()) {
+                            Rail(nav)
+                            Box(Modifier.weight(1f).fillMaxSize()) { Page(nav) }
+                        }
+                    } else {
+                        Box(Modifier.fillMaxSize()) {
+                            Page(nav)
+                            FloatingDock(
+                                TABS.map { t -> DockItem(t.label, t.icon, t.selectedIcon, nav.tabOf::class == t.route::class) { nav.tab(t.route) } },
+                                Modifier.align(Alignment.BottomCenter).padding(bottom = navInset + DockMargin),
+                            )
+                        }
                     }
-                } else {
-                    Box(Modifier.fillMaxSize()) {
-                        Box(Modifier.fillMaxSize().padding(bottom = 80.dp)) { Page(nav) }
-                        Bar(nav, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
-                    }
+                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = clearance))
                 }
-                SnackbarHost(snackbar, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = if (maxWidth >= 600.dp) 0.dp else 88.dp))
             }
         }
     }
@@ -133,20 +153,10 @@ private fun Page(nav: AdminNav) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Bar(nav: AdminNav, modifier: Modifier) {
-    ShortNavigationBar(modifier) {
-        for (t in TABS) {
-            ShortNavigationBarItem(selected = nav.tabOf::class == t.route::class, onClick = { nav.tab(t.route) }, icon = { Icon(t.icon, null) }, label = { Text(t.label) })
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
 private fun Rail(nav: AdminNav) {
     WideNavigationRail {
         for (t in TABS) {
-            WideNavigationRailItem(railExpanded = false, selected = nav.tabOf::class == t.route::class, onClick = { nav.tab(t.route) }, icon = { Icon(t.icon, null) }, label = { Text(t.label) })
+            WideNavigationRailItem(railExpanded = false, selected = nav.tabOf::class == t.route::class, onClick = { nav.tab(t.route) }, icon = { Icon(if (nav.tabOf::class == t.route::class) t.selectedIcon else t.icon, null) }, label = { Text(t.label) })
         }
     }
 }
