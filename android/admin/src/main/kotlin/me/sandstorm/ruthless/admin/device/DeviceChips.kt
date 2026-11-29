@@ -38,7 +38,8 @@ internal fun StatusChip(text: String, kind: ChipKind = ChipKind.Neutral, dot: Bo
     val scheme = MaterialTheme.colorScheme
     val (bg, fg) = when (kind) {
         ChipKind.Online -> scheme.primary to scheme.onPrimary
-        ChipKind.Docked -> scheme.tertiary to scheme.onTertiary
+        // The "on container" pair, not the accent: the docked header is the tertiary container, which can be very bright.
+        ChipKind.Docked -> scheme.onTertiaryContainer to scheme.tertiaryContainer
         ChipKind.Warn -> scheme.errorContainer to scheme.onErrorContainer
         ChipKind.Busy -> scheme.secondary to scheme.onSecondary
         ChipKind.Neutral -> scheme.onSurface.copy(alpha = 0.12f) to scheme.onSurface
@@ -66,7 +67,8 @@ internal fun BatteryPill(percent: Int, charging: Boolean, modifier: Modifier = M
     val low = percent <= 15 && !charging
     Surface(
         modifier.semantics(mergeDescendants = true) { contentDescription = "Battery $percent%${if (charging) ", charging" else ""}" },
-        shape = CircleShape, color = scheme.onSurface.copy(alpha = 0.08f), contentColor = scheme.onSurface,
+        // Opaque, so it reads on any card or header color.
+        shape = CircleShape, color = scheme.surfaceContainerLowest, contentColor = scheme.onSurface,
     ) {
         Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (charging) Icon(Icons.Filled.Bolt, contentDescription = null, Modifier.size(16.dp), tint = scheme.primary)

@@ -80,7 +80,7 @@ internal fun deviceTone(d: DeviceCard): Tone = if (!d.online) Tone.Neutral else 
 internal fun DeviceIconBadge(device: DeviceCard, modifier: Modifier = Modifier, size: Dp = 48.dp, onHero: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val (bg, fg) = when (deviceTone(device)) {
-        Tone.Tertiary -> scheme.tertiary to scheme.onTertiary
+        Tone.Tertiary -> scheme.onTertiaryContainer to scheme.tertiaryContainer
         Tone.Primary -> scheme.primary to scheme.onPrimary
         else -> if (onHero) scheme.secondary to scheme.onSecondary else scheme.onSurface.copy(alpha = 0.12f) to scheme.onSurfaceVariant
     }
