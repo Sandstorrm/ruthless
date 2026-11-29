@@ -132,7 +132,7 @@ fun ExChoiceRow(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
             ToggleButton(
                 checked = i == selected, onCheckedChange = { onSelect(i) },
                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 56.dp), shapes = shapes,
-                colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
             ) { Text(label, style = MaterialTheme.typography.titleSmall) }
         }
     }
