@@ -76,6 +76,7 @@ internal fun BatteryPill(percent: Int, charging: Boolean, modifier: Modifier = M
                 color = if (low) scheme.error else scheme.primary,
                 trackColor = scheme.onSurface.copy(alpha = 0.16f),
                 amplitude = { if (charging) 1f else 0f },
+                stopSize = 0.dp,
                 // A still wave: a list of devices must not animate for ever.
                 waveSpeed = 0.dp,
             )

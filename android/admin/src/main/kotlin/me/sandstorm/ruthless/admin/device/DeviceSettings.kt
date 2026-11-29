@@ -129,16 +129,16 @@ private fun UserPicker(users: List<UserChoice>, selected: String, onPick: (Strin
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         users.forEachIndexed { i, u ->
             val on = u.id == selected
-            val color by animateColorAsState(if (on) scheme.primaryContainer else scheme.surfaceContainerHigh, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "user")
+            val color by animateColorAsState(if (on) scheme.primary else scheme.surfaceContainerHigh, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "user")
             val shape = groupShape(i, users.size)
-            Surface(Modifier.fillMaxWidth().clip(shape), shape = shape, color = color, contentColor = if (on) scheme.onPrimaryContainer else scheme.onSurface) {
+            Surface(Modifier.fillMaxWidth().clip(shape), shape = shape, color = color, contentColor = if (on) scheme.onPrimary else scheme.onSurface) {
                 Row(
                     Modifier.selectable(selected = on, role = Role.RadioButton, onClick = { onPick(u.id) }).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     ShapeAvatar(u.name, size = 44.dp)
                     Text(u.name, Modifier.weight(1f), style = if (on) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium)
-                    if (on) Icon(Icons.Filled.CheckCircle, contentDescription = null, Modifier.size(28.dp), tint = scheme.primary)
+                    if (on) Icon(Icons.Filled.CheckCircle, contentDescription = null, Modifier.size(28.dp), tint = scheme.onPrimary)
                 }
             }
         }

@@ -71,28 +71,21 @@ fun DeviceRow(device: DeviceCard, onChanged: () -> Unit, modifier: Modifier = Mo
 internal fun deviceTone(d: DeviceCard): Tone = if (!d.online) Tone.Neutral else if (d.docked) Tone.Tertiary else Tone.Primary
 
 /**
- * The icon of a device on its own shape (picked by the device's id, so it is the same everywhere). The badge's color differs
- * from the surface it sits on. [onHero] is for the sheet's header: a solid accent badge on the header's container color.
+ * The icon of a device on its own shape (picked by the device's id, so it is the same everywhere). An online or docked
+ * device's badge is a solid accent, so it stands out on its tinted card in both themes; an offline one is quiet. [onHero]
+ * is for the sheet's header, whose container is tinted too, so the badge is solid there whatever the state.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DeviceIconBadge(device: DeviceCard, modifier: Modifier = Modifier, size: Dp = 48.dp, onHero: Boolean = false) {
-    val card = deviceTone(device)
-    if (onHero) {
-        val scheme = MaterialTheme.colorScheme
-        val (bg, fg) = when (card) {
-            Tone.Tertiary -> scheme.tertiary to scheme.onTertiary
-            Tone.Primary -> scheme.primary to scheme.onPrimary
-            else -> scheme.secondary to scheme.onSecondary
-        }
-        Box(modifier.size(size).clip(shapeFor(device.id).toShape()).background(bg), contentAlignment = Alignment.Center) {
-            Icon(deviceIcon(device.icon), contentDescription = null, Modifier.size(size * 0.5f), tint = fg)
-        }
-        return
+    val scheme = MaterialTheme.colorScheme
+    val (bg, fg) = when (deviceTone(device)) {
+        Tone.Tertiary -> scheme.tertiary to scheme.onTertiary
+        Tone.Primary -> scheme.primary to scheme.onPrimary
+        else -> if (onHero) scheme.secondary to scheme.onSecondary else scheme.onSurface.copy(alpha = 0.12f) to scheme.onSurfaceVariant
     }
-    val tone = if (card == Tone.Neutral) Tone.Secondary else card
-    ShapeBadge(device.id, tone, modifier, size) {
-        Icon(deviceIcon(device.icon), contentDescription = null, Modifier.size(size * 0.5f), tint = tone.onContainer())
+    Box(modifier.size(size).clip(shapeFor(device.id).toShape()).background(bg), contentAlignment = Alignment.Center) {
+        Icon(deviceIcon(device.icon), contentDescription = null, Modifier.size(size * 0.5f), tint = fg)
     }
 }
 

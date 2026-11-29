@@ -295,7 +295,7 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
 
     DialogFrame(onDismiss = onDismiss, snackbar = host) {
         Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 20.dp),
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val done = paired
@@ -338,16 +338,22 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
                         }
                     }
                     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ExTextButton(onClick = onDismiss) { Text("Cancel") }
-                        ExButton(onClick = { next() }, enabled = !busy && name.isNotBlank(), modifier = Modifier.weight(1f)) {
-                            if (busy) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Text(if (wantsQr && dockOnline) "Next" else "Make token", style = MaterialTheme.typography.titleMediumEmphasized)
-                        }
+                }
+            }
+        }
+        // The form's buttons stay put under the scrolling part, so they are in reach with the keyboard up.
+        if (paired == null && stage == Stage.Form) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ExTextButton(onClick = onDismiss) { Text("Cancel") }
+                ExButton(onClick = { next() }, enabled = !busy && name.isNotBlank(), modifier = Modifier.weight(1f)) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
                     }
+                    Text(if (wantsQr && dockOnline) "Next" else "Make token", style = MaterialTheme.typography.titleMediumEmphasized)
                 }
             }
         }
@@ -360,17 +366,17 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
 private fun StepHeader(title: String, userName: String, step: Int, steps: Int) {
     val tone = Tone.Primary
     HeroBackdrop(tone, Modifier.fillMaxWidth(), corner = 36.dp) {
-        Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
-                Text("Step $step of $steps", style = MaterialTheme.typography.labelLargeEmphasized, color = tone.onContainer().copy(alpha = 0.8f))
                 Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, color = tone.onContainer())
                 Text("For $userName", style = MaterialTheme.typography.titleMedium, color = tone.onContainer().copy(alpha = 0.8f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (i in 1..steps) {
                     val width by animateDpAsState(if (i == step) 48.dp else 16.dp, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "step")
                     Box(Modifier.width(width.coerceAtLeast(0.dp)).height(8.dp).clip(CircleShape).background(if (i <= step) tone.accent() else tone.onContainer().copy(alpha = 0.25f)))
                 }
+                Text("Step $step of $steps", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLargeEmphasized, color = tone.onContainer().copy(alpha = 0.8f))
             }
         }
     }

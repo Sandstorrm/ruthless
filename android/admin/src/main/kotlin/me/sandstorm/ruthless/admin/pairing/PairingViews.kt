@@ -6,6 +6,7 @@ import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,7 +82,7 @@ internal fun TokenStage(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val codes: @Composable () -> Unit = {
         if (wantsQr && serverUrlKnown) {
             if (serverUrl != null) {
                 QrPanel(serverUrl, token.pairingToken, view, onView, setup)
@@ -89,6 +90,8 @@ internal fun TokenStage(
                 NoteCard(Icons.Filled.Info, "QR codes need a Server URL. Set it in Settings first; the token below works on its own meanwhile.")
             }
         }
+    }
+    val rest: @Composable () -> Unit = {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp), color = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Token", style = MaterialTheme.typography.titleLargeEmphasized)
@@ -116,6 +119,20 @@ internal fun TokenStage(
         }
         WavyWaiting("Waiting for the device to pair. This closes when it does.", Modifier.padding(horizontal = 8.dp))
         ExTonalButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done", style = MaterialTheme.typography.titleMedium) }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // A wide sheet (a tablet) puts the code beside the token, so neither needs scrolling to.
+        if (maxWidth >= 560.dp && wantsQr) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) { codes() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) { rest() }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                codes()
+                rest()
+            }
+        }
     }
 }
 
@@ -155,7 +172,7 @@ private fun QrPanel(serverUrl: String, pairingToken: String, view: Int, onView: 
 @Composable
 private fun QrTile(view: Int, code: @Composable () -> Unit) {
     // White in both themes, as the code itself is: a scanner needs dark on light. The long setup code gets less margin.
-    Box(Modifier.bounceIn(view).clip(RoundedCornerShape(44.dp)).background(Color.White).padding(if (view == 2) 4.dp else 20.dp)) { code() }
+    Box(Modifier.bounceIn(view).clip(RoundedCornerShape(if (view == 2) 28.dp else 44.dp)).background(Color.White).padding(if (view == 2) 4.dp else 20.dp)) { code() }
 }
 
 /** The Dock step: the tablets a Dock sees that no device is paired with, to install the Guard on or pair. */

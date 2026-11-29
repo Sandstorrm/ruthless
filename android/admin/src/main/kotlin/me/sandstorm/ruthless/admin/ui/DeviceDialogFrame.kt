@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -13,10 +14,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -28,15 +31,20 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DialogFrame(onDismiss: () -> Unit, snackbar: SnackbarHostState? = null, content: @Composable ColumnScope.() -> Unit) {
+    // A sheet is a new window with its own density; keep the app's (they differ only under the debug size overrides).
+    val density = LocalDensity.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 44.dp, topEnd = 44.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth(), content = content)
-            if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
+        CompositionLocalProvider(LocalDensity provides density) {
+            // Whatever is pinned to the bottom of the sheet stays above the keyboard.
+            Box(Modifier.fillMaxWidth().imePadding()) {
+                Column(Modifier.fillMaxWidth(), content = content)
+                if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
+            }
         }
     }
 }
