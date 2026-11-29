@@ -61,10 +61,10 @@ class PolicyDraftTest {
         val shapes = listOf(
             shared(SharedPolicy(version = 1)),
             shared(),
-            shared(sharedDoc.copy(mode = SharedPolicy.Mode.BLACKLIST, blockedBehaviour = SharedPolicy.BlockedBehaviour.GREYED, dailyResetTime = "05:30", playStoreEnabled = false)),
+            shared(sharedDoc.copy(mode = SharedPolicy.Mode.BLACKLIST, blockedBehaviour = SharedPolicy.BlockedBehaviour.GREYED, dailyResetTime = "05:30")),
             shared(sharedDoc.copy(newApps = NewApps(NewApps.Access.ALLOWED))),
             user(),
-            user(UserPolicy(version = 2, whitelist = linkedSetOf("com.tt"), blacklist = linkedSetOf("com.yt"), alwaysOnApps = linkedSetOf("com.tt"), restrictions = Restrictions(blockInstalls = false), playStoreEnabled = true, dailyResetTime = "03:00")),
+            user(UserPolicy(version = 2, whitelist = linkedSetOf("com.tt"), blacklist = linkedSetOf("com.yt"), alwaysOnApps = linkedSetOf("com.tt"), restrictions = Restrictions(blockInstalls = false), dailyResetTime = "03:00")),
             // The 18r regression: a User whose lists the editor writes differently than they are stored (an own Always entry the shared list does not allow).
             user(UserPolicy(version = 2, alwaysOnApps = linkedSetOf("com.tt"))),
             user(UserPolicy(version = 2, whitelist = linkedSetOf("com.hidden.sys"), alwaysOnApps = linkedSetOf())),
@@ -98,7 +98,6 @@ class PolicyDraftTest {
         val edits: List<(Draft) -> Draft> = listOf(
             { it.copy(blockedBehaviour = SharedPolicy.BlockedBehaviour.GREYED) },
             { it.copy(sharedInstalls = false) },
-            { it.copy(sharedPlayStore = false) },
             { it.copy(sharedReset = "05:00") },
             { it.copy(sharedVolume = VolumeCap(50)) },
             { it.copy(sharedDocking = FIRST_DOCKING) },
@@ -123,7 +122,6 @@ class PolicyDraftTest {
             { it.copy(userNewLevel = UserNewLevel.Block) },
             { it.copy(userNewTimers = AppTimers()) },
             { it.copy(userInstalls = Tri.Off) },
-            { it.copy(userPlayStore = Tri.On) },
             { it.copy(userReset = "06:00") },
             { it.copy(userVolume = UserVolume.Off) },
             { it.copy(userDocking = UserDocking.Off) },
@@ -162,7 +160,6 @@ class PolicyDraftTest {
         assertEquals(JsonArray(listOf(JsonPrimitive("com.yt"), JsonPrimitive("com.hidden.sys"))), body["apps"])
         // Block installs is written explicitly, and the Play Store flag too.
         assertEquals(buildJsonObject { put("blockInstalls", true) }, body["restrictions"])
-        assertEquals(JsonPrimitive(true), body["playStoreEnabled"])
         // `knownApps` and the rules the editor does not own survive.
         assertEquals(JsonArray(listOf(JsonPrimitive("com.tt"), JsonPrimitive("com.yt"))), body["knownApps"])
     }
@@ -183,10 +180,10 @@ class PolicyDraftTest {
     }
 
     @Test fun matchingTheSharedPolicyClearsAUsersOwnValues() {
-        val s = user(UserPolicy(version = 2, restrictions = Restrictions(blockInstalls = false), playStoreEnabled = false, dailyResetTime = "03:00"))
-        val d = fresh(s).copy(userInstalls = Tri.Inherit, userPlayStore = Tri.Inherit, userReset = null)
+        val s = user(UserPolicy(version = 2, restrictions = Restrictions(blockInstalls = false), dailyResetTime = "03:00"))
+        val d = fresh(s).copy(userInstalls = Tri.Inherit, userReset = null)
         val body = policyBody(buildDocs(d, s), s.scope)
-        assertFalse("restrictions" in body || "playStoreEnabled" in body || "dailyResetTime" in body)
+        assertFalse("restrictions" in body || "dailyResetTime" in body)
     }
 
     @Test fun timersVolumeAndDockingGoIntoRulesAndTheOtherRulesSurvive() {
@@ -350,7 +347,6 @@ class PolicyDraftTest {
         val fullDraft = fresh(full).copy(
             blockedBehaviour = SharedPolicy.BlockedBehaviour.GREYED,
             sharedReset = "05:15",
-            sharedPlayStore = false,
             newAccess = NewApps.Access.ALWAYS,
             newTimers = AppTimers(20, listOf(TimeWindow("w", WindowMode.Block, listOf(6, 7), "09:00", "10:30"))),
             timers = mapOf("com.yt" to AppTimers(45, listOf(TimeWindow("window:com.yt:a1b2c3", WindowMode.Allow, listOf(1, 2, 3, 4, 5), "15:00", "18:00"))), "com.tt" to AppTimers(0)),
@@ -363,7 +359,7 @@ class PolicyDraftTest {
         }), Rule("volume", "volume_cap", buildJsonObject { put("maxPercent", 60) }))
         val us = user(UserPolicy(version = 4, pin = "2468"), sharedDoc.copy(rules = sharedRules))
         val userDraft = fresh(us).setUser(listOf("com.tt"), UserLevel.Always).setUser(listOf("com.yt"), UserLevel.Block).setUser(listOf("com.hidden.sys"), UserLevel.Allow).copy(
-            userInstalls = Tri.Off, userPlayStore = Tri.On, userReset = "03:30",
+            userInstalls = Tri.Off, userReset = "03:30",
             userNewLevel = UserNewLevel.Allow, userNewTimers = AppTimers(10, listOf(TimeWindow("w", WindowMode.Allow, listOf(1), "08:00", "09:00"))),
             userTimers = mapOf("com.yt" to UserAppTimers(UserLimit.Set(15), listOf(), listOf(TimeWindow("window:com.yt:zz", WindowMode.Block, listOf(7), "10:00", "11:00"))), "com.tt" to UserAppTimers(UserLimit.None)),
             userVolume = UserVolume.Set(VolumeCap(30, 10)),

@@ -3,6 +3,7 @@ import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
 import { quickSignInState } from "@/lib/quick-sign-in";
 import { Avatar } from "@/app/avatar";
+import { EmptyState } from "@/app/empty-state";
 import { Icon } from "@/app/icons";
 import { latestGuard } from "@/lib/guard-build";
 import { dockCards, readPrefs, requirePanel, userCards } from "@/lib/panel";
@@ -51,18 +52,14 @@ export default async function Home() {
               <span className="open-hint" aria-hidden="true"><Icon name="next" /></span>
             </div>
             <div className="devices">
-              {c.devices.length === 0 && <p className="muted">No devices yet.</p>}
+              {c.devices.length === 0 && <EmptyState inline title="No devices yet.">Open {c.name} to pair one.</EmptyState>}
               {c.devices.map((d) => <DeviceRow key={d.id} device={d} signIn={signIn} />)}
             </div>
           </section>
         ))}
       </div>
       {cards.length === 0 && (
-        <div className="empty">
-          <span className="brand-mark"><Icon name="plus" /></span>
-          <strong>No Users yet</strong>
-          <span>Add the first one below, then pair their tablet.</span>
-        </div>
+        <EmptyState title="No Users yet">Add the first one below, then pair their tablet.</EmptyState>
       )}
       <AddUserForm />
     </>

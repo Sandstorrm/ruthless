@@ -34,7 +34,7 @@ class RuleEngineTest {
     private fun policy(rules: List<Rule>, alwaysOn: Set<String> = emptySet(), reset: String = "04:00") = EffectivePolicy(
         mode = SharedPolicy.Mode.BLACKLIST, apps = emptySet(), blockedBehaviour = SharedPolicy.BlockedBehaviour.HIDDEN,
         whitelist = emptySet(), blacklist = emptySet(), showSystemApps = false, alwaysOnApps = alwaysOn, appSettings = emptyMap(),
-        dailyResetTime = reset, playStoreEnabled = false, restrictions = EffectiveRestrictions(), rules = rules,
+        dailyResetTime = reset, playStoreWhileDocked = true, restrictions = EffectiveRestrictions(), rules = rules,
     )
 
     private fun ctx(rules: List<Rule>, now: Long, usage: Map<String, Long> = emptyMap(), others: Map<String, Long> = emptyMap(), fg: String? = null,

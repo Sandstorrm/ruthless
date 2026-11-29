@@ -430,8 +430,8 @@ export interface components {
             osVersion?: string;
             /** @description Capability ids. Free strings, so a new Guard can report new ones without a schema change.
              *     Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
-             *     offline_pin, logging, rules_engine, volume_caps, docking, play_store_toggle, screenshot, find_it,
-             *     current_app, app_inventory, block_installs, timed_grants, new_apps.
+             *     offline_pin, logging, rules_engine, volume_caps, docking, screenshot, find_it,
+             *     current_app, app_inventory, block_installs, block_user_switching, timed_grants, new_apps.
              *      */
             features: string[];
         };
@@ -489,6 +489,10 @@ export interface components {
              *     extra time outside the rules: the time is still recorded, but a daily limit does not see it (see RULES.md).
              *      */
             grantsCountTowardsLimits?: boolean;
+            /** @description Whether a Play Store the app lists block is unhidden while the tablet is docked with the screen off, so apps
+             *     update overnight. Absent means true. Set in the panel's Settings, for every User.
+             *      */
+            playStoreWhileDocked?: boolean;
             /** @description True while an online Dock sees this device's tablet charging. The Guard trusts it only while the tablet is
              *     charging itself: then the Play Store is unhidden and Block installs is lifted (spec: Updates). Absent means false.
              *      */
@@ -523,8 +527,6 @@ export interface components {
             };
             /** @description When daily counters reset. Default 04:00. */
             dailyResetTime?: string;
-            /** @description Keep the Play Store unhidden regardless of docking. Default true; false hides it except while docked with the screen off (the panel calls this Disable Play Store). */
-            playStoreEnabled?: boolean;
             restrictions?: components["schemas"]["Restrictions"];
             /** @description Merged by `id`; a User rule replaces the shared rule with the same id. */
             rules?: components["schemas"]["Rule"][];
@@ -594,8 +596,8 @@ export interface components {
              */
             version: number;
             newApps?: components["schemas"]["NewApps"];
-            /** @description Server side only. This User has no offline PIN, even when a shared PIN exists, so `pinHash` is null for
-             *     their devices. Removed before a policy is sent to a device. Setting the User's own PIN clears it.
+            /** @description Server side only, and no longer used: the offline PIN is not optional, so every device has one. Older
+             *     policies may still carry it; the Server ignores it and drops it on the next save.
              *      */
             pinOff?: boolean;
             /** @description Always allowed for this User, even if the shared policy blocks them. */
@@ -624,6 +626,12 @@ export interface components {
              *     Lifted while the tablet is docked, so overnight updates still happen. Installed apps are unaffected.
              *      */
             blockInstalls?: boolean;
+            /** @description Nobody can switch to another Android user (Guest above all). On by default. The Guard only manages
+             *     the user it is Device Owner of: another user has none of its blocks, limits or schedules, and the Guard
+             *     is not installed there, so a switch to it bypasses every restriction. Turn it off only on a tablet that
+             *     has no other users.
+             *      */
+            blockUserSwitching?: boolean;
             /** @description Default true for now. */
             allowUsbDebugging?: boolean;
         };

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Dropdown } from "@/app/dropdown";
+import { EmptyState } from "@/app/empty-state";
 import { useToast } from "@/app/toast";
 import { POLICY_SAVED } from "@/lib/timer-rules";
 import type { UserTimers } from "@/lib/timers";
@@ -147,7 +148,7 @@ export function TimersCard({ userId, apps, limits, initial, canGrant, grantsCoun
     <section className="card timers-card">
       <div className="timers-section">
         <h3>Running grants</h3>
-        {running.length === 0 && <p className="muted">No app has extra time right now.</p>}
+        {running.length === 0 && <EmptyState inline title="No app has extra time right now." />}
         {running.map(([id, endsAt]) => (
           <div className="timer-row" key={id}>
             <div><strong>{label(id)}</strong><small className="muted">{span(endsAt - now)} left</small></div>
@@ -165,7 +166,7 @@ export function TimersCard({ userId, apps, limits, initial, canGrant, grantsCoun
         {!canGrant ? (
           <p className="muted">None of this User&apos;s devices report timed grants yet. Update the Guard on them.</p>
         ) : apps.length === 0 ? (
-          <p className="muted">No apps yet. They appear after a paired device syncs.</p>
+          <EmptyState inline title="No apps yet.">They appear here after a paired device syncs.</EmptyState>
         ) : (
           <form className="grant-form" onSubmit={give}>
             <Dropdown variant="outlined" label="App to grant" value={app} onChange={setApp} options={apps.map((a) => ({ value: a.id, label: a.label }))} />
@@ -178,7 +179,7 @@ export function TimersCard({ userId, apps, limits, initial, canGrant, grantsCoun
 
       <div className="timers-section">
         <h3>Used today</h3>
-        {!reported ? <p className="muted">No device has reported usage yet.</p> : used.length === 0 ? <p className="muted">Nothing used yet today.</p> : (
+        {!reported ? <p className="muted">No device has reported usage yet.</p> : used.length === 0 ? <EmptyState inline title="Nothing used yet today." /> : (
           <div className="usage-list">
             {used.map(([id, ms]) => {
               const limit = limits[id];

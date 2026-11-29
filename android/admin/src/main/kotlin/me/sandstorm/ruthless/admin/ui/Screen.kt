@@ -3,6 +3,8 @@ package me.sandstorm.ruthless.admin.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -42,11 +44,17 @@ fun Screen(
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
+        // Pages draw to the bottom edge, under the floating dock (see LocalDockClearance).
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             val tone = LocalScreenTone.current
-            // The header wears the page's tone, with shapes turning behind the title; it shrinks to a slim bar as the list scrolls.
-            HeroBackdrop(tone) {
+            // The header floats as a card in the page's tone with shapes turning behind the title; it shrinks to a slim pill as the list
+            // scrolls. Nothing is painted behind the status bar.
+            HeroBackdrop(tone, Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), corner = 36.dp) {
                 LargeFlexibleTopAppBar(
+                    // Room under a wrapped subtitle, clear of the card's rounded corners.
+                    modifier = Modifier.padding(bottom = 6.dp),
+                    windowInsets = WindowInsets(0, 0, 0, 0),
                     title = { Text(title, fontWeight = FontWeight.Bold) },
                     subtitle = subtitle?.let { { Text(it) } },
                     navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
@@ -55,7 +63,7 @@ fun Screen(
                         containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent, titleContentColor = tone.onContainer(),
                         subtitleContentColor = tone.onContainer().copy(alpha = 0.8f), navigationIconContentColor = tone.onContainer(), actionIconContentColor = tone.onContainer(),
                     ),
-                    expandedHeight = if (subtitle != null) 176.dp else 136.dp,
+                    expandedHeight = if (subtitle != null) 176.dp else 120.dp,
                     scrollBehavior = scroll,
                 )
             }

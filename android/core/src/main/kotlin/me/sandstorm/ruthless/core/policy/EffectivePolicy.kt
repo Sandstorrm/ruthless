@@ -19,6 +19,7 @@ data class EffectiveRestrictions(
     val blockDateTimeChanges: Boolean = true,
     val blockAccountChanges: Boolean = true,
     val blockInstalls: Boolean = true,
+    val blockUserSwitching: Boolean = true,
     val allowUsbDebugging: Boolean = true,
 )
 
@@ -32,7 +33,7 @@ data class EffectivePolicy(
     val alwaysOnApps: Set<String>,
     val appSettings: Map<String, AppSettings>,
     val dailyResetTime: String,
-    val playStoreEnabled: Boolean,
+    val playStoreWhileDocked: Boolean,
     val restrictions: EffectiveRestrictions,
     /** Enabled rules only. Shared rules first (replaced in place by a User rule with the same id), then User-only rules. */
     val rules: List<Rule>,
@@ -52,7 +53,7 @@ private fun mergeRules(shared: List<Rule>, user: List<Rule>): List<Rule> {
     return merged.filter { it.enabled != false }
 }
 
-fun mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePolicy {
+fun mergePolicy(shared: SharedPolicy, user: UserPolicy, playStoreWhileDocked: Boolean = true): EffectivePolicy {
     val d = EffectiveRestrictions()
     val s = shared.restrictions
     val u = user.restrictions
@@ -66,7 +67,7 @@ fun mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePolicy {
         alwaysOnApps = user.alwaysOnApps ?: shared.alwaysOnApps ?: emptySet(),
         appSettings = (shared.appSettings ?: emptyMap()) + (user.appSettings ?: emptyMap()),
         dailyResetTime = user.dailyResetTime ?: shared.dailyResetTime ?: "04:00",
-        playStoreEnabled = user.playStoreEnabled ?: shared.playStoreEnabled ?: true,
+        playStoreWhileDocked = playStoreWhileDocked,
         restrictions = EffectiveRestrictions(
             blockFactoryReset = u?.blockFactoryReset ?: s?.blockFactoryReset ?: d.blockFactoryReset,
             blockSafeMode = u?.blockSafeMode ?: s?.blockSafeMode ?: d.blockSafeMode,
@@ -77,6 +78,7 @@ fun mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePolicy {
             blockDateTimeChanges = u?.blockDateTimeChanges ?: s?.blockDateTimeChanges ?: d.blockDateTimeChanges,
             blockAccountChanges = u?.blockAccountChanges ?: s?.blockAccountChanges ?: d.blockAccountChanges,
             blockInstalls = u?.blockInstalls ?: s?.blockInstalls ?: d.blockInstalls,
+            blockUserSwitching = u?.blockUserSwitching ?: s?.blockUserSwitching ?: d.blockUserSwitching,
             allowUsbDebugging = u?.allowUsbDebugging ?: s?.allowUsbDebugging ?: d.allowUsbDebugging,
         ),
         rules = mergeRules(shared.rules ?: emptyList(), user.rules ?: emptyList()),

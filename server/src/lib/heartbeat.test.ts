@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/db";
 import { getGrantsCount, setGrantsCount } from "./grant-settings";
+import { getPlayStoreWhileDocked, setPlayStoreWhileDocked } from "./play-store-setting";
 import { authenticateDevice } from "./device-auth";
 import { getHeartbeatMs, HEARTBEAT_DEFAULT_MS, onlineWithinMs, recordHeartbeat, setHeartbeatMs } from "./heartbeat";
 import { deviceCards } from "./panel";
@@ -78,6 +79,20 @@ describe("heartbeat requests", () => {
   it("a Dock's quiet window is two and a half heartbeats, and at least 11 minutes", () => {
     expect(onlineWithinMs(3_000)).toBe(11 * 60_000);
     expect(onlineWithinMs(3_600_000)).toBe(9_000_000);
+  });
+});
+
+describe("Play Store while docked setting", () => {
+  it("is on by default, can be switched off, and goes out in the bundle with a new version", () => {
+    expect(getPlayStoreWhileDocked(db)).toBe(true);
+    const before = buildBundle(db, userId)!;
+    expect(before.playStoreWhileDocked).toBe(true);
+    setPlayStoreWhileDocked(db, false);
+    bumpAllBundles(db);
+    const after = buildBundle(db, userId)!;
+    expect(after.playStoreWhileDocked).toBe(false);
+    expect(after.bundleVersion).toBeGreaterThan(before.bundleVersion);
+    setPlayStoreWhileDocked(db, true);
   });
 });
 
