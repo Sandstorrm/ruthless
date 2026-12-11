@@ -5,7 +5,7 @@ import { commands, devices } from "@/db/schema";
 import { queueCommand, queueDockCommand } from "./commands";
 import { createDockCode, pairDock, reportDockStatus } from "./docks";
 import { isOutdated, type GuardBuild } from "./guard-build";
-import { queueGuardUpdates, UPDATE_MIN_DOCK_VERSION } from "./guard-update";
+import { queueGuardUpdates } from "./guard-update";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
 import { SERVER_URL_KEY } from "./server-url";
@@ -26,7 +26,7 @@ const run = (now: number, build = latest) =>
     dispatchDevice: (id, input) => queueCommand(db, id, input, now),
     dispatchDock: (id, input) => queueDockCommand(db, id, input, now),
   });
-const dock = (now: number, charging = true, version = UPDATE_MIN_DOCK_VERSION) =>
+const dock = (now: number, charging = true, version = 78) =>
   reportDockStatus(db, dockId, { version, platform: "linux", tablets: [{ serial: "T1", adbSerial: "T1", state: "device", charging }] as never }, now);
 const sent = (type: string) => db.select().from(commands).all().filter((c) => c.type === type);
 const setVersion = (v: number | null) => db.update(devices).set({ version: v }).where(eq(devices.id, deviceId)).run();
@@ -36,7 +36,7 @@ beforeEach(() => {
   ensureSharedPolicy(db);
   setSetting(db, SERVER_URL_KEY, "http://192.168.1.10:3010");
   live = new Set();
-  dockId = pairDock(db, createDockCode(db).code, { version: UPDATE_MIN_DOCK_VERSION, platform: "linux" })!.dockId;
+  dockId = pairDock(db, createDockCode(db).code, { version: 78, platform: "linux" })!.dockId;
   deviceId = pairDevice(db, createPairingToken(db, createUser(db, "Anna").id, { deviceName: "Tablet", serial: "T1" }).pairingToken)!.deviceId;
   setVersion(34);
 });
@@ -100,11 +100,8 @@ describe("the Dock's fallback", () => {
     expect(run(T0 + MIN).adb).toBe(0); // Pending.
   });
 
-  it("needs the tablet charging in a Dock that is new enough and a Server address that is not loopback", () => {
+  it("needs the tablet charging and a Server address that is not loopback", () => {
     dock(T0, false);
-    expect(run(T0).adb).toBe(0);
-    dock(T0);
-    reportDockStatus(db, dockId, { version: UPDATE_MIN_DOCK_VERSION - 1, platform: "linux", tablets: [{ serial: "T1", adbSerial: "T1", state: "device", charging: true }] as never }, T0);
     expect(run(T0).adb).toBe(0);
     dock(T0);
     setSetting(db, SERVER_URL_KEY, "http://localhost:3010");

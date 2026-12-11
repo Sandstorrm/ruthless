@@ -5,7 +5,6 @@ import { createDockCode, pairDock, reportDockStatus } from "./docks";
 import { onDockAck, scrubSetupTokens } from "./dock-setup";
 import {
   clearQuickSignIn, hasQuickPassword, isTypeableEmail, isTypeablePassword, quickSignInState, setQuickEmail, setQuickPassword, setQuickSignInEnabled, startTypeEmail, startTypePassword,
-  TYPE_EMAIL_MIN_DOCK_VERSION, TYPE_PASSWORD_MIN_DOCK_VERSION,
 } from "./quick-sign-in";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
@@ -50,7 +49,7 @@ describe("quick sign in", () => {
     const id = paired("T1");
     setQuickEmail(db, "family@example.com");
     setQuickPassword(db, "hunter2");
-    reportAs(TYPE_EMAIL_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    reportAs(78, { serial: "T1", charging: true });
     expect(startTypeEmail(db, id, dispatch)).toEqual({ error: "disabled" });
     expect(startTypePassword(db, id, dispatch)).toEqual({ error: "disabled" });
     expect(pendingDockCommands(db, dockId)).toHaveLength(0);
@@ -84,7 +83,7 @@ describe("startTypePassword", () => {
   it("queues type_password for the Dock that sees the tablet docked, expiring soon", () => {
     const id = paired("T1");
     setQuickPassword(db, "hunter2");
-    reportAs(TYPE_PASSWORD_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    reportAs(78, { serial: "T1", charging: true });
     const r = startTypePassword(db, id, dispatch);
     expect(r).toMatchObject({ dockId, command: { type: "type_password", params: { serial: "T1", password: "hunter2" } } });
     const [pending] = pendingDockCommands(db, dockId);
@@ -97,9 +96,7 @@ describe("startTypePassword", () => {
     expect(startTypePassword(db, id, dispatch)).toEqual({ error: "nothing_saved" });
     setQuickPassword(db, "hunter2");
     expect(startTypePassword(db, id, dispatch)).toEqual({ error: "not_docked" });
-    reportAs(TYPE_PASSWORD_MIN_DOCK_VERSION - 1, { serial: "T1", charging: true });
-    expect(startTypePassword(db, id, dispatch)).toEqual({ error: "not_docked" });
-    reportAs(TYPE_PASSWORD_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    reportAs(78, { serial: "T1", charging: true });
     expect(startTypePassword(db, paired(undefined), dispatch)).toEqual({ error: "not_docked" });
     expect(startTypePassword(db, id, () => null)).toEqual({ error: "dock_offline" });
     expect(pendingDockCommands(db, dockId)).toHaveLength(0);
@@ -109,12 +106,10 @@ describe("startTypePassword", () => {
 describe("startTypeEmail", () => {
   beforeEach(() => setQuickSignInEnabled(db, true));
 
-  it("queues type_email, with the email in plain sight, for a Dock of version 38 or newer", () => {
+  it("queues type_email, with the email in plain sight", () => {
     const id = paired("T1");
     setQuickEmail(db, "family@example.com");
-    reportAs(TYPE_EMAIL_MIN_DOCK_VERSION - 1, { serial: "T1", charging: true });
-    expect(startTypeEmail(db, id, dispatch)).toEqual({ error: "not_docked" }); // a Dock that does not know type_email
-    reportAs(TYPE_EMAIL_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    reportAs(78, { serial: "T1", charging: true });
     expect(startTypeEmail(db, id, dispatch)).toMatchObject({ dockId, command: { type: "type_email", params: { serial: "T1", email: "family@example.com" } } });
     expect(pendingDockCommands(db, dockId)[0].expiresAt! - Date.now()).toBeLessThanOrEqual(2 * 60_000);
   });
@@ -122,7 +117,7 @@ describe("startTypeEmail", () => {
   it("says nothing is saved when there is no email, and does not type the password in its place", () => {
     const id = paired("T1");
     setQuickPassword(db, "hunter2");
-    reportAs(TYPE_EMAIL_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    reportAs(78, { serial: "T1", charging: true });
     expect(startTypeEmail(db, id, dispatch)).toEqual({ error: "nothing_saved" });
     expect(pendingDockCommands(db, dockId)).toHaveLength(0);
   });
@@ -134,7 +129,7 @@ describe("the password inside a command", () => {
   const queue = () => {
     const id = paired("T1");
     setQuickPassword(db, "hunter2");
-    reportAs(TYPE_PASSWORD_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    reportAs(78, { serial: "T1", charging: true });
     return (startTypePassword(db, id, dispatch) as { command: Command }).command;
   };
   const stored = () => JSON.stringify(listDockCommands(db, dockId).map((c) => c.params));

@@ -136,11 +136,10 @@ fun DocksGroup(docks: LoadState<DocksDto>, serverUrlSet: Boolean, nav: AdminNav,
         )
     }
     removing?.let { d ->
-        val verb = if (d.canSelfManage) "Remove" else "Revoke"
         ConfirmDialog(
-            title = "$verb ${d.name}?",
+            title = "Remove ${d.name}?",
             text = removeText(d),
-            confirmLabel = verb,
+            confirmLabel = "Remove",
             destructive = true,
             onDismiss = { removing = null },
             onConfirm = {
@@ -195,10 +194,9 @@ private fun DockCard(d: DockDto, serverVersion: Int, busy: Boolean, onUpdate: ()
                 if (removingNow) StatusChip("Removing", ChipTone.Warn)
             }
             if (!d.online) Text("Last seen ${DockRules.ago(d.lastSeenAt, System.currentTimeMillis())}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-            if (outdated && !d.canSelfManage) Text("Too old to update from here. Update it by hand once.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             if (removingNow) Text("Waiting for the Dock to remove itself.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-            // The panel's buttons: Update when it is out of date, online and can update itself; Remove / Revoke, or Remove now once asked.
-            if (outdated && d.canSelfManage && d.online && !removingNow && d.version != null) {
+            // The panel's buttons: Update when it is out of date and online; Remove, or Remove now once asked.
+            if (outdated && d.online && !removingNow && d.version != null) {
                 ExButton(enabled = !busy, onClick = onUpdate, modifier = Modifier.fillMaxWidth()) {
                     if (busy) ExSpinner(Modifier.size(28.dp)) else Icon(Icons.Filled.Download, contentDescription = null, Modifier.size(24.dp))
                     Text("Update", Modifier.padding(start = 8.dp))
@@ -206,16 +204,13 @@ private fun DockCard(d: DockDto, serverVersion: Int, busy: Boolean, onUpdate: ()
             }
             ExErrorTonalButton(onClick = if (removingNow) onForget else onRemove, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.LinkOff, contentDescription = null, Modifier.size(24.dp))
-                Text(if (removingNow) "Remove now" else if (d.canSelfManage) "Remove" else "Revoke", Modifier.padding(start = 8.dp))
+                Text(if (removingNow) "Remove now" else "Remove", Modifier.padding(start = 8.dp))
             }
         }
     }
 }
 
 private fun removeText(d: DockDto): String = when {
-    !d.canSelfManage ->
-        "Its token stops working at once and it stops reporting tablets. A Dock can install apps on tablets over ADB, so revoke one you no longer trust.\n\n" +
-            "This Dock is too old to uninstall itself, so its program stays on its computer. To remove it there, run sudo systemctl disable --now ruthless-dock. Update it once by hand and it can be removed from here next time."
     d.online ->
         "The Dock uninstalls itself from its computer now: it stops, removes its service and its files, and the Server forgets it. Tablets it set up keep their Guards. To use that computer again, add it as a new Dock."
     else ->
@@ -235,14 +230,13 @@ private suspend fun updateDock(client: AdminClient, d: DockDto, serverVersion: I
     return if (c.status == "done") "${d.name} is restarting on Dock v${versionLabel(started.version ?: serverVersion)}." else c.detail ?: "${d.name} did not update."
 }
 
-/** Removes a Dock: a Dock that can manage itself uninstalls itself first; an older one is only revoked. Returns what to tell the user. */
+/** Removes a Dock: it uninstalls itself first, then the Server forgets it. Returns what to tell the user. */
 private suspend fun removeDock(client: AdminClient, d: DockDto): String {
     val answer = try {
-        if (d.canSelfManage) client.post("/api/admin/docks/${d.id}/remove") else client.delete("/api/admin/docks/${d.id}")
+        client.post("/api/admin/docks/${d.id}/remove")
     } catch (e: IOException) {
-        return (e.apiError?.let { DockRules.REMOVE_PROBLEMS[it] }) ?: if (d.canSelfManage) "Could not ask the Dock to remove itself." else "Could not revoke the Dock."
+        return (e.apiError?.let { DockRules.REMOVE_PROBLEMS[it] }) ?: "Could not ask the Dock to remove itself."
     }
-    if (!d.canSelfManage) return "${d.name} revoked."
     val started = AdminJson.decodeFromJsonElement(DockCommandStartedDto.serializer(), answer)
     // The Server knows whether the Dock is connected now; the panel's online mark can lag a few minutes behind.
     if (!started.online) return "${d.name} is offline. It has 24 hours to reconnect and remove itself."

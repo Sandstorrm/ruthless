@@ -210,6 +210,6 @@ describe("penalties", () => {
     setRules(docking());
     see(utc("2026-11-12T21:05:00"), { serial: "T1", charging: false });
     checkDocking(db, utc("2026-11-12T21:05:00"));
-    expect(dockingStatus(db, deviceId)).toMatchObject({ enabled: true, dockedSince: null, checks: [{ result: "missed" }], penalties: [{ type: "restricted_day" }] });
+    expect(dockingStatus(db, deviceId, utc("2026-11-12T21:05:00"))).toMatchObject({ enabled: true, dockedSince: null, checks: [{ result: "missed" }], penalties: [{ type: "restricted_day" }] });
   });
 });

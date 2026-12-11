@@ -193,14 +193,14 @@ class SettingsModelTest {
 
     // ---- What the Server sends ----
     @Test fun docksDecodeFromTheServersAnswerAndIgnoreWhatTheAppDoesNotUse() {
-        val text = """{"docks":[{"id":"d1","name":"Pi","platform":"linux","hostname":"pi","version":70,"adbVersion":"1.0.41","adbSource":"bundled","pairedAt":1,"lastSeenAt":null,"online":true,"removalRequestedAt":null,"canSelfManage":true,"tablets":[{"serial":"x"}]}],"serverVersion":71}"""
+        val text = """{"docks":[{"id":"d1","name":"Pi","platform":"linux","hostname":"pi","version":70,"adbVersion":"1.0.41","adbSource":"bundled","pairedAt":1,"lastSeenAt":null,"online":true,"removalRequestedAt":null,"tablets":[{"serial":"x"}]}],"serverVersion":71}"""
         val docks = AdminJson.decodeFromString(DocksDto.serializer(), text)
         assertEquals(71, docks.serverVersion)
         val d = docks.docks.single()
         assertEquals("Pi", d.name)
         assertEquals(70, d.version)
         assertNull(d.lastSeenAt)
-        assertTrue(d.online && d.canSelfManage)
+        assertTrue(d.online)
         assertTrue(DockRules.outdated(d, docks.serverVersion))
     }
 

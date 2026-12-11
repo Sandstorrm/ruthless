@@ -29,7 +29,6 @@ function DockRow({ dock: d, serverVersion, showDockNames }: { dock: DockCard; se
         icon="desktop"
         name={name}
         meta={meta}
-        notes={outdated && !d.canSelfManage && <span className="meta">Too old to update from here. Update it by hand once.</span>}
         chips={
           <>
             {removing && <span className="chip warn" title="Waiting for the Dock to remove itself">Removing</span>}
@@ -39,8 +38,8 @@ function DockRow({ dock: d, serverVersion, showDockNames }: { dock: DockCard; se
         }
         actions={
           <>
-            {outdated && d.canSelfManage && d.online && !removing && d.version !== null && <UpdateDockButton dockId={d.id} name={name} version={serverVersion} />}
-            {removing ? <ForgetDockButton dockId={d.id} name={name} /> : <RemoveDockButton dockId={d.id} name={name} online={d.online} canSelfManage={d.canSelfManage} />}
+            {outdated && d.online && !removing && d.version !== null && <UpdateDockButton dockId={d.id} name={name} version={serverVersion} />}
+            {removing ? <ForgetDockButton dockId={d.id} name={name} /> : <RemoveDockButton dockId={d.id} name={name} online={d.online} />}
           </>
         }
       />

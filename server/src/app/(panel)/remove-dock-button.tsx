@@ -6,15 +6,13 @@ import { Icon } from "@/app/icons";
 import { useToast } from "@/app/toast";
 
 const WHY: Record<string, string> = {
-  too_old: "This Dock is too old to remove itself. Revoke it instead.",
   already_requested: "It is already being removed.",
 };
 
 /**
  * Removes a Dock the way a device's unlink does: the Dock uninstalls itself from its computer, then the Server forgets it.
- * A Dock too old to know how (before version 65) can only be revoked, and its program stays on its computer.
  */
-export function RemoveDockButton({ dockId, name, online, canSelfManage }: { dockId: string; name: string; online: boolean; canSelfManage: boolean }) {
+export function RemoveDockButton({ dockId, name, online }: { dockId: string; name: string; online: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -22,19 +20,15 @@ export function RemoveDockButton({ dockId, name, online, canSelfManage }: { dock
 
   async function remove() {
     setBusy(true);
-    const res = await fetch(`/api/admin/docks/${dockId}${canSelfManage ? "/remove" : ""}`, { method: canSelfManage ? "POST" : "DELETE" }).catch(() => null);
+    const res = await fetch(`/api/admin/docks/${dockId}/remove`, { method: "POST" }).catch(() => null);
     if (!res?.ok) {
       setBusy(false);
       setOpen(false);
       const { error } = (await res?.json().catch(() => ({}))) as { error?: string };
-      return toast((error && WHY[error]) || (canSelfManage ? "Could not ask the Dock to remove itself." : "Could not revoke the Dock."));
+      return toast((error && WHY[error]) || "Could not ask the Dock to remove itself.");
     }
     setOpen(false);
     router.refresh();
-    if (!canSelfManage) {
-      setBusy(false);
-      return toast(`${name} revoked.`);
-    }
     // The panel can still call a Dock online for a few minutes after its connection drops; the Server knows whether it is connected now.
     const { commandId, online: connected } = (await res.json()) as { commandId: string; online: boolean };
     if (!connected) {
@@ -58,14 +52,9 @@ export function RemoveDockButton({ dockId, name, online, canSelfManage }: { dock
 
   return (
     <>
-      <button className="icon-btn" aria-label={`${canSelfManage ? "Remove" : "Revoke"} ${name}`} title={canSelfManage ? "Remove this Dock and uninstall it" : "Revoke this Dock"} onClick={() => setOpen(true)}><Icon name="unlink" /></button>
-      <ConfirmDialog open={open} title={`${canSelfManage ? "Remove" : "Revoke"} ${name}?`} confirmLabel={canSelfManage ? "Remove" : "Revoke"} busy={busy} onConfirm={remove} onCancel={() => setOpen(false)}>
-        {!canSelfManage ? (
-          <>
-            <p>Its token stops working at once and it stops reporting tablets. A Dock can install apps on tablets over ADB, so revoke one you no longer trust.</p>
-            <p className="muted">This Dock is too old to uninstall itself, so its program stays on its computer. To remove it there, run <code>sudo systemctl disable --now ruthless-dock</code>. Update it once by hand and the panel can do this next time.</p>
-          </>
-        ) : online ? (
+      <button className="icon-btn" aria-label={`Remove ${name}`} title="Remove this Dock and uninstall it" onClick={() => setOpen(true)}><Icon name="unlink" /></button>
+      <ConfirmDialog open={open} title={`Remove ${name}?`} confirmLabel="Remove" busy={busy} onConfirm={remove} onCancel={() => setOpen(false)}>
+        {online ? (
           <p>The Dock uninstalls itself from its computer now: it stops, removes its service and its files, and this panel forgets it. Tablets it set up keep their Guards. To use that computer again, add it as a new Dock.</p>
         ) : (
           <>

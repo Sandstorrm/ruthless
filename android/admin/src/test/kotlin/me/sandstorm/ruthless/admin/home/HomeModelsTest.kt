@@ -13,7 +13,7 @@ class HomeModelsTest {
     /** The shape of `GET /api/admin/overview` from the dev Server, with tablets in each state a Dock reports. */
     private val overview = """
         {"users":[{"id":"u1","name":"Anna","tamperFlags":2,"devices":[{"id":"d1","userId":"u1","name":"Anna's Tablet","pairedAt":1,"icon":"tablet","online":true,"unknownField":1}]}],
-         "docks":[{"id":"k1","name":"storm","platform":"linux","hostname":"storm","version":65,"adbVersion":"1.0.41","adbSource":"system","pairedAt":1794593190872,"lastSeenAt":1794706361763,"removalRequestedAt":null,"canSelfManage":true,"online":true,
+         "docks":[{"id":"k1","name":"storm","platform":"linux","hostname":"storm","version":65,"adbVersion":"1.0.41","adbSource":"system","pairedAt":1794593190872,"lastSeenAt":1794706361763,"removalRequestedAt":null,"online":true,
            "tablets":[
              {"dockId":"k1","serial":"A1","adbSerial":"A1","state":"device","name":"Anna","model":"SM-X610","androidVersion":"16","batteryPercent":80,"charging":true,"accounts":0,"accountTypes":null,"guardVersion":70,"busy":null,"need":"set_up","known":{"id":"d1","name":"Anna's Tablet","userId":"u1"},"firstSeenAt":5},
              {"dockId":"k1","serial":"B2","adbSerial":"B2","state":"device","name":null,"model":"Pixel","androidVersion":"15","batteryPercent":null,"charging":null,"accounts":1,"accountTypes":["com.google"],"guardVersion":null,"busy":null,"need":"accounts","known":null,"firstSeenAt":6},

@@ -15,10 +15,6 @@ export const EMAIL_KEY = "quick_sign_in_email";
 /** Quick sign in is off until it is switched on (asked for by the user 2026-11-13). Saved credentials are kept while it is off. */
 export const ENABLED_KEY = "quick_sign_in_enabled";
 
-/** The first Dock version that knows `type_password`. An older Dock would reject it. */
-export const TYPE_PASSWORD_MIN_DOCK_VERSION = 34;
-/** The first Dock version that knows `type_email`. */
-export const TYPE_EMAIL_MIN_DOCK_VERSION = 38;
 /** A typing request that is not picked up by then is dropped: the person is no longer standing at the field. */
 const TYPE_EXPIRY_MS = 2 * 60 * 1000;
 
@@ -60,8 +56,7 @@ function startTyping(db: Db, deviceId: string, kind: "email" | "password", dispa
   if (!device) return { error: "unknown_device" };
   const value = getSetting(db, kind === "email" ? EMAIL_KEY : PASSWORD_KEY);
   if (value === undefined) return { error: "nothing_saved" };
-  const minDock = kind === "email" ? TYPE_EMAIL_MIN_DOCK_VERSION : TYPE_PASSWORD_MIN_DOCK_VERSION;
-  const dockId = device.serial ? dockedTablets(db, now, minDock).get(device.serial) : undefined;
+  const dockId = device.serial ? dockedTablets(db, now).get(device.serial) : undefined;
   if (!dockId) return { error: "not_docked" };
   const command = dispatch(dockId, { type: kind === "email" ? "type_email" : "type_password", params: { serial: device.serial!, [kind]: value }, expiresAt: now + TYPE_EXPIRY_MS });
   return command ? { command, dockId } : { error: "dock_offline" };

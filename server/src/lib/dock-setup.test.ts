@@ -7,7 +7,7 @@ import { setHeartbeatMs } from "./heartbeat";
 import { deviceCards, dockedSerials } from "./panel";
 import { canSetUp, showOnHome, tabletNeed } from "./dock-need";
 import { tabletCards } from "./dock-tablets";
-import { dockUninstalls, startUninstall, UNINSTALL_MIN_DOCK_VERSION } from "./dock-uninstall";
+import { dockUninstalls, startUninstall } from "./dock-uninstall";
 import { createDockCode, pairDock, reportDockStatus } from "./docks";
 import { pairDevice } from "./pairing";
 import { createPairingToken } from "./pairing";
@@ -173,7 +173,7 @@ describe("a setup's ack", () => {
   it("tells the caller about each replaced device it asked to remove, so a docked one can be uninstalled", () => {
     const ada = createUser(db, "Ada");
     const old = pairDevice(db, createPairingToken(db, ada.id, { serial: "T-OLD" }).pairingToken)!;
-    reportAs(UNINSTALL_MIN_DOCK_VERSION, { serial: "T1" }, { serial: "T-OLD", charging: true });
+    reportAs(78, { serial: "T1" }, { serial: "T-OLD", charging: true });
     const r = startSetup(db, request({ userId: ada.id, replaceDeviceIds: [old.deviceId] }), dispatch, true);
     if ("error" in r) throw new Error(r.error);
     const told: string[] = [];
@@ -245,7 +245,7 @@ describe("removing a docked device", () => {
 
   it("queues uninstall_guard for the Dock that sees the tablet docked, and tells the Guard to leave the uninstall to it", () => {
     const id = paired("T1");
-    reportAs(UNINSTALL_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    reportAs(78, { serial: "T1", charging: true });
     expect(dockUninstalls(db, id)).toBe(true);
     const c = startUninstall(db, id, dispatch);
     expect(c).toMatchObject({ type: "uninstall_guard", params: { serial: "T1" } });
@@ -255,23 +255,14 @@ describe("removing a docked device", () => {
 
   it("does nothing for a device that is not docked: not charging, not seen, no serial, or its Dock is quiet", () => {
     const id = paired("T1");
-    reportAs(UNINSTALL_MIN_DOCK_VERSION, { serial: "T1", charging: false });
+    reportAs(78, { serial: "T1", charging: false });
     expect(startUninstall(db, id, dispatch)).toBeNull();
     expect(dockUninstalls(db, id)).toBe(false);
-    reportAs(UNINSTALL_MIN_DOCK_VERSION, { serial: "OTHER", charging: true });
+    reportAs(78, { serial: "OTHER", charging: true });
     expect(startUninstall(db, id, dispatch)).toBeNull();
     expect(startUninstall(db, paired(undefined), dispatch)).toBeNull();
-    reportAs(UNINSTALL_MIN_DOCK_VERSION, { serial: "T1", charging: true });
+    reportAs(78, { serial: "T1", charging: true });
     expect(startUninstall(db, id, dispatch, Date.now() + 60 * 60_000)).toBeNull();
-    expect(pendingDockCommands(db, dockId)).toHaveLength(0);
-  });
-
-  it("leaves a Dock too old to know the command out: the Guard asks for the uninstall itself", () => {
-    const id = paired("T1");
-    reportAs(UNINSTALL_MIN_DOCK_VERSION - 1, { serial: "T1", charging: true });
-    expect(deviceCards(db)[0].docked).toBe(true); // Docked for display, whatever its version.
-    expect(dockUninstalls(db, id)).toBe(false);
-    expect(startUninstall(db, id, dispatch)).toBeNull();
     expect(pendingDockCommands(db, dockId)).toHaveLength(0);
   });
 });

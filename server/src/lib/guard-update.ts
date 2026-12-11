@@ -10,9 +10,6 @@ import { dockedTablets } from "./panel";
 import { SERVER_URL_KEY, isLoopback } from "./server-url";
 import { getSetting } from "./settings";
 
-/** The first Dock version that knows `update_guard_adb`. */
-export const UPDATE_MIN_DOCK_VERSION = 35;
-
 /** How long a pushed update may wait for a Guard that connects late. The sweep pushes again on the next connect. */
 const LIVE_EXPIRY_MS = 30 * 60 * 1000;
 const DOCK_EXPIRY_MS = 15 * 60 * 1000;
@@ -56,7 +53,7 @@ export interface UpdateOptions {
 export function queueGuardUpdates(db: Db, o: UpdateOptions): { live: number; adb: number } {
   const now = o.now ?? Date.now();
   const serverUrl = getSetting(db, SERVER_URL_KEY);
-  const docked = dockedTablets(db, now, UPDATE_MIN_DOCK_VERSION);
+  const docked = dockedTablets(db, now);
   const out = { live: 0, adb: 0 };
   for (const d of db.select().from(devices).where(isNull(devices.removedAt)).all()) {
     if (!isOutdated(d.version, o.latest) || d.removalRequestedAt !== null) continue;

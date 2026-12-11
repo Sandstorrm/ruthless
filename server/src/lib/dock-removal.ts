@@ -5,24 +5,23 @@ import type { Db } from "@/db";
 import { docks } from "@/db/schema";
 import type { components } from "@/generated/schema";
 import type { Command } from "./commands";
-import { type DockDispatch, DOCK_SELF_MIN_VERSION, revokeDock } from "./docks";
+import { type DockDispatch, revokeDock } from "./docks";
 
 type CommandAck = components["schemas"]["CommandAck"];
 
 /** How long an offline Dock is given to reconnect and remove itself before the Server forgets it. */
 export const DOCK_REMOVAL_GRACE_MS = 24 * 60 * 60 * 1000;
 
-export type DockRemovalError = { error: "unknown_dock" | "too_old" | "already_requested" };
+export type DockRemovalError = { error: "unknown_dock" | "already_requested" };
 
 /**
  * The admin asked for this Dock to uninstall itself. Marks it as being removed and queues `uninstall_dock`, which waits for
- * the Dock if it is offline. A Dock too old to know the command has to be revoked instead (it stays installed on its computer).
+ * the Dock if it is offline.
  */
 export function startDockRemoval(db: Db, dockId: string, dispatch: DockDispatch, now = Date.now()): { command: Command } | DockRemovalError {
   const d = db.select().from(docks).where(eq(docks.id, dockId)).get();
   if (!d || d.revokedAt !== null) return { error: "unknown_dock" };
   if (d.removalRequestedAt !== null) return { error: "already_requested" };
-  if (d.version === null || d.version < DOCK_SELF_MIN_VERSION) return { error: "too_old" };
   const command = dispatch(dockId, { type: "uninstall_dock", params: {}, expiresAt: now + DOCK_REMOVAL_GRACE_MS });
   if (!command) return { error: "unknown_dock" };
   db.update(docks).set({ removalRequestedAt: now }).where(eq(docks.id, dockId)).run();

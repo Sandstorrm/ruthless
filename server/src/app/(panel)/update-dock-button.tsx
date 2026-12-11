@@ -7,7 +7,6 @@ import { versionName } from "@/lib/version-name";
 const WHY: Record<string, string> = {
   offline: "The Dock is offline. It updates by itself when it reconnects.",
   up_to_date: "Already up to date.",
-  too_old: "This Dock is too old to update itself. Update it once by hand.",
   removing: "This Dock is being removed.",
   no_bundle: "This Server has no Dock program to hand out.",
 };

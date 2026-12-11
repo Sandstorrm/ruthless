@@ -5,6 +5,7 @@ import { canonicalJson, entryHash, GENESIS_HASH, type LogEntry } from "./log-cha
 import { countFlagsByUser, listFlagGroups, deleteOldLogs, dismissFlags, ingestLogs, listFlags, listLogs, logCursor, parseLogCursor, retentionDays } from "./logs";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
+import { serverLog } from "./remove-device";
 
 const vectors = JSON.parse(readFileSync(new URL("../../../schema/testvectors/log-chain.json", import.meta.url), "utf8"));
 
@@ -164,6 +165,15 @@ describe("listLogs", () => {
     // What a page by ts alone does: it steps over the other device's entry that shares the boundary ts.
     const first = listLogs(db, { limit: 1 })[0];
     expect(listLogs(db, { limit: 10, before: first.ts }).length).toBe(4);
+  });
+
+  it("lists the Server's own entries newest first even when they share a millisecond, paging included", () => {
+    const now = 1_700_000_000_000;
+    for (const type of ["a", "b", "c"]) serverLog(db, deviceId, type, {}, now); // Seqs -1, -2, -3: lower is newer.
+    expect(listLogs(db, { deviceId, limit: 10 }).map((e) => e.type)).toEqual(["c", "b", "a"]);
+    const first = listLogs(db, { deviceId, limit: 1 });
+    const rest = listLogs(db, { deviceId, limit: 10, cursor: parseLogCursor(logCursor(first[0])) });
+    expect(rest.map((e) => e.type)).toEqual(["b", "a"]);
   });
 
   it("reads a cursor back, a negative seq included, and rejects other text", () => {

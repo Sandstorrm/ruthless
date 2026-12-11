@@ -11,8 +11,6 @@ import { getSetting } from "./settings";
 import { hashToken, newToken } from "./tokens";
 import { getTimeZone, latestAt } from "./zone-time";
 
-/** The first Dock version that knows `rotate_token`. */
-export const ROTATE_MIN_DOCK_VERSION = 33;
 /** The time of night the rotation becomes due, in the Server's time zone. A device that is not docked then rotates when it next is. */
 export const ROTATE_AT = "03:00";
 const ROTATE_EXPIRY_MS = 10 * 60 * 1000;
@@ -51,7 +49,7 @@ export function rotateTokensDue(db: Db, dispatch: Dispatch, now = Date.now()): n
   const serverUrl = getSetting(db, SERVER_URL_KEY);
   if (!serverUrl || isLoopback(serverUrl)) return 0;
   const due = latestAt(now, getTimeZone(db), ROTATE_AT);
-  const docked = dockedTablets(db, now, ROTATE_MIN_DOCK_VERSION);
+  const docked = dockedTablets(db, now);
   let queued = 0;
   for (const d of db.select().from(devices).where(isNull(devices.removedAt)).all()) {
     const dockId = d.serial ? docked.get(d.serial) : undefined;
@@ -80,7 +78,7 @@ const lastClaimed = new Map<string, number>();
 export function claimDockedDevices(db: Db, dispatch: Dispatch, isLive: (deviceId: string) => boolean, now = Date.now()): number {
   const serverUrl = getSetting(db, SERVER_URL_KEY);
   if (!serverUrl || isLoopback(serverUrl)) return 0;
-  const docked = dockedTablets(db, now, ROTATE_MIN_DOCK_VERSION);
+  const docked = dockedTablets(db, now);
   if (docked.size === 0) return 0;
   let queued = 0;
   for (const d of db.select().from(devices).where(isNull(devices.removedAt)).all()) {

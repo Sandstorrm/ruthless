@@ -26,9 +26,9 @@ describe("queueDockUpdates", () => {
     expect(JSON.parse(row.params!)).toEqual({ version: 66, sha256: latest.sha256 });
   });
 
-  it("leaves alone a Dock that is current, offline, unknown, or too old to know the command", () => {
-    const current = mk(66), offline = mk(65), unknown = mk(null), old = mk(64);
-    expect(queueDockUpdates(db, options([current, unknown, old]))).toBe(0);
+  it("leaves alone a Dock that is current, offline or unknown", () => {
+    const current = mk(66), offline = mk(65), unknown = mk(null);
+    expect(queueDockUpdates(db, options([current, unknown]))).toBe(0);
     expect(db.select().from(commands).all()).toHaveLength(0);
     expect(offline).toBeTruthy();
   });
@@ -61,9 +61,8 @@ describe("startDockUpdate (the panel's button)", () => {
   });
 
   it("says why it cannot", () => {
-    const old = mk(64), current = mk(66), offline = mk(65);
+    const current = mk(66), offline = mk(65);
     expect(startDockUpdate(db, "nope", options([]))).toEqual({ error: "unknown_dock" });
-    expect(startDockUpdate(db, old, options([old]))).toEqual({ error: "too_old" });
     expect(startDockUpdate(db, current, options([current]))).toEqual({ error: "up_to_date" });
     expect(startDockUpdate(db, offline, options([]))).toEqual({ error: "offline" });
   });

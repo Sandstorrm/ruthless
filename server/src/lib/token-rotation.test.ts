@@ -10,7 +10,7 @@ import { createUser, ensureSharedPolicy } from "./policies";
 import { dockedTablets } from "./panel";
 import { SERVER_URL_KEY } from "./server-url";
 import { setSetting } from "./settings";
-import { CLAIM_AFTER_MS, CLAIM_EVERY_MS, claimDockedDevices, resetClaims, revokeStaleRotations, rotateTokensDue, ROTATE_MIN_DOCK_VERSION } from "./token-rotation";
+import { CLAIM_AFTER_MS, CLAIM_EVERY_MS, claimDockedDevices, resetClaims, revokeStaleRotations, rotateTokensDue } from "./token-rotation";
 import { scrubSetupTokens } from "./dock-setup";
 import { recordDockAck } from "./commands";
 import { setTimeZone } from "./zone-time";
@@ -28,7 +28,7 @@ beforeEach(() => {
   ensureSharedPolicy(db);
   setTimeZone(db, "UTC");
   setSetting(db, SERVER_URL_KEY, "http://192.168.1.10:3010");
-  dockId = pairDock(db, createDockCode(db).code, { version: ROTATE_MIN_DOCK_VERSION, platform: "linux" })!.dockId;
+  dockId = pairDock(db, createDockCode(db).code, { version: 78, platform: "linux" })!.dockId;
   const userId = createUser(db, "Anna").id;
   const paired = pairDevice(db, createPairingToken(db, userId, { deviceName: "Tablet", serial: "T1" }).pairingToken)!;
   deviceId = paired.deviceId;
@@ -36,7 +36,7 @@ beforeEach(() => {
   db.update(devices).set({ pairedAt: utc("2026-11-01T00:00:00") }).where(eq(devices.id, deviceId)).run(); // Paired long before the nights below.
 });
 
-const dock = (now: number, charging = true, version = ROTATE_MIN_DOCK_VERSION) =>
+const dock = (now: number, charging = true, version = 78) =>
   reportDockStatus(db, dockId, { version, platform: "linux", tablets: [{ serial: "T1", adbSerial: "T1", state: "device", charging }] as never }, now);
 
 describe("nightly rotation", () => {
@@ -74,10 +74,8 @@ describe("nightly rotation", () => {
     expect(rotateTokensDue(db, dispatch, utc("2026-11-13T01:00:00"))).toBe(0);
   });
 
-  it("needs a Dock that knows the command, a charging tablet and a usable Server address", () => {
+  it("needs a charging tablet and a usable Server address", () => {
     const now = utc("2026-11-12T03:30:00");
-    dock(now, true, ROTATE_MIN_DOCK_VERSION - 1);
-    expect(rotateTokensDue(db, dispatch, now)).toBe(0);
     dock(now, false);
     expect(rotateTokensDue(db, dispatch, now)).toBe(0);
     dock(now);

@@ -96,7 +96,14 @@ export interface LogQuery {
   limit: number;
 }
 
-/** A place in the listing: the entry a page ended on. The listing is ordered by ts, then seq, then device, so that is a total order and no entry is lost between pages. */
+/**
+ * Where an entry falls among others of the same millisecond. A Guard's seq counts up (newer is higher); the Server's own
+ * entries count down below zero (newer is lower), so their order is the seq with the sign dropped.
+ */
+const seqRank = sql<number>`CASE WHEN ${logEntries.seq} < 0 THEN -${logEntries.seq} ELSE ${logEntries.seq} END`;
+const rankOf = (seq: number) => Math.abs(seq);
+
+/** A place in the listing: the entry a page ended on. The listing is ordered by ts, then seq rank, then device, so that is a total order and no entry is lost between pages. */
 export interface LogCursor {
   ts: number;
   seq: number;
@@ -128,11 +135,11 @@ export function listLogs(db: Db, q: LogQuery) {
       q.before !== undefined ? lt(logEntries.ts, q.before) : undefined,
       q.cursor ? or(
         lt(logEntries.ts, q.cursor.ts),
-        and(eq(logEntries.ts, q.cursor.ts), or(lt(logEntries.seq, q.cursor.seq), and(eq(logEntries.seq, q.cursor.seq), lt(logEntries.deviceId, q.cursor.deviceId)))),
+        and(eq(logEntries.ts, q.cursor.ts), or(sql`${seqRank} < ${rankOf(q.cursor.seq)}`, and(sql`${seqRank} = ${rankOf(q.cursor.seq)}`, lt(logEntries.deviceId, q.cursor.deviceId)))),
       ) : undefined,
       q.text ? sql`(${logEntries.type} || ' ' || ${logEntries.data}) LIKE ${`%${q.text.replace(/[\\%_]/g, "\\$&")}%`} ESCAPE '\\'` : undefined,
     ))
-    .orderBy(desc(logEntries.ts), desc(logEntries.seq), desc(logEntries.deviceId))
+    .orderBy(desc(logEntries.ts), desc(seqRank), desc(logEntries.deviceId))
     .limit(q.limit)
     .all();
   return rows.map((r) => ({ ...r, data: JSON.parse(r.data) as Record<string, unknown> }));

@@ -24,11 +24,8 @@ describe("startDockRemoval", () => {
     expect(startDockRemoval(db, dockId, dispatch(), now + 1)).toEqual({ error: "already_requested" });
   });
 
-  it("refuses a Dock that is unknown, revoked or too old to remove itself", () => {
+  it("refuses a Dock that is unknown", () => {
     expect(startDockRemoval(db, "nope", dispatch())).toEqual({ error: "unknown_dock" });
-    const old = mk(64);
-    expect(startDockRemoval(db, old.dockId, dispatch())).toEqual({ error: "too_old" });
-    expect(row(old.dockId).removalRequestedAt).toBeNull();
     expect(db.select().from(commands).all()).toHaveLength(0);
   });
 });

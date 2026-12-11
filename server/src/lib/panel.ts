@@ -13,7 +13,6 @@ import { tabletCards, type TabletCard } from "./dock-tablets";
 import { cachedGuard, isOutdated } from "./guard-build";
 import { isLive } from "./live";
 import { forgetExpiredDockRemovals } from "./dock-removal";
-import { DOCK_SELF_MIN_VERSION } from "./docks";
 import { forgetExpiredRemovals } from "./remove-device";
 import { countFlagsByUser, listLogs } from "./logs";
 import { parsePrefs, PREFS_COOKIE, type Prefs } from "./prefs";
@@ -64,20 +63,18 @@ export interface UserCard {
   tamperFlags: number;
 }
 
-/** The Docks that count as online (live socket, or seen within the heartbeat window). `minDockVersion` leaves out older ones. */
-export function onlineDockIds(db: Db, now = Date.now(), minDockVersion = 0): Set<string> {
+/** The Docks that count as online (live socket, or seen within the heartbeat window). */
+export function onlineDockIds(db: Db, now = Date.now()): Set<string> {
   const within = onlineWithinMs(getHeartbeatMs(db));
-  return new Set(db.select({ id: docks.id, seen: docks.lastSeenAt, version: docks.version }).from(docks).where(isNull(docks.revokedAt)).all()
-    .filter((d) => (d.version ?? 0) >= minDockVersion)
+  return new Set(db.select({ id: docks.id, seen: docks.lastSeenAt }).from(docks).where(isNull(docks.revokedAt)).all()
     .filter((d) => isDockLive(d.id) || (d.seen !== null && now - d.seen < within)).map((d) => d.id));
 }
 
 /**
  * The tablets that an online Dock sees, answering over ADB, and that are charging: serial to the Dock that sees it.
- * `minDockVersion` leaves out Docks older than that, for work only newer Docks know how to do.
  */
-export function dockedTablets(db: Db, now = Date.now(), minDockVersion = 0): Map<string, string> {
-  const online = onlineDockIds(db, now, minDockVersion);
+export function dockedTablets(db: Db, now = Date.now()): Map<string, string> {
+  const online = onlineDockIds(db, now);
   return new Map(db.select().from(dockTablets).all().filter((t) => online.has(t.dockId) && t.state === "device" && t.charging === true).map((t) => [t.serial, t.dockId]));
 }
 
@@ -131,7 +128,6 @@ export interface DockCard {
   /** When the admin asked the Dock to uninstall itself; it is forgotten once it says it is doing so, or after 24 hours. */
   removalRequestedAt: number | null;
   /** The Dock is new enough to update and remove itself from the panel (version 65 or newer). */
-  canSelfManage: boolean;
   tablets: TabletCard[];
 }
 
@@ -142,7 +138,6 @@ export function dockCards(db: Db, now = Date.now()): DockCard[] {
   return db.select().from(docks).where(isNull(docks.revokedAt)).orderBy(docks.pairedAt).all().map((d) => ({
     id: d.id, name: d.name, platform: d.platform, hostname: d.hostname, version: d.version, adbVersion: d.adbVersion, adbSource: d.adbSource,
     pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt, removalRequestedAt: d.removalRequestedAt,
-    canSelfManage: d.version !== null && d.version >= DOCK_SELF_MIN_VERSION,
     online: isDockLive(d.id) || (d.lastSeenAt !== null && now - d.lastSeenAt < within),
     tablets: tabletCards(db, d.id),
   }));

@@ -64,7 +64,6 @@ data class DockCard(
     val lastSeenAt: Long? = null,
     val online: Boolean = false,
     val removalRequestedAt: Long? = null,
-    val canSelfManage: Boolean = false,
     val tablets: List<TabletCard> = emptyList(),
 )
 

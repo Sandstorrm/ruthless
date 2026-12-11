@@ -30,7 +30,6 @@ data class DockDto(
     val lastSeenAt: Long? = null,
     val online: Boolean = false,
     val removalRequestedAt: Long? = null,
-    val canSelfManage: Boolean = false,
 )
 
 @Serializable data class DocksDto(val docks: List<DockDto> = emptyList(), val serverVersion: Int = 0)
@@ -224,13 +223,11 @@ object DockRules {
     val UPDATE_PROBLEMS = mapOf(
         "offline" to "The Dock is offline. It updates by itself when it reconnects.",
         "up_to_date" to "Already up to date.",
-        "too_old" to "This Dock is too old to update itself. Update it once by hand.",
         "removing" to "This Dock is being removed.",
         "no_bundle" to "This Server has no Dock program to hand out.",
     )
 
     val REMOVE_PROBLEMS = mapOf(
-        "too_old" to "This Dock is too old to remove itself. Revoke it instead.",
         "already_requested" to "It is already being removed.",
     )
 
