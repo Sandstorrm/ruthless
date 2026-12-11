@@ -29,3 +29,11 @@ local.properties
 
 # The release signing key and its passwords (plan step 25). Never commit these.
 .signing/
+
+# macOS
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
