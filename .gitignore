@@ -26,3 +26,6 @@ local.properties
 # Kotlin compiler session files
 .kotlin/
 
+
+# The release signing key and its passwords (plan step 25). Never commit these.
+.signing/

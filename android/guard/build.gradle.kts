@@ -14,11 +14,11 @@ val releases = File(rootDir.parentFile, "schema/RELEASES").readLines().map { it.
     .filter { it.isNotEmpty() && !it.startsWith("#") }.joinToString(",") { it.split(Regex("\\s+")).joinToString(":") }
 
 // The release key (spec: Versioning, plan step 25). The keystore and its passwords stay out of the repo: a properties file with
-// storeFile, storePassword, keyAlias and keyPassword, found through RUTHLESS_SIGNING_PROPERTIES or at ~/.ruthless-signing/release.properties.
+// storeFile, storePassword, keyAlias and keyPassword, found through RUTHLESS_SIGNING_PROPERTIES or at .signing/release.properties in the repo (ignored by git and Docker).
 // Without it the release build is not made (debug builds do not need it).
 val signingProps = Properties()
 val signingFile = System.getenv("RUTHLESS_SIGNING_PROPERTIES")?.let { File(it) }
-    ?: File(System.getProperty("user.home"), ".ruthless-signing/release.properties")
+    ?: File(rootDir.parentFile, ".signing/release.properties")
 if (signingFile.isFile) signingFile.inputStream().use { signingProps.load(it) }
 
 android {

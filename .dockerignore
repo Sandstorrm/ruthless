@@ -10,3 +10,6 @@ server/data
 server/*.tsbuildinfo
 dock/node_modules
 dock/dist
+
+# Never part of an image (the rules above already leave it out).
+.signing
