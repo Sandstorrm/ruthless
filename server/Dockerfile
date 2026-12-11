@@ -21,6 +21,8 @@ WORKDIR /repo/server
 COPY --from=deps /repo/server/node_modules ./node_modules
 COPY server ./
 COPY schema/VERSION schema/RELEASES /repo/schema/
+# The Guard APK is a GitHub Release asset. server/apk/guard.json pins it (build code, SHA-256, URL) and this checks the download.
+RUN node scripts/fetch-guard-apk.mjs
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
@@ -37,7 +39,7 @@ COPY --from=build --chown=node:node /repo/server/.next/static ./.next/static
 COPY --from=build --chown=node:node /repo/server/drizzle ./drizzle
 # Wraps Next with a plain HTTP server so the live channel (WebSocket) can be served.
 COPY --from=build --chown=node:node /repo/server/live-server.js ./live-server.js
-# The Guard APK, built on the dev machine and committed. Next's tracing can't see it, since the route reads it by path at runtime.
+# The Guard APK (downloaded and checked in the build stage). Next's tracing can't see it, since the route reads it by path at runtime.
 COPY --from=build --chown=node:node /repo/server/apk ./apk
 # The Dock bundle (served at /v1/dock/dock.mjs and checked by the run and install scripts).
 COPY --from=dock --chown=node:node /repo/dock/dist/dock.mjs ./dock/dock.mjs

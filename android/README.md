@@ -59,12 +59,17 @@ The Admin panel's pairing dialog shows a QR code with the Server URL (Settings >
 
 ### Updating the APK the Server hosts
 
-The Server serves `server/apk/ruthless-guard.apk`, committed with each push. Build it on this machine (an update only installs over an existing Guard if the signing key is the same, and the debug key belongs to this machine), after bumping `schema/VERSION`:
+The Server serves the Guard APK from `server/apk/ruthless-guard.apk`, which is not in git. The Docker build downloads the one that `server/apk/guard.json` pins (build code, SHA-256 and the URL of a GitHub Release asset). An update only installs over an existing Guard if the signing key is the same, so the hosted APK is always the release build, signed with your release key. The key and its passwords stay out of git: a properties file with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`, at `.signing/release.properties` (ignored by git and Docker) or wherever `RUTHLESS_SIGNING_PROPERTIES` points. Without it the release build is not made.
+
+After bumping `schema/VERSION` and pushing the commit (to `dev`, say), from the repo root:
 
 ```bash
-./gradlew :guard:assembleDebug
-cp guard/build/outputs/apk/debug/guard-debug.apk ../server/apk/ruthless-guard.apk
+scripts/publish-apk.sh               # builds :guard:assembleRelease, makes the GitHub Release, writes server/apk/guard.json
+scripts/publish-apk.sh --apk FILE    # publish a build you already have
+scripts/publish-apk.sh --dry-run     # check everything, upload nothing
 ```
+
+Then commit `server/apk/guard.json` with the build. Each build is its own Release, named like the build (`1`, `1-79`; test builds are pre-releases) and never changed after it is made. To run a Server from source, put the file in place with `node server/scripts/fetch-guard-apk.mjs`.
 
 ## Things learned on a real tablet (SM-X610, Android 16)
 

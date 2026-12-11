@@ -43,7 +43,7 @@ Drizzle with better-sqlite3. After editing `src/db/schema.ts`, run `npm run db:g
 Device endpoints (the Guard protocol, from `schema/openapi.yaml`), authenticated with the per-device bearer token:
 
 - `POST /v1/pair`
-- `GET /v1/guard.apk`: the Guard APK, public (an unpaired tablet has no token). The file is `server/apk/ruthless-guard.apk`, built on the dev machine and committed, so it ships with every deploy. `RUTHLESS_APK_PATH` overrides the path. The panel's pairing dialog shows a QR code that links to it.
+- `GET /v1/guard.apk`: the Guard APK, public (an unpaired tablet has no token). The file is `server/apk/ruthless-guard.apk`. It is not in git: it is a GitHub Release asset, pinned by `server/apk/guard.json` (build code, SHA-256, URL), and the Docker build downloads and checks it (`server/scripts/fetch-guard-apk.mjs`). For `npm run dev`, run `node scripts/fetch-guard-apk.mjs` once, or point `RUTHLESS_APK_PATH` at your own build. `RUTHLESS_APK_PATH` overrides the path. The panel's pairing dialog shows a QR code that links to it.
 - `PUT /v1/device/capabilities`
 - `PUT /v1/device/apps`: replaces the apps this device reported (id, label, launchable, system). The panel uses them for names and pickers.
 - `GET /v1/policy`

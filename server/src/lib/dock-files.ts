@@ -4,7 +4,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 
-/** The Guard APK is built on the dev machine and committed under `server/apk/`, so it ships with every deploy. */
+/** The Guard APK is a GitHub Release asset that `server/apk/guard.json` pins; the Docker build downloads it into `apk/` (see server/scripts/fetch-guard-apk.mjs). */
 export const apkPath = () => process.env.RUTHLESS_APK_PATH ?? join(/*turbopackIgnore: true*/ process.cwd(), "apk", "ruthless-guard.apk");
 
 /**

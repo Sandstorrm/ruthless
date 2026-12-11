@@ -37,7 +37,7 @@ jobs:
       - name: Work out the tags
         id: tags
         run: |
-          node --test .github/scripts/image-tags.test.mjs
+          node --test .github/scripts/image-tags.test.mjs server/scripts/
           {
             echo "list<<EOF"
             node .github/scripts/image-tags.mjs "$IMAGE"

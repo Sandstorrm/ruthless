@@ -7,6 +7,7 @@ import { buildSetupQr, GUARD_ADMIN_COMPONENT, setupPayload } from "./setup-qr";
 import { SERVER_URL_KEY } from "./server-url";
 import { setSetting } from "./settings";
 import { saveWifi } from "./setup-wifi";
+import { fakeApk } from "./fake-apk.test-util";
 
 const P = "android.app.extra.PROVISIONING_";
 const base = { serverUrl: "https://mdm.example", checksum: "abc_-123", pairingToken: "tok", wifi: null };
@@ -63,6 +64,9 @@ describe("buildSetupQr", () => {
   it("builds a code from the saved URL, network and the Guard APK on disk", async () => {
     setSetting(db, SERVER_URL_KEY, "http://192.168.1.10:3010");
     saveWifi(db, { ssid: "Home", password: "correct horse" });
+    const file = join(mkdtempSync(join(tmpdir(), "apk-")), "guard.apk");
+    writeFileSync(file, fakeApk(Buffer.from("the certificate")));
+    process.env.RUTHLESS_APK_PATH = file;
     const r = await buildSetupQr(db, "tok");
     if ("error" in r) throw new Error(`unexpected ${r.error}`);
     const p = JSON.parse(r.payload);

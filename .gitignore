@@ -11,8 +11,8 @@ data/
 build/
 local.properties
 *.apk
-# The Guard APK the Server hosts is committed on purpose (plan step 11b).
-!server/apk/ruthless-guard.apk
+# The Guard APK the Server hosts is a GitHub Release asset, not part of git. server/apk/guard.json pins it and the build
+# downloads it (server/scripts/fetch-guard-apk.mjs, scripts/publish-apk.sh).
 # The download route lives in a folder named guard.apk.
 !server/src/app/v1/guard.apk/
 *.keystore
@@ -37,3 +37,7 @@ local.properties
 .LSOverride
 .Spotlight-V100
 .Trashes
+
+# The author's own working notes stay on the author's machine.
+plan.md
+docs/Ruthless MDM Spec.md

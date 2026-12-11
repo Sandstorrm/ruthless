@@ -2,7 +2,7 @@
 
 For a plain Docker or Compose setup with the published image, see `docs/self-hosting.md`. This page is the Dokploy build from the repo.
 
-One Dokploy **Application** pointing at the repo.
+One Dokploy **Application** pointing at the repo. The build downloads the Guard APK from the GitHub Release that `server/apk/guard.json` pins, so the build host needs internet access and the repository has to be public (or the build needs a token to read the Release).
 
 | Setting | Value |
 |---|---|

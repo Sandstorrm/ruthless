@@ -7,6 +7,8 @@
 server/node_modules
 server/.next
 server/data
+# Never use a local APK: the build downloads the one server/apk/guard.json pins.
+server/apk/*.apk
 server/*.tsbuildinfo
 dock/node_modules
 dock/dist
