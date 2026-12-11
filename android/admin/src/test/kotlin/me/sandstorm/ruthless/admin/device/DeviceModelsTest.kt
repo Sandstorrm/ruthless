@@ -1,6 +1,7 @@
 package me.sandstorm.ruthless.admin.device
 
 import me.sandstorm.ruthless.admin.net.AdminJson
+import me.sandstorm.ruthless.admin.versionLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -23,13 +24,13 @@ class DeviceModelsTest {
 
     @Test
     fun `an offline device's facts`() {
-        assertEquals(listOf("Seen 5 min ago", "88% charging", "Guard v53"), deviceMeta(device, now = now))
-        assertEquals(listOf("Seen 5 min ago", "88% charging", "Android 16 (samsung SM-X610)", "Guard v53"), deviceMeta(device, showOs = true, now = now))
+        assertEquals(listOf("Seen 5 min ago", "88% charging", "Guard v${versionLabel(53)}"), deviceMeta(device, now = now))
+        assertEquals(listOf("Seen 5 min ago", "88% charging", "Android 16 (samsung SM-X610)", "Guard v${versionLabel(53)}"), deviceMeta(device, showOs = true, now = now))
     }
 
     @Test
     fun `an online device does not say when it was seen and a new one says so`() {
-        assertEquals(listOf("88% charging", "Guard v53"), deviceMeta(device.copy(online = true), now = now))
+        assertEquals(listOf("88% charging", "Guard v${versionLabel(53)}"), deviceMeta(device.copy(online = true), now = now))
         assertEquals(listOf("Not seen yet"), deviceMeta(device.copy(lastSeenAt = null, batteryPercent = null, version = null), now = now))
     }
 
@@ -41,8 +42,8 @@ class DeviceModelsTest {
 
     @Test
     fun `the guard line`() {
-        assertEquals("v53, v70 is available", guardText(device))
-        assertEquals("v53, up to date", guardText(device.copy(outdated = false)))
+        assertEquals("v${versionLabel(53)}, v${versionLabel(70)} is available", guardText(device))
+        assertEquals("v${versionLabel(53)}, up to date", guardText(device.copy(outdated = false)))
         assertEquals("Version not known", guardText(device.copy(version = null)))
     }
 

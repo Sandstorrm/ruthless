@@ -1,5 +1,6 @@
 package me.sandstorm.ruthless.guard
 
+import me.sandstorm.ruthless.core.VersionName
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -124,7 +125,7 @@ fun NoPinScreen(onScan: (() -> Unit)? = null) {
                 Button(onClick = onScan, Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp)) { Text("Scan pairing code") }
             }
             Text(
-                "Guard v${BuildConfig.REPO_VERSION}",
+                "Guard v${VersionName.of(BuildConfig.REPO_VERSION, BuildConfig.RELEASES)}",
                 Modifier.align(Alignment.BottomCenter),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -225,7 +226,7 @@ fun KeypadScreen(
 
 @Composable
 private fun VersionLine(modifier: Modifier) = Text(
-    "Guard v${BuildConfig.REPO_VERSION}", modifier,
+    "Guard v${VersionName.of(BuildConfig.REPO_VERSION, BuildConfig.RELEASES)}", modifier,
     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 

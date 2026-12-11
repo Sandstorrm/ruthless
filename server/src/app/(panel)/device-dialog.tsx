@@ -9,6 +9,7 @@ import { Dropdown } from "@/app/dropdown";
 import { ToastProvider, useToast } from "@/app/toast";
 import { DEVICE_ICONS, type DeviceIcon } from "@/lib/device-icons";
 import { ago } from "@/lib/ago";
+import { versionName } from "@/lib/version-name";
 import type { DeviceCard } from "@/lib/panel";
 import { ForgetDeviceButton } from "./forget-device-button";
 import { RemoveDeviceButton } from "./remove-device-button";
@@ -280,7 +281,7 @@ function DeviceSettings({ device: d, name, icon, userId, users, onEdit }: {
         </div>
 
         <div className="dd-row">
-          <div className="dd-label"><strong>Guard</strong><small>{d.version !== null ? `v${d.version}${d.outdated && d.latestVersion !== null ? `, v${d.latestVersion} is available` : ", up to date"}` : "Version not known"}</small></div>
+          <div className="dd-label"><strong>Guard</strong><small>{d.version !== null ? `v${versionName(d.version)}${d.outdated && d.latestVersion !== null ? `, v${versionName(d.latestVersion)} is available` : ", up to date"}` : "Version not known"}</small></div>
           {canUpdate && <UpdateGuardButton deviceId={d.id} name={d.name} version={d.latestVersion!} />}
         </div>
       </div>

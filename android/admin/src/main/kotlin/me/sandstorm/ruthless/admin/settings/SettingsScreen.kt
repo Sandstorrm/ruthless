@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import me.sandstorm.ruthless.admin.versionLabel
 import me.sandstorm.ruthless.admin.AdminNav
 import me.sandstorm.ruthless.admin.BuildConfig
 import me.sandstorm.ruthless.admin.alerts.NotificationsCard
@@ -248,7 +249,7 @@ fun SettingsScreen(nav: AdminNav) {
                         }
                     }
                     Text(
-                        listOfNotNull(serverVersion?.let { "Ruthless v$it" }, "Admin app v${BuildConfig.REPO_VERSION}").joinToString(" · ") + "\nFirm, but fair.",
+                        listOfNotNull(serverVersion?.let { "Ruthless v${versionLabel(it)}" }, "Admin app v${versionLabel(BuildConfig.REPO_VERSION)}").joinToString(" · ") + "\nFirm, but fair.",
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         style = MaterialTheme.typography.labelLargeEmphasized,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

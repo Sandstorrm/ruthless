@@ -1,6 +1,6 @@
 # schema
 
-`openapi.yaml` is the single source of truth for the policy document, capabilities, commands and log entries. Merge rules are in `MERGE.md`. The repo-wide version number is in `VERSION`.
+`openapi.yaml` is the single source of truth for the policy document, capabilities, commands and log entries. Merge rules are in `MERGE.md`. The repo-wide build code is in `VERSION`; the names it is shown as (`1`, `1-79`) come from `RELEASES`, checked by `testvectors/version-name.json`.
 
 ## Regenerating types
 

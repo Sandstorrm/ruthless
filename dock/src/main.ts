@@ -9,9 +9,9 @@ import { installService } from "./install";
 import { logToConsole, logToFile } from "./log";
 import { runDock } from "./service";
 import { startTui } from "./tui";
-import { VERSION } from "./version";
+import { VERSION, VERSION_NAME } from "./version";
 
-const HELP = `Ruthless Dock ${VERSION}
+const HELP = `Ruthless Dock ${VERSION_NAME}
 
 Usage: dock.mjs [options]
 
@@ -22,7 +22,7 @@ Usage: dock.mjs [options]
   --pair-only    Pair, then exit instead of running
   --install      Install to start on boot as a systemd service (Linux; asks for sudo), then exit
   --no-tui       Print log lines instead of the full-screen interface
-  --version      Print the version
+  --version      Print the build code (the number, not the name)
 
 With no options in a terminal it asks for the address and code, then shows a full-screen view of the Dock: its
 connection, the tablets it sees and its log, with keys to install it (i), see the whole log (l) and quit (q).
@@ -67,7 +67,7 @@ async function pair(a: Args, dataDir: string): Promise<DockConfig> {
 async function main(): Promise<void> {
   const a = parseArgs(process.argv.slice(2));
   if (a.help) return void console.log(HELP);
-  if (a.version) return void console.log(VERSION);
+  if (a.version) return void console.log(VERSION); // The build code: the updater compares it (update.ts).
   const dataDir = resolve(a.data ?? defaultDataDir());
   let config = loadConfig(dataDir);
   // A code on the command line means "pair (again)", which is what the Admin panel's commands pass.

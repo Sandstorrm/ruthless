@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import me.sandstorm.ruthless.admin.versionLabel
 import me.sandstorm.ruthless.admin.ui.ExSpinner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -187,7 +188,7 @@ private fun DockCard(d: DockDto, serverVersion: Int, busy: Boolean, onUpdate: ()
                     d.platform?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant) }
                 }
             }
-            d.version?.let { Text("Dock v$it", style = MaterialTheme.typography.displaySmallEmphasized, fontWeight = FontWeight.Bold, color = scheme.tertiary) }
+            d.version?.let { Text("Dock v${versionLabel(it)}", style = MaterialTheme.typography.displaySmallEmphasized, fontWeight = FontWeight.Bold, color = scheme.tertiary) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusChip(if (d.online) "Online" else "Offline", if (d.online) ChipTone.Good else ChipTone.Neutral)
                 if (outdated) StatusChip("Out of date", ChipTone.Warn)
@@ -231,7 +232,7 @@ private suspend fun updateDock(client: AdminClient, d: DockDto, serverVersion: I
     }
     // The Dock downloads and checks the file, then acks, then restarts; follow the ack for a minute and a half.
     val c = client.awaitCommand(d.id, started.commandId, tries = 90) ?: return "${d.name} did not answer in time."
-    return if (c.status == "done") "${d.name} is restarting on Dock v${started.version ?: serverVersion}." else c.detail ?: "${d.name} did not update."
+    return if (c.status == "done") "${d.name} is restarting on Dock v${versionLabel(started.version ?: serverVersion)}." else c.detail ?: "${d.name} did not update."
 }
 
 /** Removes a Dock: a Dock that can manage itself uninstalls itself first; an older one is only revoked. Returns what to tell the user. */

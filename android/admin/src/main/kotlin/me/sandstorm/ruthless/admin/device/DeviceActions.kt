@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
+import me.sandstorm.ruthless.admin.versionLabel
 import me.sandstorm.ruthless.admin.net.AdminApiException
 import me.sandstorm.ruthless.admin.net.AdminJson
 import me.sandstorm.ruthless.admin.ui.DangerConfirm
@@ -65,7 +66,7 @@ internal fun UpdateGuardButton(deviceId: String, name: String, version: Int, say
                 say(
                     when {
                         c == null -> "$name did not answer in time."
-                        c.status == "done" -> "$name is installing Guard v$version."
+                        c.status == "done" -> "$name is installing Guard v${versionLabel(version)}."
                         else -> c.detail ?: "$name did not update."
                     },
                 )

@@ -3,6 +3,7 @@
 !server
 !dock
 !schema/VERSION
+!schema/RELEASES
 server/node_modules
 server/.next
 server/data

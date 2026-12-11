@@ -5,6 +5,7 @@ import type { DockTablet } from "./api";
 import { type LogLine, logToConsole, onLog, recentLogs, stamp, warn } from "./log";
 import type { DockHandle, DockState } from "./service";
 import { GUARD_PACKAGE } from "./provision";
+import { nameOf } from "./version";
 
 export type Mode = "main" | "log" | "confirm";
 export interface View {
@@ -72,7 +73,7 @@ export function describeTablet(t: DockTablet): string {
   if (t.state === "no_debugging") return "USB debugging is off. Turn it on in Developer options";
   if (t.state === "adb_blocked") return "Plugged in, but this Dock's adb cannot see it. Is another adb server running?";
   if (t.state === "offline") return "Not answering. Unplug it and plug it in again";
-  if (t.deviceOwner?.startsWith(`${GUARD_PACKAGE}/`)) return `Guard installed${t.guardVersion !== undefined ? ` (v${t.guardVersion})` : ""}`;
+  if (t.deviceOwner?.startsWith(`${GUARD_PACKAGE}/`)) return `Guard installed${t.guardVersion !== undefined ? ` (v${nameOf(t.guardVersion)})` : ""}`;
   if (t.deviceOwner) return "Another app is Device Owner";
   if ((t.accounts ?? 0) > 0) return `${t.accounts} account${t.accounts === 1 ? "" : "s"} signed in`;
   return "No Guard yet. Ready to set up";
@@ -97,7 +98,7 @@ export function render(state: DockState, logs: readonly LogLine[], view: View, s
   };
 
   const conn = state.connected ? "● connected" : "○ not connected";
-  const left = fit(` Ruthless Dock ${state.version} · ${state.name}`, Math.max(0, cols - conn.length - 1));
+  const left = fit(` Ruthless Dock ${nameOf(state.version)} · ${state.name}`, Math.max(0, cols - conn.length - 1));
   out.push(bold(fit(`${left}${conn} `, cols).replace(conn, (state.connected ? green : red)(conn))));
 
   if (view.mode === "log") {

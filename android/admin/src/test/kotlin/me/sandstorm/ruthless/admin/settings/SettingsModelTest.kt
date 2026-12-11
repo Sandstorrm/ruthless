@@ -5,6 +5,7 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import me.sandstorm.ruthless.admin.net.AdminJson
+import me.sandstorm.ruthless.admin.versionLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -168,8 +169,8 @@ class SettingsModelTest {
 
     // ---- Docks ----
     @Test fun dockVersionReadsLikeTheGuardsAndThePanels() {
-        assertEquals("Dock v27 · linux", DockRules.meta(DockDto(id = "d", version = 27, platform = "linux")))
-        assertEquals("Dock v27", DockRules.meta(DockDto(id = "d", version = 27)))
+        assertEquals("Dock v${versionLabel(27)} · linux", DockRules.meta(DockDto(id = "d", version = 27, platform = "linux")))
+        assertEquals("Dock v${versionLabel(27)}", DockRules.meta(DockDto(id = "d", version = 27)))
         assertEquals("linux", DockRules.meta(DockDto(id = "d", platform = "linux")))
         assertEquals("", DockRules.meta(DockDto(id = "d")))
     }

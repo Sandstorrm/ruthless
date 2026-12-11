@@ -1,0 +1,15 @@
+{
+  "comment": "Cases for the name of a build (schema/RELEASES). `releases` is the compact form the builds receive: 'release:code' pairs joined by commas. Checked by the Server, Dock and Kotlin tests, which must agree.",
+  "cases": [
+    { "releases": "", "code": 78, "name": "0-78" },
+    { "releases": "", "code": 1, "name": "0-1" },
+    { "releases": "1:78", "code": 77, "name": "0-77" },
+    { "releases": "1:78", "code": 78, "name": "1" },
+    { "releases": "1:78", "code": 79, "name": "1-79" },
+    { "releases": "1:78,2:85", "code": 84, "name": "1-84" },
+    { "releases": "1:78,2:85", "code": 85, "name": "2" },
+    { "releases": "1:78,2:85", "code": 86, "name": "2-86" },
+    { "releases": "2:85,1:78", "code": 80, "name": "1-80" },
+    { "releases": " 1:78 , bad, 2:x ", "code": 90, "name": "1-90" }
+  ]
+}

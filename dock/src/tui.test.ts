@@ -3,6 +3,7 @@ import type { DockTablet } from "./api";
 import { resetLog, type LogLine } from "./log";
 import type { DockState } from "./service";
 import { describeTablet, fit, handleKey, initialView, render, type View } from "./tui";
+import { nameOf } from "./version";
 
 beforeEach(resetLog);
 
@@ -62,7 +63,7 @@ describe("render", () => {
 
   it("shows the Dock, the Server, adb, the tablets and the newest log lines", () => {
     const screen = render(state({ tablets: [tablet({ model: "SM-X610", serial: "RZ1", batteryPercent: 44, charging: true, accounts: 0 })] }), lines(100), initialView(), { cols: 120, rows: 20 }, 10000).map(plain).join("\n");
-    expect(screen).toContain("Ruthless Dock 24 · storm");
+    expect(screen).toContain(`Ruthless Dock ${nameOf(24)} · storm`);
     expect(screen).toContain("● connected");
     expect(screen).toContain("http://10.0.0.10:3010");
     expect(screen).toContain("Android Debug Bridge version 1.0.41 (this computer's)");
@@ -103,7 +104,7 @@ describe("describeTablet and fit", () => {
     expect(describeTablet(tablet({ state: "no_debugging" }))).toMatch(/USB debugging is off/);
     expect(describeTablet(tablet({ state: "adb_blocked" }))).toMatch(/another adb server/);
     expect(describeTablet(tablet({ state: "offline" }))).toMatch(/Not answering/);
-    expect(describeTablet(tablet({ deviceOwner: "me.sandstorm.ruthless.guard/x.Y", guardVersion: 24 }))).toBe("Guard installed (v24)");
+    expect(describeTablet(tablet({ deviceOwner: "me.sandstorm.ruthless.guard/x.Y", guardVersion: 24 }))).toBe(`Guard installed (v${nameOf(24)})`);
     expect(describeTablet(tablet({ deviceOwner: "com.other/x.Y" }))).toMatch(/Another app/);
     expect(describeTablet(tablet({ accounts: 2 }))).toBe("2 accounts signed in");
     expect(describeTablet(tablet({ busy: "Installing the Guard" }))).toBe("Installing the Guard");

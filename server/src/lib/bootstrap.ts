@@ -1,3 +1,4 @@
+import { versionName } from "./version-name";
 import { getDb } from "@/db";
 import { deleteOldCommands, expireCommands } from "./commands";
 import { deleteOldAlerts, sweepOfflineDevices } from "./alerts";
@@ -30,7 +31,7 @@ export function bootstrap(): void {
   scheduleDockUpdates(db);
   installLive();
   installDockLive();
-  console.log(`[ruthless] Server version ${process.env.RUTHLESS_VERSION ?? "unknown"} ready.`);
+  console.log(`[ruthless] Server version ${process.env.RUTHLESS_VERSION ? versionName(Number(process.env.RUTHLESS_VERSION)) : "unknown"} ready.`);
 }
 
 /** Apps devices reported before this feature existed (or while the Server was down) get decided now, not at the next report. */
@@ -109,7 +110,7 @@ function scheduleGuardUpdates(db: ReturnType<typeof getDb>): void {
         dispatchDevice: (id, input) => dispatchCommand(db, id, input),
         dispatchDock: (id, input) => dispatchDockCommand(db, id, input),
       });
-      if (sent.live + sent.adb > 0) console.log(`[ruthless] Guard v${latest.version}: update sent live to ${sent.live} and over ADB to ${sent.adb}.`);
+      if (sent.live + sent.adb > 0) console.log(`[ruthless] Guard v${versionName(latest.version)}: update sent live to ${sent.live} and over ADB to ${sent.adb}.`);
     } catch (e) {
       console.error("[ruthless] Guard update sweep failed", e);
     }
@@ -125,7 +126,7 @@ function scheduleDockUpdates(db: ReturnType<typeof getDb>): void {
       const latest = await latestDock();
       if (!latest) return;
       const sent = queueDockUpdates(db, { latest, isLive: isDockLive, dispatch: (id, input) => dispatchDockCommand(db, id, input) });
-      if (sent > 0) console.log(`[ruthless] Dock v${latest.version}: update sent to ${sent} Dock(s).`);
+      if (sent > 0) console.log(`[ruthless] Dock v${versionName(latest.version)}: update sent to ${sent} Dock(s).`);
     } catch (e) {
       console.error("[ruthless] Dock update sweep failed", e);
     }

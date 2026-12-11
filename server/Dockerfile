@@ -1,4 +1,4 @@
-# Build context is the repo root, so the build can reach schema/VERSION and dock/:
+# Build context is the repo root, so the build can reach schema/VERSION, schema/RELEASES and dock/:
 #   docker build -f server/Dockerfile .
 FROM node:22-bookworm-slim AS deps
 # better-sqlite3 ships prebuilt binaries; the toolchain is only a fallback and is not part of the final image.
@@ -13,14 +13,14 @@ WORKDIR /repo/dock
 COPY dock/package.json dock/package-lock.json ./
 RUN npm ci
 COPY dock ./
-COPY schema/VERSION /repo/schema/VERSION
+COPY schema/VERSION schema/RELEASES /repo/schema/
 RUN npm run build
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /repo/server
 COPY --from=deps /repo/server/node_modules ./node_modules
 COPY server ./
-COPY schema/VERSION /repo/schema/VERSION
+COPY schema/VERSION schema/RELEASES /repo/schema/
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 

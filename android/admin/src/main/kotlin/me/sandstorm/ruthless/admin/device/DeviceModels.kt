@@ -7,6 +7,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import me.sandstorm.ruthless.admin.versionLabel
 import me.sandstorm.ruthless.admin.net.AdminApiException
 import me.sandstorm.ruthless.admin.net.AdminClient
 import me.sandstorm.ruthless.admin.net.AdminJson
@@ -99,7 +100,7 @@ fun deviceMeta(d: DeviceCard, showOs: Boolean = false, now: Long = System.curren
     if (d.online) null else if (d.lastSeenAt == null) "Not seen yet" else "Seen ${agoText(d.lastSeenAt, now)}",
     d.batteryPercent?.let { "$it%${if (d.charging == true) " charging" else ""}" },
     if (showOs) d.osVersion else null,
-    d.version?.let { "Guard v$it" },
+    d.version?.let { "Guard v${versionLabel(it)}" },
 )
 
 /** The facts line of the dialog's header: OS, when it was paired, and when it was last seen (offline only). */
@@ -120,8 +121,8 @@ internal fun frontText(c: CurrentApp?): String? = when {
 /** The state line under the Guard row of the Settings tab. */
 fun guardText(d: DeviceCard): String = when {
     d.version == null -> "Version not known"
-    d.outdated && d.latestVersion != null -> "v${d.version}, v${d.latestVersion} is available"
-    else -> "v${d.version}, up to date"
+    d.outdated && d.latestVersion != null -> "v${versionLabel(d.version)}, v${versionLabel(d.latestVersion)} is available"
+    else -> "v${versionLabel(d.version)}, up to date"
 }
 
 /** The Update button's reasons. */

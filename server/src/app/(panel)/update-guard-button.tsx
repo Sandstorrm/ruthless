@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Icon } from "@/app/icons";
 import { useToast } from "@/app/toast";
+import { versionName } from "@/lib/version-name";
 
 const WHY: Record<string, string> = {
   offline: "The device is offline. It updates when it reconnects, or from a Dock.",
@@ -32,7 +33,7 @@ export function UpdateGuardButton({ deviceId, name, version }: { deviceId: strin
       const c = ((await list.json()) as { commands: { id: string; status: string; detail: string | null }[] }).commands.find((x) => x.id === commandId);
       if (!c || c.status === "pending") continue;
       setBusy(false);
-      return say(c.status === "done" ? `${name} is installing Guard v${version}.` : c.detail ?? `${name} did not update.`);
+      return say(c.status === "done" ? `${name} is installing Guard v${versionName(version)}.` : c.detail ?? `${name} did not update.`);
     }
     setBusy(false);
     say(`${name} did not answer in time.`);

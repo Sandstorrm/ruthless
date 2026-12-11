@@ -13,7 +13,7 @@ import { TabletScanner } from "./tablets";
 import { checkUninstall, removeDock, type UninstallOptions } from "./uninstall";
 import { runsAsService, updateDock, type UpdateOptions } from "./update";
 import { probeUsb, type UsbProbe } from "./usb";
-import { VERSION } from "./version";
+import { VERSION, VERSION_NAME } from "./version";
 
 const SCAN_MS = 3_000;
 /** The Server is told even when nothing changed, as a sign of life. */
@@ -288,7 +288,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
   process.on("SIGINT", quit);
   process.on("SIGTERM", quit);
 
-  log(`Dock "${config.name}" (version ${VERSION}) is running. Server: ${config.serverUrl}`);
+  log(`Dock "${config.name}" (version ${VERSION_NAME}) is running. Server: ${config.serverUrl}`);
   live.start();
   void prepareAdb();
   void loop();

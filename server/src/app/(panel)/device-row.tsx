@@ -1,6 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { ago } from "@/lib/ago";
+import { versionName } from "@/lib/version-name";
 import type { DeviceCard } from "@/lib/panel";
 import { DeviceDialog, type SignInState } from "./device-dialog";
 import { DeviceTile } from "./device-tile";
@@ -15,7 +16,7 @@ export function DeviceRow({ device: d, detail, signIn, actions, notes }: { devic
     d.online ? undefined : d.lastSeenAt === null ? "Not seen yet" : `Seen ${ago(d.lastSeenAt)}`,
     d.batteryPercent !== undefined ? `${d.batteryPercent}%${d.charging ? " charging" : ""}` : undefined,
     detail === "os" ? d.osVersion : undefined,
-    d.version !== null ? `Guard v${d.version}` : undefined,
+    d.version !== null ? `Guard v${versionName(d.version)}` : undefined,
   ].filter(Boolean).join(" · ");
   return (
     <DeviceTile

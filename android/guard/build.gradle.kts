@@ -8,6 +8,9 @@ plugins {
 
 // One whole number for the entire repo, in schema/VERSION.
 val repoVersion = File(rootDir.parentFile, "schema/VERSION").readText().trim().toInt()
+// The releases (schema/RELEASES) as "1:78,2:85", for the name the app shows (core VersionName).
+val releases = File(rootDir.parentFile, "schema/RELEASES").readLines().map { it.trim() }
+    .filter { it.isNotEmpty() && !it.startsWith("#") }.joinToString(",") { it.split(Regex("\\s+")).joinToString(":") }
 
 android {
     namespace = "me.sandstorm.ruthless.guard"
@@ -19,6 +22,7 @@ android {
         versionCode = repoVersion
         versionName = repoVersion.toString()
         buildConfigField("int", "REPO_VERSION", repoVersion.toString())
+        buildConfigField("String", "RELEASES", "\"$releases\"")
     }
     buildFeatures {
         buildConfig = true

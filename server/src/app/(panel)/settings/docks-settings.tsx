@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { EmptyState } from "@/app/empty-state";
 import type { DockCard } from "@/lib/panel";
+import { versionName } from "@/lib/version-name";
 import { AddDock } from "../add-dock";
 import { useDocks, type DocksPayload } from "../docks-ui";
 import { DeviceTile } from "../device-tile";
@@ -18,7 +19,7 @@ const ago = (ts: number | null) => {
 function DockRow({ dock: d, serverVersion, showDockNames }: { dock: DockCard; serverVersion: number; showDockNames: boolean }) {
   // The name is only shown when the Show Dock names setting is on; the version reads like the Guard's and the panel's.
   const name = showDockNames ? d.name : "Dock";
-  const meta = [d.version !== null ? `Dock v${d.version}` : undefined, d.platform ?? undefined].filter(Boolean).join(" · ");
+  const meta = [d.version !== null ? `Dock v${versionName(d.version)}` : undefined, d.platform ?? undefined].filter(Boolean).join(" · ");
   const outdated = d.version !== null && d.version < serverVersion;
   const removing = d.removalRequestedAt !== null;
 

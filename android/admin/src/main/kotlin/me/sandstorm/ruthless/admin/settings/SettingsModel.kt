@@ -1,5 +1,6 @@
 package me.sandstorm.ruthless.admin.settings
 
+import me.sandstorm.ruthless.admin.versionLabel
 import java.net.URI
 import java.net.URISyntaxException
 import kotlinx.serialization.Serializable
@@ -204,7 +205,7 @@ object WifiRules {
 
 object DockRules {
     /** `Dock v27 · linux`: the version, then the computer's platform (spec: Versioning). Empty parts are left out. */
-    fun meta(d: DockDto): String = listOfNotNull(d.version?.let { "Dock v$it" }, d.platform).joinToString(" · ")
+    fun meta(d: DockDto): String = listOfNotNull(d.version?.let { "Dock v${versionLabel(it)}" }, d.platform).joinToString(" · ")
 
     fun outdated(d: DockDto, serverVersion: Int) = d.version != null && d.version < serverVersion
 
