@@ -1,0 +1,19 @@
+# Proves on dev that the Server image still builds for both platforms, without publishing it (image.yml publishes only from main).
+# It runs only when the Dockerfile or the image workflow changed: the arm64 build runs under emulation and is slow.
+name: Server image check
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "server/Dockerfile"
+      - ".github/workflows/image.yml"
+      - ".github/workflows/image-check.yml"
+      - ".github/scripts/image-tags.mjs"
+
+jobs:
+  check:
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml

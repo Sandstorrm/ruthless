@@ -1,0 +1,75 @@
+# Builds the Server image (server/Dockerfile) for amd64 and arm64 and publishes it to GitHub's container registry.
+#   push to main    -> ghcr.io/sandstorrm/ruthless:edge and :<build name>, and :latest when the build is a release
+#   push to dev     -> image-check.yml calls this with nothing published, when the Dockerfile or this file changed
+#   manual run      -> the same as a push to the branch it is run on (only main publishes)
+# The tags come from schema/VERSION and schema/RELEASES (.github/scripts/image-tags.mjs, spec: Versioning).
+name: Server image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "dock/**"
+      - "schema/VERSION"
+      - "schema/RELEASES"
+      - ".github/workflows/image.yml"
+      - ".github/scripts/image-tags.mjs"
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/sandstorrm/ruthless
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the tags
+        id: tags
+        run: |
+          node --test .github/scripts/image-tags.test.mjs
+          {
+            echo "list<<EOF"
+            node .github/scripts/image-tags.mjs "$IMAGE"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # Off main nothing is published, so the tags are only for the log.
+      - name: Show the tags
+        run: echo "${{ steps.tags.outputs.list }}"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build (and publish from main)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.tags.outputs.list }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=Ruthless Server
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1,5 +1,7 @@
 # Deploying to Dokploy
 
+For a plain Docker or Compose setup with the published image, see `docs/self-hosting.md`. This page is the Dokploy build from the repo.
+
 One Dokploy **Application** pointing at the repo.
 
 | Setting | Value |
