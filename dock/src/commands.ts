@@ -154,10 +154,10 @@ export async function uninstallCommand(o: UninstallCommandOptions): Promise<void
   if (hasScript) {
     // Root's uninstaller stops the service and deletes the files; the launcher is the user's, so it goes first.
     (o.unlink ?? unlinkLauncher)(o.dataDir);
-    (o.runUninstaller ?? runUninstaller)();
-  } else {
-    (o.removeFiles ?? deleteDockFiles)(o.dataDir);
+    (o.runUninstaller ?? runUninstaller)(); // Its own last words say it is gone.
+    return;
   }
+  (o.removeFiles ?? deleteDockFiles)(o.dataDir);
   out("The Ruthless Dock is removed from this computer. If the panel still lists it, remove it there too (Settings > Docks).");
 }
 

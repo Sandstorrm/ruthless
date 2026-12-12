@@ -70,6 +70,37 @@ describe("the uninstaller", () => {
     expect(sudoersFile("dock")).toBe(`dock ALL=(root) NOPASSWD: ${UNINSTALL_SCRIPT} --service-only\n`);
   });
 
+  it("takes away the dock command when it is still the Dock's own, but not with --service-only and not a command that is not", () => {
+    const root = tmp();
+    const dir = join(root, "data");
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    mkdirSync(dir);
+    writeFileSync(join(bin, "systemctl"), "#!/bin/sh\n", { mode: 0o755 });
+    writeFileSync(join(bin, "id"), "#!/bin/sh\necho 0\n", { mode: 0o755 });
+    const launcher = join(root, "dock");
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+    const run = (flag?: string) => {
+      const f = join(root, "u.sh");
+      writeFileSync(f, uninstallScript(dir, launcher).replace(`'${SERVICE_FILE}' '${SUDOERS_FILE}'`, `'${join(root, "unit")}' '${join(root, "sudoers")}'`), { mode: 0o755 });
+      execFileSync("sh", flag ? [f, flag] : [f], { env });
+    };
+    writeFileSync(launcher, "#!/bin/sh\n# Ruthless Dock launcher. Written by the Dock.\n");
+    run("--service-only");
+    expect(existsSync(launcher)).toBe(true);
+    run();
+    expect(existsSync(launcher)).toBe(false);
+    writeFileSync(launcher, "#!/bin/sh\n# somebody else's dock\n");
+    run();
+    expect(existsSync(launcher)).toBe(true);
+  });
+
+  it("is valid sh with a launcher path that has a quote in it", () => {
+    const f = join(tmp(), "u.sh");
+    writeFileSync(f, uninstallScript("/h/ruthless-dock", "/h/it's/dock"));
+    expect(() => execFileSync("sh", ["-n", f])).not.toThrow();
+  });
+
   it("runs end to end in a sandbox: --service-only keeps the files, a plain run deletes them", () => {
     // A fake root, systemctl and the paths of a real install, all inside a temp folder.
     const root = tmp();
@@ -166,6 +197,20 @@ describe("installService", () => {
     expect(existsSync(join(target, "node", "bin", "node"))).toBe(true);
     expect(unit).toContain(`ExecStart="${join(target, "node", "bin", "node")}"`);
     expect(linked).toEqual([{ dataDir: target, node: join(target, "node", "bin", "node"), bundle: join(target, "dock.mjs") }]);
+  });
+
+  it("puts the launcher's path in the uninstaller, and only says it made the launcher when it is a new folder", async () => {
+    const from = preview();
+    const target = join(tmp(), "inst");
+    let script = "";
+    const said: string[] = [];
+    const link = (o: { say?: (t: string) => void }) => { o.say?.("made the dock command"); return { path: "/h/.local/bin/dock", name: "dock", onPath: true }; };
+    await installService(base({ dataDir: from, bundle: join(from, "dock.mjs"), target, isRoot: true, link, say: (t) => said.push(t), exec: (_c, a, input) => { if (input && a[0] === UNINSTALL_SCRIPT) script = input; } }));
+    expect(script).toContain("LAUNCHER='/h/.local/bin/dock'");
+    expect(said).toContain("made the dock command");
+    said.length = 0;
+    await installService(base({ dataDir: target, bundle: join(target, "dock.mjs"), target, isRoot: true, link, say: (t) => said.push(t), exec: () => {} }));
+    expect(said).not.toContain("made the dock command"); // The script that ran this already said it.
   });
 
   it("leaves a Node of the system where it is", async () => {

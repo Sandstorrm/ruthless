@@ -30,7 +30,7 @@ export const installDir = () => join(process.env.XDG_DATA_HOME || join(homedir()
  * when the panel asks, allowed with no password by the sudoers rule) it only takes the service away: the Dock deletes its own
  * files and exits. Run by hand as root it also stops the Dock and deletes its files, for a Dock the panel cannot reach.
  */
-export function uninstallScript(dir: string): string {
+export function uninstallScript(dir: string, launcher?: string): string {
   return `#!/bin/sh
 # Removes the Ruthless Dock from this computer. Written by \`dock install\`; only root can change it.
 #   sudo ruthless-dock-uninstall                  removes the service and the Dock's files
@@ -46,7 +46,10 @@ if [ "\${1:-}" = "--service-only" ]; then
   exit 0
 fi
 systemctl stop ${SERVICE_NAME} >/dev/null 2>&1 || true
-if [ -d "$DIR" ] && [ ! -L "$DIR" ]; then
+${launcher ? `# The dock command, if it is still the Dock's own.
+LAUNCHER=${q(launcher)}
+if [ -f "$LAUNCHER" ] && [ ! -L "$LAUNCHER" ] && head -c 400 "$LAUNCHER" | grep -q '# Ruthless Dock launcher'; then rm -f "$LAUNCHER"; fi
+` : ""}if [ -d "$DIR" ] && [ ! -L "$DIR" ]; then
   for f in ${DOCK_FILES.join(" ")}; do rm -f "$DIR/$f"; done
   for d in ${DOCK_DIRS.join(" ")}; do rm -rf "$DIR/$d"; done
   rmdir "$DIR" 2>/dev/null || echo "Left $DIR: other files are in it."
@@ -133,13 +136,14 @@ export async function installService(o: InstallOptions): Promise<void> {
     cpSync(ownNode, join(dir, "node"), { recursive: true });
     node = join(dir, "node", resolveReal(node).slice(resolveReal(ownNode).length + 1));
   }
-  (o.link ?? linkLauncher)({ dataDir: dir, node, bundle, say, isRoot: o.isRoot });
+  // The run and install scripts already made it for this folder (and said so); a Dock moving here from a preview says it.
+  const linked = (o.link ?? linkLauncher)({ dataDir: dir, node, bundle, say: same(o.dataDir, dir) ? () => {} : say, isRoot: o.isRoot });
 
   say(`Writing ${SERVICE_FILE} (this may ask for your password) ...`);
   run("tee", [SERVICE_FILE], unitFile({ node, bundle, dir, user: o.user ?? userInfo().username }));
   // The way out: a root-owned uninstaller, and permission for this user to run it with --service-only and nothing else.
   say(`Writing ${UNINSTALL_SCRIPT} and ${SUDOERS_FILE} ...`);
-  run("tee", [UNINSTALL_SCRIPT], uninstallScript(dir));
+  run("tee", [UNINSTALL_SCRIPT], uninstallScript(dir, linked?.path));
   run("chmod", ["0755", UNINSTALL_SCRIPT]);
   const staged = `${SUDOERS_FILE}.new`; // sudo ignores a file with a dot in its name until it has been checked and renamed.
   run("tee", [staged], sudoersFile(o.user ?? userInfo().username));

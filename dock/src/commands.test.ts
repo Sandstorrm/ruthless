@@ -135,16 +135,20 @@ describe("dock uninstall", () => {
     };
   };
 
-  it("with a service: takes the launcher, then runs root's uninstaller", async () => {
-    const b = base();
+  it("with a service: takes the launcher, then runs root's uninstaller, which says it is done", async () => {
+    const said: string[] = [];
+    const b = base({ out: (t) => said.push(t) });
     await uninstallCommand(b.o);
     expect(b.calls).toEqual(["unlink", "uninstaller"]);
+    expect(said).toEqual([]);
   });
 
-  it("with no service: deletes the files itself", async () => {
-    const b = base({ scriptExists: () => false });
+  it("with no service: deletes the files itself, and says so", async () => {
+    const said: string[] = [];
+    const b = base({ scriptExists: () => false, out: (t) => said.push(t) });
     await uninstallCommand(b.o);
     expect(b.calls).toEqual(["removeFiles"]);
+    expect(said.join(" ")).toContain("is removed from this computer");
   });
 
   it("does nothing when the answer is no", async () => {
