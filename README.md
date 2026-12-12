@@ -22,11 +22,31 @@ Every device runs a small app, the Guard, that talks to the Server over one open
 
 ## Run it
 
-```bash
-docker compose up -d
+Save this as `compose.yaml` on a machine that stays on, then run `docker compose up -d`:
+
+```yaml
+services:
+  ruthless:
+    image: ghcr.io/sandstorrm/ruthless:latest
+    restart: unless-stopped
+    ports:
+      - "5377:5377"
+    volumes:
+      - ruthless-data:/data
+
+volumes:
+  ruthless-data:
 ```
 
-Then open the Server on port 3000 and follow [docs/self-hosting.md](docs/self-hosting.md). The image is `ghcr.io/sandstorrm/ruthless`, for amd64 and arm64.
+Or without Compose:
+
+```bash
+docker run -d --name ruthless --restart unless-stopped \
+  -p 5377:5377 -v ruthless-data:/data \
+  ghcr.io/sandstorrm/ruthless:latest
+```
+
+Then open the Server on port 5377 and follow [docs/self-hosting.md](docs/self-hosting.md). The image is `ghcr.io/sandstorrm/ruthless`, for amd64 and arm64.
 
 ## The parts
 

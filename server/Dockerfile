@@ -30,7 +30,7 @@ FROM node:22-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3000 \
+    PORT=5377 \
     HOSTNAME=0.0.0.0 \
     RUTHLESS_DB_PATH=/data/ruthless.db \
     RUTHLESS_MIGRATIONS_DIR=/app/drizzle
@@ -47,7 +47,7 @@ COPY --from=dock --chown=node:node /repo/dock/dist/dock.mjs ./dock/dock.mjs
 RUN mkdir /data && chown node:node /data
 VOLUME /data
 USER node
-EXPOSE 3000
+EXPOSE 5377
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:5377/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["node", "live-server.js"]

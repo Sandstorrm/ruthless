@@ -1,17 +1,11 @@
-# Ruthless Server. Start it with:  docker compose up -d
-# Then read the setup code from the log (docker compose logs ruthless) and open http://<this machine>:3000/setup.
-# Full guide: docs/self-hosting.md
 services:
   ruthless:
-    image: ghcr.io/sandstorrm/ruthless:latest   # :latest is the newest release; :edge is the newest build; :1, :1-79 pin one
+    image: ghcr.io/sandstorrm/ruthless:latest
     restart: unless-stopped
     ports:
-      - "${RUTHLESS_PORT:-3000}:3000"
+      - "5377:5377"
     volumes:
-      - ruthless-data:/data                     # the SQLite database lives here: this is all there is to back up
-    # environment:
-    #   RUTHLESS_ADMIN_RESET: "2026-01-01"      # forgot the admin password: set any new value, restart, use the new setup code
-    #   RUTHLESS_LOG_RETENTION_DAYS: "90"       # how long log entries are kept (tamper entries: 365 or this, whichever is longer)
+      - ruthless-data:/data
 
 volumes:
   ruthless-data:

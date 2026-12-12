@@ -13,13 +13,13 @@ docker compose up -d
 docker compose logs ruthless
 ```
 
-The log has a line like `No admin password set. Open /setup and enter this one-time setup code: XXXX-XXXX`. Open `http://<the machine's address>:3000/setup`, enter the code and choose the admin password. The setup page then switches itself off for good.
+The log has a line like `No admin password set. Open /setup and enter this one-time setup code: XXXX-XXXX`. Open `http://<the machine's address>:5377/setup`, enter the code and choose the admin password. The setup page then switches itself off for good.
 
-To use another port, set `RUTHLESS_PORT` (for example in a `.env` file next to `compose.yaml`).
+To use another port, change the left number in `compose.yaml` (for example `"8080:5377"`) or in the `-p` option of `docker run`. The right number stays 5377.
 
 ## Tell it where it lives
 
-Settings > Server > **Server URL** is the address the devices and Docks use to reach this Server, for example `http://192.168.1.10:3000`. Use the machine's fixed LAN address (give it a static lease on your router) or a domain name. It must not be `localhost`: a device would look at itself. Until it is set, the pairing QR codes and the Dock commands are not offered. Also set the **time zone** in the same place; the container runs in UTC, and docking deadlines are read in this zone.
+Settings > Server > **Server URL** is the address the devices and Docks use to reach this Server, for example `http://192.168.1.10:5377`. Use the machine's fixed LAN address (give it a static lease on your router) or a domain name. It must not be `localhost`: a device would look at itself. Until it is set, the pairing QR codes and the Dock commands are not offered. Also set the **time zone** in the same place; the container runs in UTC, and docking deadlines are read in this zone.
 
 If you put a reverse proxy in front, it must pass WebSocket upgrades (`/v1/live`, `/v1/dock/live`).
 
@@ -52,9 +52,36 @@ docker compose exec ruthless rm /data/backup.db
 
 There is no automatic backup yet.
 
+## Without Compose
+
+The same thing as one command (also in the README), and the other tasks with plain `docker`:
+
+```bash
+docker run -d --name ruthless --restart unless-stopped -p 5377:5377 -v ruthless-data:/data ghcr.io/sandstorrm/ruthless:latest
+docker logs ruthless
+```
+
+To update, pull the image, remove the container and run the command above again (the data stays in the `ruthless-data` volume):
+
+```bash
+docker pull ghcr.io/sandstorrm/ruthless:latest
+docker stop ruthless && docker rm ruthless
+```
+
+To back up, use the same commands as above with `docker exec -w /app ruthless ...`, `docker cp ruthless:/data/backup.db ./ruthless-backup.db` and `docker exec ruthless rm /data/backup.db`. For a forgotten admin password, run the container again with `-e RUTHLESS_ADMIN_RESET=<any new value>` added, and take the new setup code from `docker logs ruthless`.
+
 ## Forgot the admin password
 
-Set `RUTHLESS_ADMIN_RESET` to any new value in `compose.yaml`, run `docker compose up -d`, and use the new setup code in the log. Remove the variable afterwards.
+Add `RUTHLESS_ADMIN_RESET` with any new value under the service in `compose.yaml`, run `docker compose up -d`, and use the new setup code in the log. Remove the variable afterwards.
+
+```yaml
+    environment:
+      RUTHLESS_ADMIN_RESET: "2026-01-01"
+```
+
+## Other settings
+
+`RUTHLESS_LOG_RETENTION_DAYS` (default 90) is how long log entries are kept. Tamper entries are kept for 365 days or this, whichever is longer. Set it the same way, under `environment:`.
 
 ## Tags
 
