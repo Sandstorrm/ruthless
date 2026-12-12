@@ -1,18 +1,20 @@
 # Ruthless
 
-Screen time for a small fleet of Android tablets. You decide which apps work and when. A PIN keeps the rules in place, and every change is logged.
+Screen time for a family's devices, from one place. You decide which apps work and when. A PIN keeps the rules in place, and every change is logged.
 
-![Home: every User, their tablets, and which are online or docked](docs/images/home.png)
+Every device runs a small app, the Guard, that talks to the Server over one open API. The Guard for Android is built; any other platform needs only its own Guard.
+
+![Home: every User, their devices, and which are online or docked](docs/images/home.png)
 
 ## What it does
 
 - **Apps.** Allow or block each app, for everyone or for one child.
 - **Time.** Daily limits and schedules, and extra time you can give with a tap.
-- **Docking.** A tablet has to be on the dock by bedtime, or it loses time the next day.
-- **Always on.** The rules live on the tablet, so they hold when the Wi-Fi or the Server is down.
+- **Docking.** A device has to be on the dock by bedtime, or it loses time the next day.
+- **Always on.** The rules live on the device, so they hold when the Wi-Fi or the Server is down.
 - **Logs you can trust.** Every event is chained, so a gap or an edit shows.
 
-![A User: their tablets, timers and overrides](docs/images/user.png)
+![A User: their devices, timers and overrides](docs/images/user.png)
 
 ![The shared policy: modes, rules and every app's access](docs/images/policy.png)
 
@@ -29,11 +31,11 @@ Then open the Server on port 3000 and follow [docs/self-hosting.md](docs/self-ho
 ## The parts
 
 - **Server** (`server/`): the admin panel and the API, with SQLite. One Docker image.
-- **Guard** (`android/guard/`): the app on each tablet. It runs as Device Owner and enforces the rules.
+- **Guard**: the app on each device that enforces the rules. The Android one is in `android/guard/` and runs as Device Owner. Another platform adds its own Guard against the same API.
 - **Admin app** (`android/admin/`): the panel as an Android app, with alerts.
-- **Dock** (`dock/`): a small program on a computer with USB access to the tablets. It sets them up and sees when they are docked.
+- **Dock** (`dock/`): a small program on a computer with USB access to Android tablets. It sets them up and sees when they are docked.
 
-The protocol between them is `schema/openapi.yaml`. To build them, see [server](server/README.md), [dock](dock/README.md) and [android](android/README.md).
+The API between them is `schema/openapi.yaml`. To build them, see [server](server/README.md), [dock](dock/README.md) and [android](android/README.md).
 
 ## Licence
 

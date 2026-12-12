@@ -30,7 +30,7 @@ Flagged entries are stored anyway, because the log is proof and a broken chain i
 
 ## One chain per server
 
-A tablet can move between servers (the dock it is plugged into decides, see the spec). The Guard keeps one chain per server: entries are written to the chain of the server it is paired with, and a server only ever sees its own run. When the Guard switches to a server (`rotate`), it uploads an empty batch to read that server's head (`acceptedThroughSeq` and `headHash`) and, if it has not written to that chain yet, carries on from it; coming back to a server resumes the chain the Guard kept for it. Pairing starts a new chain, as before.
+A device can move between servers (the dock it is plugged into decides, see the spec). The Guard keeps one chain per server: entries are written to the chain of the server it is paired with, and a server only ever sees its own run. When the Guard switches to a server (`rotate`), it uploads an empty batch to read that server's head (`acceptedThroughSeq` and `headHash`) and, if it has not written to that chain yet, carries on from it; coming back to a server resumes the chain the Guard kept for it. Pairing starts a new chain, as before.
 
 ## Retention
 
@@ -52,12 +52,12 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `app_removed` | `package` |
 | `network_changed` | `connected` (bool), `transport` (`wifi`, `cellular`, `ethernet`, `other`, `none`) |
 | `pin_attempt` | `success` (bool), `lockedMs` (set on a wrong PIN that started a lockout). Not a tamper sign: Users will try often. |
-| `setup` | `version`, `deviceId`, `userId`, `osVersion`, `batteryExempt` (whether Android lists the Guard as exempt from battery optimization; the Dock sets that over ADB just before pairing). Written when the Guard pairs, so a tablet that is set up again shows a fresh start in its history. Pairing also starts a new chain: the Guard hands what it still holds to its old device if it can, then numbers from 1 again, because the server knows a new device only from its first entry. |
+| `setup` | `version`, `deviceId`, `userId`, `osVersion`, `batteryExempt` (whether Android lists the Guard as exempt from battery optimization; the Dock sets that over ADB just before pairing). Written when the Guard pairs, so a device that is set up again shows a fresh start in its history. Pairing also starts a new chain: the Guard hands what it still holds to its old device if it can, then numbers from 1 again, because the server knows a new device only from its first entry. |
 | `removal_started` | `version`. The hidden removal screen began removing the Guard. Uploaded, with the unregister call, before anything is undone. |
 | `removal_requested` | `online` (bool). Written by the server, not the Guard, when the admin asks for the device to be removed. Outside the hash chain: its `seq` is negative. |
 | `flags_dismissed` | `count`, `kinds`. Written by the server when an admin dismisses the open chain problems of a device. Outside the hash chain, like the server's other entries. |
 | `device_forgotten` | `reason` (`no_reconnect`, or `admin` when the admin used Remove now). Written by the server when a device asked to remove itself did not reconnect within 24 hours, or the admin stopped waiting. Same negative `seq`. |
-| `docked` | `docked` (bool). The Guard counted the tablet as docked (the Server says an online Dock sees it, and it is charging) or stopped doing so. |
+| `docked` | `docked` (bool). The Guard counted the device as docked (the Server says an online Dock sees it, and it is charging) or stopped doing so. |
 | `docking_checked` | `ruleId`, `result` (`docked`, `missed`, `not_checked`), `deadlineAt`, `stayMinutes`?, `reason`? (for `not_checked`). Written by the server at a docking deadline. Outside the hash chain, negative `seq`. |
 | `penalty_given` | `penaltyId`, `type`, `minutes`?, `day`, `ruleId`. Written by the server when a missed deadline gives a penalty. Negative `seq`. |
 | `penalty_cancelled` | `penaltyId`, `type`, `day`. Written by the server when an admin takes a penalty back. Negative `seq`. |
@@ -71,7 +71,7 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `live_closed` | `upMs`, `code`?, `reason`?, `error`?. The Guard's live channel ended after being open. |
 | `live_failed` | `error`, `httpCode`?. A try to open the live channel failed. Only the first of an outage is logged; the count comes with the next `live_opened`. |
 | `service_started` | `version`, `reason` (`boot`, `locked_boot`, `package_replaced`, `watchdog`, `restarted_by_system`, `other`), then what Android says about the Guard: `screenOn`, `doze`, `powerSave`, `batteryExempt`, `backgroundRestricted`, `standbyBucket`. Written each time the Guard's process starts its service. |
-| `doze_changed` | `idle` (bool). The tablet entered or left Doze. |
+| `doze_changed` | `idle` (bool). The device entered or left Doze. |
 | `power_save_changed` | `on` (bool). Power saving turned on or off. |
 | `guard_update_committed` | `to`, `sessionId`, and the same power facts as `service_started`. The Guard handed the install to Android. |
 | `guard_update_session` | `sessionId`, `event` (`active`, `inactive`, `finished`), `success`? (for `finished`). What Android does with the install session while this process lives. |
@@ -90,7 +90,7 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `time_changed` | The wall clock jumped by more than 2 minutes. | `deltaMs` |
 | `usb_debugging_changed` | USB debugging changed while the policy forbids it. | `enabled` |
 | `user_count_changed` | A user was added or removed. | `count`, `previous` |
-| `boots_without_guard` | The tablet booted more than once since the last entry. Safe mode or a dead Guard. | `missed` |
+| `boots_without_guard` | The device booted more than once since the last entry. Safe mode or a dead Guard. | `missed` |
 | `blocked_app_foreground` | An app the policy or the rules block came to the front. It should have been hidden or suspended and unable to open. Checked on every app that opens, apart from ones that opened before the block took hold; the same app is logged at most once every 30 seconds. | `package`, `reason` (`policy`, `play_store`, `daily_limit`, `schedule`, `restricted_day`), `state` (`hidden` or `suspended`) |
 | `guard_gap` | The Guard stopped logging for longer than three maintenance checks (15 minutes) within one boot. | `gapMs` |
 | `admin_disabled` | The Guard's device admin was disabled. | none |
