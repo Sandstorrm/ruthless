@@ -1,7 +1,6 @@
 # Builds the Server image (server/Dockerfile) for amd64 and arm64 and publishes it to GitHub's container registry.
 #   push to main    -> ghcr.io/sandstorrm/ruthless:edge and :<build name>, and :latest when the build is a release
-#   push to dev     -> image-check.yml calls this with nothing published, when the Dockerfile or this file changed
-#   manual run      -> the same as a push to the branch it is run on (only main publishes)
+#   manual run      -> the same, from main
 # The tags come from schema/VERSION and schema/RELEASES (.github/scripts/image-tags.mjs, spec: Versioning).
 name: Server image
 
@@ -16,7 +15,6 @@ on:
       - ".github/workflows/image.yml"
       - ".github/scripts/image-tags.mjs"
   workflow_dispatch:
-  workflow_call:
 
 concurrency:
   group: image-${{ github.ref }}
