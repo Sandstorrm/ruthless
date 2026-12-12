@@ -1,5 +1,6 @@
 package me.sandstorm.ruthless.guard
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -178,10 +179,28 @@ class GuardSync(private val context: Context) {
     fun sendHeartbeat(battery: Pair<Int, Boolean>) {
         val p = store.pairing ?: return
         try {
-            GuardServers.of(context)?.call(p.deviceToken) { it.sendHeartbeat(Heartbeat(battery.first, battery.second)) }
+            val heartbeat = Heartbeat(battery.first, battery.second, serial = hardwareSerial(), missing = missingGrants())
+            GuardServers.of(context)?.call(p.deviceToken) { it.sendHeartbeat(heartbeat) }
         } catch (e: IOException) {
             Log.d(TAG, "Heartbeat not sent: ${e.message}")
         }
+    }
+
+    /** The serial a Dock reads over adb. Null when Android will not say, which it only does to a Device Owner with the phone permission. */
+    @SuppressLint("HardwareIds", "MissingPermission")
+    private fun hardwareSerial(): String? = runCatching { Build.getSerial() }.getOrNull()?.takeIf { it.isNotBlank() && it != Build.UNKNOWN }
+
+    /**
+     * What only a Dock can grant and this Guard does not have: a device paired without one (the Guard app or the setup wizard)
+     * lacks all three, and the Server has a Dock that sees it grant them.
+     */
+    private fun missingGrants(): List<Heartbeat.Missing>? {
+        if (!owner.isOwner) return null
+        return listOfNotNull(
+            Heartbeat.Missing.USAGE_ACCESS.takeUnless { hasUsageAccess(context) },
+            Heartbeat.Missing.SCREENSHOTS.takeUnless { ScreenshotService.isEnabled(context) },
+            Heartbeat.Missing.BATTERY.takeUnless { context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true },
+        )
     }
 
     /** Reports the timers now, for a grant that just started or ended. Quiet when the server cannot be reached. */
@@ -348,6 +367,7 @@ class GuardSync(private val context: Context) {
         if (!owner.isOwner) return
         grant("android.permission.PACKAGE_USAGE_STATS") // Read app usage for the log.
         grant("android.permission.ACCESS_LOCAL_NETWORK")
+        grant("android.permission.READ_PHONE_STATE") // The hardware serial in the heartbeat (see [hardwareSerial]).
         grant("android.permission.CAMERA") // The pairing scanner. Android may refuse this and ask on screen instead.
         grant("android.permission.WRITE_SECURE_SETTINGS") // Lets the Guard switch on its screenshot service (spec: Live tools).
         ScreenshotService.enable(context)?.let { Log.w(TAG, "Screenshot service not enabled: $it") }

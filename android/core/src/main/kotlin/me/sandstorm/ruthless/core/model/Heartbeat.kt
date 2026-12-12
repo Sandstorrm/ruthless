@@ -25,6 +25,8 @@ import kotlinx.serialization.Contextual
  *
  * @param batteryPercent -1 when unknown.
  * @param charging 
+ * @param serial The hardware serial (`ro.serialno`), so the Server can tell that a device a Dock sees is this one. Left out when the Guard cannot read it.
+ * @param missing What this Guard still lacks that only a Dock can grant (see `tune_guard`). Empty when it lacks nothing; left out by older Guards.
  */
 @Serializable
 
@@ -35,10 +37,29 @@ data class Heartbeat (
     val batteryPercent: kotlin.Int,
 
     @SerialName(value = "charging")
-    val charging: kotlin.Boolean
+    val charging: kotlin.Boolean,
+
+    /* The hardware serial (`ro.serialno`), so the Server can tell that a device a Dock sees is this one. Left out when the Guard cannot read it. */
+    @SerialName(value = "serial")
+    val serial: kotlin.String? = null,
+
+    /* What this Guard still lacks that only a Dock can grant (see `tune_guard`). Empty when it lacks nothing; left out by older Guards. */
+    @SerialName(value = "missing")
+    val missing: kotlin.collections.List<Heartbeat.Missing>? = null
 
 ) {
 
+    /**
+     * What this Guard still lacks that only a Dock can grant (see `tune_guard`). Empty when it lacks nothing; left out by older Guards.
+     *
+     * Values: USAGE_ACCESS,SCREENSHOTS,BATTERY
+     */
+    @Serializable
+    enum class Missing(val value: kotlin.String) {
+        @SerialName(value = "usage_access") USAGE_ACCESS("usage_access"),
+        @SerialName(value = "screenshots") SCREENSHOTS("screenshots"),
+        @SerialName(value = "battery") BATTERY("battery");
+    }
 
 }
 

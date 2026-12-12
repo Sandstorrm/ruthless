@@ -137,14 +137,14 @@ fun SettingsScreen(nav: AdminNav) {
                             ValueRow(
                                 if (data.serverUrls.size > 1) "Server URLs" else "Server URL",
                                 value = data.serverUrls.joinToString("\n").ifEmpty { "Not saved yet" },
-                                supporting = "How tablets reach this Server, in the order they try. The first is the one pairing QR codes and Docks use, so use addresses tablets can open, not localhost.",
+                                supporting = "How devices reach this Server, in the order they try. The first is the one pairing QR codes and Docks use, so use addresses devices can open, not localhost.",
                             )
                         }
                         row(onClick = { editing = Editing.TimeZone }) {
                             ValueRow(
                                 "Time zone",
                                 value = data.timeZone,
-                                supporting = "Docking deadlines and the nightly token rotation are times of day. The Server runs in its own zone, so tell it yours. It should match the tablets' zone.",
+                                supporting = "Docking deadlines and the nightly token rotation are times of day. The Server runs in its own zone, so tell it yours. It should match the devices' zone.",
                             )
                         }
                     }
@@ -175,10 +175,10 @@ fun SettingsScreen(nav: AdminNav) {
                         row {
                             SwitchRow(
                                 "Play Store auto-updates while docked",
-                                "On: while a tablet is docked with its screen off, the Play Store is available even if the app lists block it, so it can auto-update apps overnight. It is blocked again when the screen turns on, so nobody can open it. Off: it follows the app lists.",
+                                "On: while a device is docked with its screen off, the Play Store is available even if the app lists block it, so it can auto-update apps overnight. It is blocked again when the screen turns on, so nobody can open it. Off: it follows the app lists.",
                                 checked = data.playStoreWhileDocked,
                                 onChange = { next ->
-                                    saveSwitch(if (next) "The Play Store can now auto-update apps while a tablet is docked." else "The Play Store follows the app lists while a tablet is docked.") { client.savePlayStore(next) }
+                                    saveSwitch(if (next) "The Play Store can now auto-update apps while a device is docked." else "The Play Store follows the app lists while a device is docked.") { client.savePlayStore(next) }
                                 },
                             )
                         }
@@ -186,7 +186,7 @@ fun SettingsScreen(nav: AdminNav) {
                             ValueRow(
                                 "Setup Wi-Fi",
                                 value = wifiSummary(data.wifi),
-                                supporting = "The network a factory reset tablet joins when you scan the Setup QR code in the pairing dialog, so it can download the Guard. Optional: without it the tablet asks for a network by hand.",
+                                supporting = "The network a factory reset device joins when you scan the Setup QR code in the pairing dialog, so it can download the Guard. Optional: without it the device asks for a network by hand.",
                             )
                         }
                     }
@@ -200,7 +200,7 @@ fun SettingsScreen(nav: AdminNav) {
                         row {
                             SwitchRow(
                                 "Quick sign in",
-                                "One email and password for every device, so you can sign a tablet in without typing on it. It can be a family account: one Google account shared by the tablets, for the Play Store.",
+                                "One email and password for every device, so you can sign a device in without typing on it. It can be a family account: one Google account shared by the devices, for the Play Store.",
                                 checked = data.quick.enabled,
                                 onChange = { next -> saveSwitch(if (next) "Quick sign in is on." else "Quick sign in is off.") { client.saveQuickEnabled(next) } },
                             )

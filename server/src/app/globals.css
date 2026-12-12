@@ -259,6 +259,7 @@ a.chip.flagged { position: relative; z-index: 1; }
 }
 .pair-empty { display: grid; justify-items: center; gap: 0.5rem; padding: 1.5rem 0.75rem 0.5rem; text-align: center; }
 .pair-empty p { max-width: 24rem; margin: 0; }
+.pair-note { margin: 0 0 0.75rem; padding: 0.75rem 1rem; border-radius: var(--shape-md); background: var(--warn-container); color: var(--on-warn-container); font-size: 0.875rem; line-height: 1.4; }
 .pair-add-dock { display: flex; justify-content: center; margin-top: 0.75rem; }
 .qr-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.5rem; }
 .qr-step { display: grid; grid-template-rows: auto 1fr; justify-items: center; align-items: end; gap: 0.75rem; margin: 0; padding: 1rem 0.75rem; border-radius: var(--shape-xl); background: var(--md-surface-container-highest); text-align: center; }

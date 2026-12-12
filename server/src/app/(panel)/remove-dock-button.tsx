@@ -55,7 +55,7 @@ export function RemoveDockButton({ dockId, name, online }: { dockId: string; nam
       <button className="icon-btn" aria-label={`Remove ${name}`} title="Remove this Dock and uninstall it" onClick={() => setOpen(true)}><Icon name="unlink" /></button>
       <ConfirmDialog open={open} title={`Remove ${name}?`} confirmLabel="Remove" busy={busy} onConfirm={remove} onCancel={() => setOpen(false)}>
         {online ? (
-          <p>The Dock uninstalls itself from its computer now: it stops, removes its service and its files, and this panel forgets it. Tablets it set up keep their Guards. To use that computer again, add it as a new Dock.</p>
+          <p>The Dock uninstalls itself from its computer now: it stops, removes its service and its files, and this panel forgets it. Devices it set up keep their Guards. To use that computer again, add it as a new Dock.</p>
         ) : (
           <>
             <p>This Dock is offline. If it reconnects within 24 hours it uninstalls itself as above. If it does not, the Server forgets it after 24 hours, but its program stays on its computer.</p>

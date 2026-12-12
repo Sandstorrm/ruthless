@@ -46,7 +46,7 @@ export function PinRow({ isShared, hint, mode, digits, invalid, onMode, onDigits
       <input className="pin-field" aria-label="PIN" aria-invalid={invalid} type={editing ? "text" : "password"} inputMode="numeric" maxLength={8} autoComplete="off" placeholder="••••" value={digits} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(e) => onDigits(e.target.value.replace(/\D/g, ""))} />
     </div>
   );
-  const note = invalid ? <span className="error" role="alert">A PIN is 4 to 8 digits.</span> : "4 to 8 digits. Tablets only receive a hash of it.";
+  const note = invalid ? <span className="error" role="alert">A PIN is 4 to 8 digits.</span> : "4 to 8 digits. Devices only receive a hash of it.";
   if (isShared) {
     return (
       <div className="setting">

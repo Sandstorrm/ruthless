@@ -172,7 +172,7 @@ internal fun LiveSection(deviceId: String, name: String, canScreenshot: Boolean,
             ToolTile(on = watching, enabled = canScreenshot, onClick = { watching = !watching }, label = if (watching) "Stop watching" else "Watch", icon = if (watching) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, modifier = Modifier.weight(1f))
             ToolTile(on = finding, enabled = true, onClick = { findIt(finding) }, label = if (finding) "Stop sound" else "Find it", icon = if (finding) Icons.Filled.NotificationsActive else Icons.Filled.Notifications, modifier = Modifier.weight(1f))
         }
-        if (!canScreenshot) NoteCard(Icons.Filled.Info, "Screenshots are not set up on this tablet yet.")
+        if (!canScreenshot) NoteCard(Icons.Filled.Info, "Screenshots are not set up on this device yet.")
         if (!signIn.enabled) {
             NoteCard(Icons.Filled.Info, "Quick sign in is off. Switch it on under Settings.")
         } else if (signIn.email != null || signIn.passwordSet) {
@@ -180,11 +180,11 @@ internal fun LiveSection(deviceId: String, name: String, canScreenshot: Boolean,
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Quick sign in", style = MaterialTheme.typography.titleLargeEmphasized)
                     if (docked) {
-                        Text("Tap into the field on the tablet, then press the button. Use Watch to see it first.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        Text("Tap into the field on the device, then press the button. Use Watch to see it first.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                         if (signIn.email != null) TypeSignInButton(deviceId, name, "email", say, Modifier.fillMaxWidth())
                         if (signIn.passwordSet) TypeSignInButton(deviceId, name, "password", say, Modifier.fillMaxWidth())
                     } else {
-                        Text("Typing needs the tablet in a Dock that is online.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                        Text("Typing needs the device in a Dock that is online.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                     }
                 }
             }

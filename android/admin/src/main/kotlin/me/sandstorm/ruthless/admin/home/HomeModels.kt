@@ -115,16 +115,16 @@ enum class TabletNeed(val wire: String, val label: String, val tone: ChipTone, v
 
 /** The words the panel shows for each need. */
 private val NEED_TEXT = mapOf(
-    TabletNeed.Allow to "Waiting for you to allow USB debugging on the tablet's screen.",
-    TabletNeed.NoDebugging to "Plugged in, but USB debugging is off. Turn it on in Settings → Developer options, then unplug and replug the tablet.",
-    TabletNeed.AdbBlocked to "Plugged in with USB debugging on, but the Dock's adb cannot see it. Another adb server on the Dock's computer may hold it: run adb kill-server there, then unplug and replug the tablet.",
-    TabletNeed.Offline to "The tablet is attached but not answering. Unplug it and plug it in again.",
+    TabletNeed.Allow to "Waiting for you to allow USB debugging on the device's screen.",
+    TabletNeed.NoDebugging to "Plugged in, but USB debugging is off. Turn it on in Settings → Developer options, then unplug and replug the device.",
+    TabletNeed.AdbBlocked to "Plugged in with USB debugging on, but the Dock's adb cannot see it. Another adb server on the Dock's computer may hold it: run adb kill-server there, then unplug and replug the device.",
+    TabletNeed.Offline to "The device is attached but not answering. Unplug it and plug it in again.",
     TabletNeed.Busy to "Setting up.",
     TabletNeed.SetUp to "The Guard is already set up here.",
     TabletNeed.ForeignOwner to "Another app is already Device Owner. A factory reset is needed.",
     TabletNeed.Accounts to "Accounts are signed in. Remove them (or factory reset) so the Guard can become Device Owner.",
     TabletNeed.Reprovision to "Known to the Server, but the Guard is gone. Set it up again.",
-    TabletNeed.New to "A new tablet. Ready to set up.",
+    TabletNeed.New to "A new device. Ready to set up.",
 )
 
 private val ACCOUNT_NAMES = mapOf(
@@ -146,7 +146,7 @@ fun needText(need: TabletNeed, accountTypes: List<String>? = null): String {
     val hidden = accountTypes.any { it !in LISTED_IN_SETTINGS }
     val single = names.size == 1 && accountTypes.size == 1
     return "${names.joinToString(", ")} ${if (single) "account is" else "accounts are"} signed in. Remove ${if (accountTypes.size == 1) "it" else "them"} in Settings > Accounts, or factory reset, so the Guard can become Device Owner." +
-        if (hidden) " Settings hides an account whose app is switched off (some tablets leave Facebook that way). Switch that app on in Settings > Apps, remove the account, then refresh. A factory reset also clears it." else ""
+        if (hidden) " Settings hides an account whose app is switched off (some devices leave Facebook that way). Switch that app on in Settings > Apps, remove the account, then refresh. A factory reset also clears it." else ""
 }
 
 /** Every tablet on a Dock that Home still shows, with the Dock it came from. */

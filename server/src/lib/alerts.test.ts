@@ -178,7 +178,7 @@ describe("Dock tablet alerts", () => {
     report([{ adbSerial: "N1", serial: "N1", state: "device", name: "Ben", model: "SM-X610", accounts: 0 }], 31_000);
     const alerts = listAlerts(db);
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]).toMatchObject({ kind: "tablet_new", category: "setup", title: "Set up tablet", dockId, data: { serial: "N1", need: "new" } });
+    expect(alerts[0]).toMatchObject({ kind: "tablet_new", category: "setup", title: "Set up device", dockId, data: { serial: "N1", need: "new" } });
     expect(alerts[0].text).toContain("Ben");
     expect(alerts[0].text).toContain("Hall");
   });
@@ -200,7 +200,7 @@ describe("Dock tablet alerts", () => {
   it("raises Set up tablet again for a known tablet whose Guard is gone", () => {
     db.update(devices).set({ serial: "T1" }).where(eq(devices.id, deviceId)).run();
     report([{ adbSerial: "T1", serial: "T1", state: "device", accounts: 0 }]);
-    expect(listAlerts(db)[0]).toMatchObject({ kind: "tablet_new", title: "Set up tablet again", userId });
+    expect(listAlerts(db)[0]).toMatchObject({ kind: "tablet_new", title: "Set up device again", userId });
   });
 
   it("raises nothing for a tablet that is set up", () => {

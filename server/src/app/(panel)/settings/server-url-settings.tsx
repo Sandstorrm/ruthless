@@ -83,7 +83,7 @@ export function ServerUrlSettings({ saved }: { saved: string[] }) {
       <div className="setting">
         <div>
           <strong>Server addresses</strong>
-          <small>How tablets reach this Server. They try these in order and use the first that answers, so put the one on your home network first and the one for everywhere else after it. Pairing QR codes carry them.</small>
+          <small>How devices reach this Server. They try these in order and use the first that answers, so put the one on your home network first and the one for everywhere else after it. Pairing QR codes carry them.</small>
         </div>
       </div>
       <div className="addresses">
@@ -101,8 +101,8 @@ export function ServerUrlSettings({ saved }: { saved: string[] }) {
               <button type="button" className="icon-btn" aria-label={`Remove Server URL ${i + 1}`} title="Remove this address" disabled={rows.length === 1 && row === ""} onClick={() => remove(i)}><Icon name="trash" /></button>
               {typeof checks[i] === "object" && (() => { const t = checkText(checks[i] as AddressCheck); return <small className={t.ok ? "ok-text" : "error"} role="status">{t.text}</small>; })()}
               {url === null && <small className="error">Not a usable address. Use a full one, with http:// or https://.</small>}
-              {url && isLoopback(url) && <small className="error">That address only works on this machine. Tablets can't reach it.</small>}
-              {url && url.startsWith("http://") && !isLoopback(url) && <small className="muted">Plain http: fine on your own network. Use https for an address tablets reach over the internet.</small>}
+              {url && isLoopback(url) && <small className="error">That address only works on this machine. Devices can't reach it.</small>}
+              {url && url.startsWith("http://") && !isLoopback(url) && <small className="muted">Plain http: fine on your own network. Use https for an address devices reach over the internet.</small>}
             </div>
           );
         })}

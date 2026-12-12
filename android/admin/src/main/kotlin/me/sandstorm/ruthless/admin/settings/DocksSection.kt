@@ -87,7 +87,7 @@ fun DocksGroup(docks: LoadState<DocksDto>, serverUrlSet: Boolean, nav: AdminNav,
             row {
                 RowText(
                     "Paired Docks",
-                    "Computers with ADB access to the tablets, usually the one that charges them overnight. A Dock finds tablets that are plugged in and sets up new ones." +
+                    "Computers with ADB access to the devices, usually the one that charges them overnight. A Dock finds devices that are plugged in and sets up new ones." +
                         if (serverUrlSet) "" else " Set the Server URL before adding one.",
                 )
                 ExButton(onClick = { adding = true }, enabled = serverUrlSet && ready != null, modifier = Modifier.fillMaxWidth()) {
@@ -212,7 +212,7 @@ private fun DockCard(d: DockDto, serverVersion: Int, busy: Boolean, onUpdate: ()
 
 private fun removeText(d: DockDto): String = when {
     d.online ->
-        "The Dock uninstalls itself from its computer now: it stops, removes its service and its files, and the Server forgets it. Tablets it set up keep their Guards. To use that computer again, add it as a new Dock."
+        "The Dock uninstalls itself from its computer now: it stops, removes its service and its files, and the Server forgets it. Devices it set up keep their Guards. To use that computer again, add it as a new Dock."
     else ->
         "This Dock is offline. If it reconnects within 24 hours it uninstalls itself. If it does not, the Server forgets it after 24 hours, but its program stays on its computer.\n\n" +
             "On the Dock's computer you can remove it yourself any time with sudo ruthless-dock-uninstall."
@@ -325,7 +325,7 @@ private fun AddDockSheet(known: Set<String>, nav: AdminNav, onDismiss: () -> Uni
         when {
             paired -> {
                 Text("The Dock is paired.", style = MaterialTheme.typography.headlineSmallEmphasized, color = MaterialTheme.colorScheme.primary)
-                Text("Tablets plugged into its computer show up on Home, where you can set them up.", style = MaterialTheme.typography.bodyLarge, color = muted)
+                Text("Devices plugged into its computer show up on Home, where you can set them up.", style = MaterialTheme.typography.bodyLarge, color = muted)
             }
             error != null -> Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer) {
                 Text(error!!, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
@@ -336,7 +336,7 @@ private fun AddDockSheet(known: Set<String>, nav: AdminNav, onDismiss: () -> Uni
             }
             else -> {
                 Text(
-                    "Paste one command into a terminal on the computer that will hold the tablets' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
+                    "Paste one command into a terminal on the computer that will hold the devices' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
                     style = MaterialTheme.typography.bodyLarge, color = muted,
                 )
                 Choice(DockMode.entries, mode, { it.label }, { mode = it }, icon = { if (it == DockMode.Run) Icons.Filled.PlayArrow else Icons.Filled.SaveAlt })

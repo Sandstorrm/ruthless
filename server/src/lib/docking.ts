@@ -100,7 +100,7 @@ export function checkDocking(db: Db, now = Date.now()): { deviceId: string; rule
       let result: DockingResult;
       let reason: string | undefined;
       if (!anyOnline) { result = "not_checked"; reason = "no Dock was online"; }
-      else if (!d.serial) { result = "not_checked"; reason = "the device is not linked to a tablet a Dock knows"; }
+      else if (!d.serial) { result = "not_checked"; reason = "the device is not linked to a device a Dock knows"; }
       else result = live.has(d.serial) && d.dockedSince !== null && d.dockedSince <= deadlineAt ? "docked" : "missed";
       db.insert(dockingChecks).values({ deviceId: d.id, ruleId: rule.id, deadlineAt, result, checkedAt: now }).run();
       serverLog(db, d.id, "docking_checked", { ruleId: rule.id, result, deadlineAt, ...(stay > 0 && { stayMinutes: stay / 60_000 }), ...(reason && { reason }) }, now);

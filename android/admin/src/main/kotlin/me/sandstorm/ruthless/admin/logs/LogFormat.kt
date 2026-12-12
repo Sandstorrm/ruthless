@@ -129,7 +129,7 @@ private fun tamperText(kind: String, d: Data, app: (String) -> String): String? 
     "time_changed" -> "The clock was moved ${if (num(d["deltaMs"]).let { it != null && it < 0 }) "back" else "forward"} by ${duration(abs(num(d["deltaMs"]) ?: 0.0))}."
     "usb_debugging_changed" -> "USB debugging was turned ${if (truthy(d["enabled"])) "on" else "off"}."
     "user_count_changed" -> "Android users changed from ${js(d["previous"])} to ${js(d["count"])}."
-    "boots_without_guard" -> "The tablet restarted ${js(d["missed"])} ${if (num(d["missed"]) == 1.0) "time" else "times"} without the Guard noticing (safe mode, or the Guard was stopped)."
+    "boots_without_guard" -> "The device restarted ${js(d["missed"])} ${if (num(d["missed"]) == 1.0) "time" else "times"} without the Guard noticing (safe mode, or the Guard was stopped)."
     "guard_gap" -> "The Guard stopped logging for ${duration(num(d["gapMs"]) ?: 0.0)}."
     "blocked_app_foreground" -> "${app(str(d["package"]) ?: "An app")} came to the front although ${BLOCKED_WHY[str(d["reason"]) ?: ""] ?: "a rule"} blocks it."
     "admin_disabled" -> "The Guard's device admin was turned off."
@@ -221,11 +221,11 @@ fun describeEvent(type: String, data: JsonObject, app: (String) -> String): Desc
         )
         "penalty_cancelled" -> return info("An admin took back the ${if (str(data["type"]) == "restricted_day") "restricted day" else "time penalty"} for ${str(data["day"]) ?: "that day"}")
         "token_rotated" -> return info(if (data["serverChanged"] == JsonPrimitive(true)) "The nightly token rotation ran, and the Server's address changed" else "The nightly token rotation ran")
-        "live_connected" -> return quiet(if (data["replacedPrevious"] == JsonPrimitive(true)) "The tablet connected, taking over from an older connection" else "The tablet connected to the Server")
+        "live_connected" -> return quiet(if (data["replacedPrevious"] == JsonPrimitive(true)) "The device connected, taking over from an older connection" else "The device connected to the Server")
         "live_disconnected" -> {
             val why = when (str(data["cause"])) {
                 "replaced" -> "A newer connection took over"
-                "no_pong" -> "The tablet stopped answering the Server's pings"
+                "no_pong" -> "The device stopped answering the Server's pings"
                 "lost" -> "The connection was lost with no goodbye (the network, or the Guard's process)"
                 "removed" -> "The Server dropped it (removed)"
                 else -> "The connection was closed"
@@ -241,7 +241,7 @@ fun describeEvent(type: String, data: JsonObject, app: (String) -> String): Desc
                 else -> (action ?: "A live action").replace('_', ' ')
             }
             val seen = num(data["lastSeenMs"])
-            return bad("$name ${if (str(data["reason"]) == "timeout") "was sent but not answered in time" else "was refused: the tablet had no live connection"}${if (seen != null) " (last heard from ${duration(seen)} before)" else ""}")
+            return bad("$name ${if (str(data["reason"]) == "timeout") "was sent but not answered in time" else "was refused: the device had no live connection"}${if (seen != null) " (last heard from ${duration(seen)} before)" else ""}")
         }
         "live_opened" -> {
             val fails = num(data["afterFailures"])
@@ -272,7 +272,7 @@ fun describeEvent(type: String, data: JsonObject, app: (String) -> String): Desc
                     (if (bits.isNotEmpty()) "; ${bits.joinToString(", ")}" else ""),
             )
         }
-        "doze_changed" -> return quiet(if (data["idle"] == JsonPrimitive(true)) "The tablet went into Doze" else "The tablet left Doze")
+        "doze_changed" -> return quiet(if (data["idle"] == JsonPrimitive(true)) "The device went into Doze" else "The device left Doze")
         "power_save_changed" -> return quiet(if (data["on"] == JsonPrimitive(true)) "Power saving turned on" else "Power saving turned off")
         "guard_update_committed" -> return info("Version ${num(data["to"])?.let(::n) ?: "?"} was handed to Android to install (session ${num(data["sessionId"])?.let(::n) ?: "?"})")
         "guard_update_status" -> return info("Android reported status ${num(data["status"])?.let(::n) ?: "?"} for the update${if (truthy(str(data["message"]))) ": ${js(data["message"])}" else ""}")

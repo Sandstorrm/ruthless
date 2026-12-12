@@ -58,7 +58,7 @@ export async function statusCommand(o: StatusOptions): Promise<number> {
   }
   out(`Dock      running (pid ${file.pid}), ${file.connected ? "connected to the Server" : "not connected to the Server"}${file.reportError ? `, Server not answering reports: ${file.reportError}` : file.lastReportAt ? `, last report ${ago(file.lastReportAt, now)}` : ""}`);
   out(`adb       ${file.adb ? `${file.adb.version} (${file.adb.source === "system" ? "this computer's" : "downloaded"})` : "starting"}`);
-  out(`Tablets   ${file.tablets.length === 0 ? "none attached" : file.tablets.length}`);
+  out(`Devices   ${file.tablets.length === 0 ? "none attached" : file.tablets.length}`);
   for (const t of file.tablets) out(`  ${t.model ?? t.serial}${t.model ? ` (${t.serial})` : ""}${t.batteryPercent !== undefined ? `  ${t.batteryPercent}%${t.charging ? "+" : ""}` : ""}  ${describeTablet(t)}`);
   return file.connected ? 0 : 1;
 }

@@ -745,6 +745,10 @@ export interface components {
             /** @description -1 when unknown. */
             batteryPercent: number;
             charging: boolean;
+            /** @description The hardware serial (`ro.serialno`), so the Server can tell that a device a Dock sees is this one. Left out when the Guard cannot read it. */
+            serial?: string;
+            /** @description What this Guard still lacks that only a Dock can grant (see `tune_guard`). Empty when it lacks nothing; left out by older Guards. */
+            missing?: ("usage_access" | "screenshots" | "battery")[];
         };
         /** @description A timed grant that is running on a device. */
         GrantState: {
@@ -783,7 +787,7 @@ export interface components {
         /** @description A live action sent to a device. The device acknowledges each one by id.
          *     Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
          *     extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app, update_guard (UpdateGuardParams).
-         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams), type_email (TypeEmailParams), update_guard_adb (UpdateGuardAdbParams), update_dock (UpdateDockParams), uninstall_dock (no params).
+         *     Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams), type_email (TypeEmailParams), update_guard_adb (UpdateGuardAdbParams), update_dock (UpdateDockParams), uninstall_dock (no params), tune_guard (TuneGuardParams).
          *     `screenshot` makes the Guard upload a JPEG to `/v1/device/screenshot`. `current_app` is acked `done` with a JSON
          *     `detail` of `{"app": <package or null>, "label": <name>, "screenOn": <bool>}`, `app` being null on the home screen
          *     or while the screen is off. `find_it` plays an alarm sound on the alarm volume, even on silent, for `seconds`
@@ -966,6 +970,14 @@ export interface components {
             serverKey?: string;
             pairingToken: string;
             force?: boolean;
+        };
+        /** @description Params of the `tune_guard` Dock command. A device paired without a Dock (the Guard app or the setup wizard) lacks what
+         *     only ADB can grant: usage access, screenshots, the battery exemption and the display settings. When a Dock sees such a
+         *     device, the Server has it grant them (see RULES.md). Safe to repeat. Acked `failed` when the Guard is not Device Owner.
+         *      */
+        TuneGuardParams: {
+            /** @description The device's `DockTablet.serial`. */
+            serial: string;
         };
         /** @description Params of the `rotate_token` Dock command (the nightly rotation, which also hands the tablet the Server's current
          *     address). The Dock sends the Guard `deviceToken` and `serverUrl`; the Guard tries them against the Server and only

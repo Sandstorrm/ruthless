@@ -74,7 +74,7 @@ export function QuickSignInSettings({ enabled: savedEnabled, email: savedEmail, 
       <SwitchRow
         id="quick-sign-in"
         label="Quick sign in"
-        hint="One email and password for every device, so you can sign a tablet in without typing on it. It can be a family account: one Google account shared by the tablets, for the Play Store. With a tablet in a Dock, tap into the field on it, then open the device's Live menu and press Type email or Type password. The Dock types it over ADB, so it never touches the clipboard."
+        hint="One email and password for every device, so you can sign a device in without typing on it. It can be a family account: one Google account shared by the devices, for the Play Store. With a device in a Dock, tap into the field on it, then open the device's Live menu and press Type email or Type password. The Dock types it over ADB, so it never touches the clipboard."
         checked={enabled}
         disabled={busy}
         onChange={toggle}

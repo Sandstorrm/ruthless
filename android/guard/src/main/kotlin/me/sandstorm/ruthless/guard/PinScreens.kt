@@ -349,7 +349,7 @@ fun UnlockedScreen(
                         Text(
                             when {
                                 state.overrideLeftMs > 0 -> "Allowed for ${countdown(state.overrideLeftMs)} more, then blocked again."
-                                !state.blocksInstalls -> "Not blocked by this tablet's policy."
+                                !state.blocksInstalls -> "Not blocked by this device's policy."
                                 else -> "Blocked."
                             },
                             style = MaterialTheme.typography.bodyLarge,
@@ -373,7 +373,7 @@ fun UnlockedScreen(
                         Column(Modifier.padding(24.dp)) {
                             Text("Remove Guard", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
-                            Text("Unblocks every app and takes this tablet off the server.", style = MaterialTheme.typography.bodyLarge)
+                            Text("Unblocks every app and takes this device off the server.", style = MaterialTheme.typography.bodyLarge)
                             Spacer(Modifier.height(20.dp))
                             Button(
                                 onRemoveClick, shapes = ButtonDefaults.shapes(),
@@ -391,7 +391,7 @@ fun UnlockedScreen(
         RemovalUi.Confirm -> AlertDialog(
             onDismissRequest = onRemovalDismiss,
             title = { Text("Remove Guard?") },
-            text = { Text("Every app is unblocked, the server is told this tablet is gone, and Android then asks you to uninstall the Guard. Nothing manages this tablet afterwards.") },
+            text = { Text("Every app is unblocked, the server is told this device is gone, and Android then asks you to uninstall the Guard. Nothing manages this device afterwards.") },
             confirmButton = { TextButton(onRemoveConfirm) { Text("Remove") } },
             dismissButton = { TextButton(onRemovalDismiss) { Text("Cancel") } },
         )
@@ -404,7 +404,7 @@ fun UnlockedScreen(
         is RemovalUi.ServerUnreachable -> AlertDialog(
             onDismissRequest = onRemovalDismiss,
             title = { Text("Can't reach the server") },
-            text = { Text("The server will not learn that this tablet was removed, and it will keep showing under its User. Remove anyway?\n\n${r.reason}") },
+            text = { Text("The server will not learn that this device was removed, and it will keep showing under its User. Remove anyway?\n\n${r.reason}") },
             confirmButton = { TextButton(onRemoveAnyway) { Text("Remove anyway") } },
             dismissButton = { TextButton(onRemovalDismiss) { Text("Cancel") } },
         )

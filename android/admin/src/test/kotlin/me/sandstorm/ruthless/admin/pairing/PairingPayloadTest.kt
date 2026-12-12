@@ -55,7 +55,7 @@ class PairingPayloadTest {
 
     @Test
     fun `account types are named and hidden ones explained`() {
-        assertEquals("A new tablet. Ready to set up.", needText("new"))
+        assertEquals("A new device. Ready to set up.", needText("new"))
         assertEquals("Google account is signed in. Remove it in Settings > Accounts, or factory reset, so the Guard can become Device Owner.", needText("accounts", listOf("com.google")))
         val two = needText("accounts", listOf("com.google", "com.facebook.auth.login"))
         assertTrue(two.startsWith("Google, Facebook accounts are signed in. Remove them"))

@@ -118,7 +118,7 @@ fun ServerUrlDialog(saved: List<String>, appUrl: String, onDismiss: () -> Unit, 
             }
         },
     ) { _, clearError ->
-        Lead("How tablets reach this Server. Pairing QR codes carry the first address, and tablets try the others in order when it does not answer. Use addresses tablets can open, not localhost.")
+        Lead("How devices reach this Server. Pairing QR codes carry the first address, and devices try the others in order when it does not answer. Use addresses devices can open, not localhost.")
         entries.forEachIndexed { i, entry ->
             Field(
                 entry, { v -> entries = entries.toMutableList().also { it[i] = v }; results = results - i }, ServerUrlList.label(i, entries.size), clearError,
@@ -153,7 +153,7 @@ fun ServerUrlDialog(saved: List<String>, appUrl: String, onDismiss: () -> Unit, 
         }
         ExTonalButton(onClick = { entries = entries + ""; clearError() }, modifier = Modifier.fillMaxWidth()) { Text("Add address") }
         if (saved.isEmpty()) Note("Not saved yet. The first address is the one this app uses to reach the Server; save it to turn on pairing QR codes.")
-        if (loopback) Note("A loopback address only works on this machine. Tablets can't reach it.", error = true)
+        if (loopback) Note("A loopback address only works on this machine. Devices can't reach it.", error = true)
     }
 }
 
@@ -172,7 +172,7 @@ fun TimeZoneDialog(saved: String, onDismiss: () -> Unit, onSaved: (String) -> Un
                 .also { if (it == null) onSaved("Time zone saved.") }
         },
     ) { _, clearError ->
-        Lead("Docking deadlines and the nightly token rotation are times of day. The Server runs in its own zone, so tell it yours. It should match the tablets' zone.")
+        Lead("Docking deadlines and the nightly token rotation are times of day. The Server runs in its own zone, so tell it yours. It should match the devices' zone.")
         Field(value, { value = it }, "Time zone", clearError)
         if (phone != value.trim()) {
             ExTonalButton(onClick = { value = phone; clearError() }, modifier = Modifier.fillMaxWidth()) { Text("Use this phone's ($phone)", textAlign = TextAlign.Center) }
@@ -231,7 +231,7 @@ fun QuickSignInDialog(saved: QuickSignInDto, onDismiss: () -> Unit, onClear: () 
                     .also { if (it == null) onSaved("Quick sign in saved.") }
         },
     ) { _, clearError ->
-        Lead("One email and password for every device. With a tablet in a Dock, tap into the field on it, then open the device's Live menu and press Type email or Type password. The Dock types it over ADB, so it never touches the clipboard.")
+        Lead("One email and password for every device. With a device in a Dock, tap into the field on it, then open the device's Live menu and press Type email or Type password. The Dock types it over ADB, so it never touches the clipboard.")
         Field(email, { email = it }, "Email", clearError, keyboardType = KeyboardType.Email)
         Field(
             password, { password = it }, "Password", clearError, password = true,
@@ -261,7 +261,7 @@ fun WifiDialog(saved: WifiDto, onDismiss: () -> Unit, onClear: () -> Unit, onSav
                     .also { if (it == null) onSaved("Wi-Fi saved.") }
         },
     ) { _, clearError ->
-        Lead("The network a factory reset tablet joins when you scan the Setup QR code in the pairing dialog, so it can download the Guard. Optional: without it the tablet asks for a network by hand. The password goes into the QR code, so only show that code to people you would give the password to.")
+        Lead("The network a factory reset device joins when you scan the Setup QR code in the pairing dialog, so it can download the Guard. Optional: without it the device asks for a network by hand. The password goes into the QR code, so only show that code to people you would give the password to.")
         Field(ssid, { ssid = it }, "Network name", clearError)
         Choice(WifiRules.Security.entries, security, { it.label }, { security = it; clearError() })
         Note("WPA covers WPA2 and WPA3. Open has no password.")

@@ -111,7 +111,7 @@ fun AddDockDialog(known: Set<String>, onDismiss: () -> Unit, onPaired: () -> Uni
             paired -> {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Tone.Primary.container()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("The Dock is paired.", style = MaterialTheme.typography.headlineSmallEmphasized, fontWeight = FontWeight.Bold, color = Tone.Primary.onContainer())
-                    Text("Tablets plugged into its computer show up on this page.", style = MaterialTheme.typography.bodyLarge, color = Tone.Primary.onContainer())
+                    Text("Devices plugged into its computer show up on this page.", style = MaterialTheme.typography.bodyLarge, color = Tone.Primary.onContainer())
                 }
                 ExButton(onClick = close, Modifier.fillMaxWidth()) { Text("Done", style = MaterialTheme.typography.titleMedium) }
             }
@@ -131,7 +131,7 @@ fun AddDockDialog(known: Set<String>, onDismiss: () -> Unit, onPaired: () -> Uni
             }
             else -> {
                 Text(
-                    "Paste one command into a terminal on the computer that will hold the tablets' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
+                    "Paste one command into a terminal on the computer that will hold the devices' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
                     style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 ExChoiceRow(listOf("Try it", "Install"), if (mode == "run") 0 else 1, onSelect = { mode = if (it == 0) "run" else "install" })

@@ -8,11 +8,11 @@ function Fields({ config, disabled, onChange }: { config: DockingConfig; disable
   return (
     <>
       <div className="setting">
-        <div><strong>Docked by</strong><small>The tablet has to be docked, and charging, at this time of day. The Server's time zone is set in Settings.</small></div>
+        <div><strong>Docked by</strong><small>The device has to be docked, and charging, at this time of day. The Server's time zone is set in Settings.</small></div>
         <input type="time" aria-label="Docking deadline" value={config.deadline} disabled={disabled} onChange={(e) => e.target.value && onChange({ ...config, deadline: e.target.value })} />
       </div>
       <div className="setting">
-        <div><strong>Stay docked for</strong><small>{config.durationMinutes > 0 ? `The tablet must stay docked for ${config.durationMinutes} min after the deadline.` : "0 means docked at the deadline is enough."}</small></div>
+        <div><strong>Stay docked for</strong><small>{config.durationMinutes > 0 ? `The device must stay docked for ${config.durationMinutes} min after the deadline.` : "0 means docked at the deadline is enough."}</small></div>
         <label className="unit-field"><input type="number" min={0} max={1440} step={5} aria-label="Minutes to stay docked" value={config.durationMinutes} disabled={disabled} onChange={(e) => onChange({ ...config, durationMinutes: Math.max(0, Math.min(1440, Math.round(Number(e.target.value) || 0))) })} /> min</label>
       </div>
       <div className="setting">
@@ -36,7 +36,7 @@ function Fields({ config, disabled, onChange }: { config: DockingConfig; disable
 export function SharedDocking({ value, disabled, title, onChange }: { value: DockingConfig | undefined; disabled?: boolean; title?: string; onChange: (c: DockingConfig | undefined) => void }) {
   return (
     <>
-      <SwitchRow label="Docking rule" hint="Checked by the Server with a Dock, at the deadline. A tablet that was not docked gets a penalty for the next day. A device can be left out on its User's page." title={title} checked={value !== undefined} disabled={disabled} onChange={(on) => onChange(on ? FIRST_DOCKING : undefined)} />
+      <SwitchRow label="Docking rule" hint="Checked by the Server with a Dock, at the deadline. A device that was not docked gets a penalty for the next day. A device can be left out on its User's page." title={title} checked={value !== undefined} disabled={disabled} onChange={(on) => onChange(on ? FIRST_DOCKING : undefined)} />
       {value && <div className="subsection"><Fields config={value} disabled={disabled} onChange={onChange} /></div>}
     </>
   );

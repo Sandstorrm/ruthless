@@ -393,7 +393,7 @@ export function PolicyEditor(props: Props) {
                 { value: "greyed", label: "Greyed out", disabled: !supports("app_suspend") },
               ]} />
             </div>
-            <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked with the screen off; the PIN screen on the tablet can lift it for 5 minutes." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
+            <SwitchRow label="Block installs" hint="No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked with the screen off; the PIN screen on the device can lift it for 5 minutes." title={unsupported("block_installs")} checked={sharedInstalls} disabled={!supports("block_installs")} onChange={edit(setSharedInstalls)} />
             <SwitchRow label="Block user switching" hint={USER_SWITCHING_NOTE} title={unsupported("block_user_switching")} checked={sharedSwitching} disabled={!supports("block_user_switching")} onChange={edit(setSharedSwitching)} />
             <div className="setting" title={unsupported("rules_engine")}>
               <div><strong>Daily reset</strong><small>When daily limits start counting again. It follows each device's own time zone.</small></div>

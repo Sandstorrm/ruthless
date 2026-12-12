@@ -7,8 +7,8 @@ import { LiveChannel } from "./live";
 import { RealAdb } from "./adb/real";
 import type { Adb } from "./adb/types";
 import { log, stopLogToFile, warn } from "./log";
-import { installGuard, pairTablet, rotateToken, setupTablet, typeEmail, typePassword, uninstallGuard, updateGuard } from "./provision";
-import { BadParams, CommandRunner, readInstallParams, readPairParams, readRotateParams, readSetupParams, readTypeEmailParams, readTypePasswordParams, readUninstallParams, readUpdateDockParams, readUpdateParams } from "./runner";
+import { installGuard, pairTablet, rotateToken, setupTablet, tuneGuard, typeEmail, typePassword, uninstallGuard, updateGuard } from "./provision";
+import { BadParams, CommandRunner, readInstallParams, readPairParams, readRotateParams, readSetupParams, readTuneParams, readTypeEmailParams, readTypePasswordParams, readUninstallParams, readUpdateDockParams, readUpdateParams } from "./runner";
 import { TabletScanner } from "./tablets";
 import { checkUninstall, removeDock, type UninstallOptions } from "./uninstall";
 import { runsAsService, updateDock, type UpdateOptions } from "./update";
@@ -118,6 +118,11 @@ export function runDock(opts: ServiceOptions): DockHandle {
       ours();
       return rotateToken(deps, p);
     },
+    tune_guard: async (params) => {
+      const p = readTuneParams(params);
+      ours();
+      return tuneGuard(deps, p);
+    },
     type_password: async (params) => {
       const p = readTypePasswordParams(params);
       ours();
@@ -211,7 +216,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
         await scanner.scan(force);
         if (JSON.stringify(scanner.tablets) !== before) log(describe(scanner.tablets));
       } catch (e) {
-        warn(`Could not list tablets: ${e instanceof Error ? e.message : e}`);
+        warn(`Could not list devices: ${e instanceof Error ? e.message : e}`);
       }
     }
     await report(force); // A refresh is answered even when nothing changed, so the panel knows the Dock is alive.
@@ -307,6 +312,6 @@ const STATE_TEXT: Record<string, string> = {
 
 /** One line for the terminal. */
 export function describe(tablets: { serial: string; state: string; model?: string }[]): string {
-  if (tablets.length === 0) return "No tablets attached.";
-  return `Tablets: ${tablets.map((t) => `${t.model ?? t.serial} (${STATE_TEXT[t.state] ?? t.state})`).join(", ")}`;
+  if (tablets.length === 0) return "No devices attached.";
+  return `Devices: ${tablets.map((t) => `${t.model ?? t.serial} (${STATE_TEXT[t.state] ?? t.state})`).join(", ")}`;
 }

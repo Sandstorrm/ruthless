@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeAdb } from "./adb/fake";
 import type { SetupTabletParams } from "./api";
-import { fetchApk, installGuard, pairTablet, q, rotateToken, setupTablet, SetupFailed, typeChunks, typeEmail, typePassword, uninstallGuard, updateGuard, type ProvisionDeps } from "./provision";
+import { fetchApk, installGuard, pairTablet, q, rotateToken, setupTablet, SetupFailed, tuneGuard, typeChunks, typeEmail, typePassword, uninstallGuard, updateGuard, type ProvisionDeps } from "./provision";
 import { TabletScanner } from "./tablets";
 
 const fixture = (name: string) => readFileSync(new URL(`./adb/fixtures/${name}`, import.meta.url), "utf8");
@@ -66,7 +66,7 @@ describe("setupTablet", () => {
 
   it("carries on, and says so, when the tablet does not put the Guard on the Doze whitelist", async () => {
     cleanTablet({ "cmd deviceidle whitelist": "system-excidle,com.android.shell,2000" });
-    expect(await setupTablet(deps, params())).toBe("OK: paired as device dev-1 The Guard is not on the tablet's battery whitelist; add it under battery settings.");
+    expect(await setupTablet(deps, params())).toBe("OK: paired as device dev-1 The Guard is not on the device's battery whitelist; add it under battery settings.");
   });
 
   it("stops before touching a tablet that has accounts", async () => {
@@ -207,7 +207,7 @@ describe("allowing screenshots", () => {
 
   it("says so when the tablet will not turn it on", async () => {
     guardTablet({ refuse: ["enabled_accessibility_services"] });
-    expect(await pairTablet(deps, pairParams)).toBe("OK: paired as device d9 Screenshots are not switched on; turn on the Guard under Accessibility in the tablet's settings.");
+    expect(await pairTablet(deps, pairParams)).toBe("OK: paired as device d9 Screenshots are not switched on; turn on the Guard under Accessibility in the device's settings.");
   });
 
   it("is done in the nightly rotation too, without changing the Guard's answer", async () => {
@@ -252,10 +252,10 @@ describe("keeping the display", () => {
 
   it("is done when a tablet is paired and when the Guard is updated, and says what it could not set", async () => {
     guardTablet({ night: "no", refuse: ["night"], replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device d9"', "cmd deviceidle whitelist": WHITELISTED } });
-    expect(await pairTablet(deps, { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", pairingToken: "tok" })).toBe("OK: paired as device d9 The tablet would not set: dark mode.");
+    expect(await pairTablet(deps, { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", pairingToken: "tok" })).toBe("OK: paired as device d9 The device would not set: dark mode.");
     adb.calls.length = 0;
     adb.tablets[0].night = "no";
-    expect(await updateGuard(deps, { serial: "RZ2Y700TEST", version: 99, apkUrl: "http://s:3010/v1/guard.apk", apkSha256: sha(APK) })).toBe("Guard updated to version 99. The tablet would not set: dark mode.");
+    expect(await updateGuard(deps, { serial: "RZ2Y700TEST", version: 99, apkUrl: "http://s:3010/v1/guard.apk", apkSha256: sha(APK) })).toBe("Guard updated to version 99. The device would not set: dark mode.");
   });
 
   it("is done at the end of a full setup", async () => {
@@ -265,6 +265,23 @@ describe("keeping the display", () => {
     const c = commands().filter((x) => !x.includes("##serial"));
     expect(c.slice(c.indexOf("cmd uimode night"))).toEqual(["cmd uimode night", "cmd uimode night yes", "cmd uimode night", "settings get secure navigation_mode", "settings get secure edge_enable", "settings get global task_bar"]);
     expect(adb.tablets[0].night).toBe("yes");
+  });
+});
+
+describe("tuneGuard", () => {
+  it("grants usage access, the battery exemption and screenshots to a device whose Guard is Device Owner", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "cmd deviceidle whitelist": WHITELISTED } });
+    expect(await tuneGuard(deps, { serial: "RZ2Y700TEST" })).toBe("The Guard has what it needs.");
+    const c = commands();
+    expect(c).toContain("appops set me.sandstorm.ruthless.guard GET_USAGE_STATS allow");
+    expect(c).toContain("cmd deviceidle whitelist +me.sandstorm.ruthless.guard");
+    expect(c).toContain("pm grant me.sandstorm.ruthless.guard android.permission.WRITE_SECURE_SETTINGS");
+    expect(c.some((x) => x.startsWith("am broadcast"))).toBe(false); // Its pairing is left alone.
+  });
+
+  it("refuses a device where the Guard is not Device Owner", async () => {
+    cleanTablet();
+    await expect(tuneGuard(deps, { serial: "RZ2Y700FRESH" })).rejects.toThrow(/not Device Owner/);
   });
 });
 

@@ -67,7 +67,7 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHero title="Logs" tone="secondary" kind="logs">Everything the tablets report, newest first. Pick a User or an event type to narrow it down.</PageHero>
+      <PageHero title="Logs" tone="secondary" kind="logs">Everything the devices report, newest first. Pick a User or an event type to narrow it down.</PageHero>
       <FilterBar method="GET">
         <Dropdown variant="outlined" label="User" name="userId" defaultValue={userId ?? ""} submitOnChange clears={["deviceId"]} options={[{ value: "", label: "All Users" }, ...allUsers.map((u) => ({ value: u.id, label: u.name }))]} />
         <Dropdown variant="outlined" label="Device" name="deviceId" defaultValue={deviceId ?? ""} submitOnChange options={[{ value: "", label: "All devices" }, ...devices.map((d) => ({ value: d.id, label: d.name }))]} />

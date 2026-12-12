@@ -27,7 +27,7 @@ type Working = { serial: string; dockId: string; commandId: string; kind: "insta
 
 const SETUP_ERRORS: Record<string, string> = {
   server_url_required: "The setup code needs a Server URL. Set it in Settings first.",
-  server_url_loopback: "The Server URL only works on this machine, so a tablet could not download the Guard from it. Change it in Settings.",
+  server_url_loopback: "The Server URL only works on this machine, so a device could not download the Guard from it. Change it in Settings.",
   apk_missing: "This Server has no signed Guard APK to hand out.",
 };
 
@@ -175,7 +175,7 @@ export function PairingButton({ userId, serverUrl, serverUrls, serverKey, wifi }
     const body = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
     setFailure({ serial: t.serial, detail: body.error === "server_url_required" ? "Set the Server URL in Settings first."
       : body.error === "apk_missing" ? "This Server has no Guard APK to install."
-      : body.error === "already_paired" ? "This tablet is already paired to a device."
+      : body.error === "already_paired" ? "This device is already paired to a device."
       : body.error === "dock_offline" ? "The Dock is offline." : "Could not start that." });
   }
 
@@ -217,8 +217,10 @@ export function PairingButton({ userId, serverUrl, serverUrls, serverKey, wifi }
       {waiting}
     </div>
   );
+  // A device paired here has not been through a Dock, which alone can grant some things. A Dock that sees it later does (lib/dock-tune.ts).
+  const dockLater = "time limits, usage history and screenshots don't work, and battery saving may stop the Guard. Plug it into a Dock once (tap Allow if it asks) and that fixes itself.";
   const noServerUrl = <p className="muted">QR codes need a Server URL. <Link href="/settings">Set it in Settings</Link> first.</p>;
-  const loopback = serverUrl && isLoopback(serverUrl) && <p className="qr-hint error">The Server URL only works on this machine. Tablets can't reach it.</p>;
+  const loopback = serverUrl && isLoopback(serverUrl) && <p className="qr-hint error">The Server URL only works on this machine. Devices can't reach it.</p>;
 
   return (
     <>
@@ -253,7 +255,7 @@ export function PairingButton({ userId, serverUrl, serverUrls, serverKey, wifi }
                   : docks.length === 0 ? (
                     <div className="pair-empty">
                       <strong>No Dock yet</strong>
-                      <p className="muted">A Dock is a computer you plug tablets into with a USB cable. It installs the Guard and pairs them for you.</p>
+                      <p className="muted">A Dock is a computer you plug devices into with a USB cable. It installs the Guard and pairs them for you.</p>
                       {!serverUrl && <p className="muted">It needs a Server URL. <Link href="/settings">Set it in Settings</Link> first.</p>}
                     </div>
                   ) : !dockOnline ? (
@@ -265,7 +267,7 @@ export function PairingButton({ userId, serverUrl, serverUrls, serverKey, wifi }
                     <>
                       <p className="waiting"><span className="loader" />Dock is looking for new devices.</p>
                       <div className="devices">
-                        {unpaired.length === 0 && <p className="muted">Nothing new yet. Plug a tablet into the Dock's computer.</p>}
+                        {unpaired.length === 0 && <p className="muted">Nothing new yet. Plug a device into the Dock's computer.</p>}
                         {unpaired.map((t) => <UnpairedRow key={`${t.dockId}/${t.serial}`} tablet={t} working={working} failure={failure?.serial === t.serial ? failure.detail : undefined} onAsk={ask} onRefreshed={() => void loadDocks()} />)}
                       </div>
                     </>
@@ -281,6 +283,7 @@ export function PairingButton({ userId, serverUrl, serverUrls, serverKey, wifi }
               </>
             ) : !token ? tokenMissing : view === "app" ? (
               <>
+                <p className="pair-note"><strong>Only for a device where the Guard is already set up.</strong> A new one needs the Dock or Factory setup. If it has never been on a Dock, {dockLater}</p>
                 <div className="qr-pair">
                   <figure className="qr-step">
                     <figcaption><strong>1. Get the Guard app</strong><small>Scan with the camera and install it.</small></figcaption>
@@ -297,13 +300,14 @@ export function PairingButton({ userId, serverUrl, serverUrls, serverKey, wifi }
               </>
             ) : (
               <>
+                <p className="pair-note">Until the device has been on a Dock, {dockLater}</p>
                 <div className="qr-panel">
                   {setup === null ? <p className="waiting"><span className="loader" />Making the setup code.</p>
                     : "error" in setup ? <p className="qr-hint error" role="alert">{SETUP_ERRORS[setup.error] ?? "Could not make the setup code."}</p>
                     : <>
                         <QrCode plain text={setup.payload} label="QR code for the Android setup wizard" />
-                        <p className="qr-hint">For a tablet that has just been factory reset: on the first screen tap the same spot six times, then scan this. It sets up the Guard and pairs it.{" "}
-                          {setup.wifi ? "It joins your saved Wi-Fi." : "No Wi-Fi is saved, so connect the tablet by hand when it asks."}</p>
+                        <p className="qr-hint">For a device that has just been factory reset: on the first screen tap the same spot six times, then scan this. It sets up the Guard and pairs it.{" "}
+                          {setup.wifi ? "It joins your saved Wi-Fi." : "No Wi-Fi is saved, so connect the device by hand when it asks."}</p>
                         <button type="button" className="secondary" onClick={() => setEditingWifi(true)}>{setup.wifi ? "Change Wi-Fi" : "Add Wi-Fi"}</button>
                       </>}
                   {loopback}

@@ -20,7 +20,7 @@ export function PlayStoreSettings({ whileDocked }: { whileDocked: boolean }) {
       setValue(!next);
       return toast("Could not save.");
     }
-    toast(next ? "The Play Store can now auto-update apps while a tablet is docked." : "The Play Store follows the app lists while a tablet is docked.");
+    toast(next ? "The Play Store can now auto-update apps while a device is docked." : "The Play Store follows the app lists while a device is docked.");
     router.refresh();
   }
 
@@ -28,7 +28,7 @@ export function PlayStoreSettings({ whileDocked }: { whileDocked: boolean }) {
     <div className="card">
       <SwitchRow
         label="Play Store auto-updates while docked"
-        hint="On: while a tablet is docked with its screen off, the Play Store is available even if the app lists block it, so it can auto-update apps overnight. It is blocked again when the screen turns on, so nobody can open it. Off: it follows the app lists."
+        hint="On: while a device is docked with its screen off, the Play Store is available even if the app lists block it, so it can auto-update apps overnight. It is blocked again when the screen turns on, so nobody can open it. Off: it follows the app lists."
         checked={value}
         disabled={busy}
         onChange={change}

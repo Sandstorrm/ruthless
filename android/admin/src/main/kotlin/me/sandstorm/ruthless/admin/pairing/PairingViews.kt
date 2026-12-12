@@ -158,14 +158,14 @@ private fun QrPanel(serverUrl: String, serverUrls: List<String>, serverKey: Stri
                     QrTile(view) { QrCode(setup.payload, plain = true, contentDescription = "QR code for the Android setup wizard") }
                     NoteCard(
                         Icons.Filled.Info,
-                        "For a tablet that has just been factory reset: on the first screen tap the same spot six times, then scan this. It sets up the Guard and pairs it. " +
-                            if (setup.wifi) "It joins the Wi-Fi saved in Settings." else "No Wi-Fi is saved, so connect the tablet by hand when it asks. You can save one in Settings.",
+                        "For a device that has just been factory reset: on the first screen tap the same spot six times, then scan this. It sets up the Guard and pairs it. " +
+                            if (setup.wifi) "It joins the Wi-Fi saved in Settings." else "No Wi-Fi is saved, so connect the device by hand when it asks. You can save one in Settings.",
                     )
                 }
             }
         }
         if (isLoopback(serverUrl)) {
-            Text("The Server URL only works on this machine. Tablets can't reach it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 8.dp))
+            Text("The Server URL only works on this machine. Devices can't reach it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 8.dp))
         }
     }
 }
@@ -195,7 +195,7 @@ internal fun DockStage(
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         WavyWaiting("Dock is looking for new devices.", Modifier.padding(horizontal = 8.dp))
         if (tablets.isEmpty()) {
-            NoteCard(Icons.Filled.Usb, "Nothing new yet. Plug a tablet into the Dock's computer.")
+            NoteCard(Icons.Filled.Usb, "Nothing new yet. Plug a device into the Dock's computer.")
         }
         tablets.forEachIndexed { i, t ->
             Box(Modifier.springIn(i)) {

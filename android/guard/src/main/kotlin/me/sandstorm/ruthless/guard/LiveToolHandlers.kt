@@ -30,7 +30,7 @@ class LiveToolHandlers(private val context: Context, private val store: GuardSto
         if (!context.getSystemService(PowerManager::class.java).isInteractive) return CommandResult.failed("The screen is off")
         val refused = ScreenshotService.enable(context) // Cheap when it is already on; covers a service that was switched off.
         val service = waitForService() ?: return CommandResult.failed(
-            if (refused != null) "Screenshots are not set up on this tablet. The Dock turns them on when it sets the tablet up or while it is docked overnight. ($refused)"
+            if (refused != null) "Screenshots are not set up on this device. The Dock turns them on when it sets the device up or while it is docked overnight. ($refused)"
             else "The screenshot service is not running yet. Try again in a moment.",
         )
         val jpeg = try {
@@ -91,7 +91,7 @@ class LiveToolHandlers(private val context: Context, private val store: GuardSto
         main.post { stopFindIt() }
         if (seconds == 0) return CommandResult.done("Stopped")
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            ?: return CommandResult.failed("This tablet has no alarm sound")
+            ?: return CommandResult.failed("This device has no alarm sound")
         main.post {
             try {
                 savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)

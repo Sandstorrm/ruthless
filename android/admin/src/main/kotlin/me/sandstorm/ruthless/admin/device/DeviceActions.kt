@@ -138,9 +138,9 @@ internal fun RemoveDeviceButton(deviceId: String, name: String, online: Boolean,
             title = "Remove $name?",
             icon = Icons.Filled.LinkOff,
             text = if (online) {
-                "The Guard uninstalls itself now: it unblocks every app, gives up control of the tablet and asks the person holding it to confirm the uninstall. The device then leaves this User. Its logs stay."
+                "The Guard uninstalls itself now: it unblocks every app, gives up control of the device and asks the person holding it to confirm the uninstall. The device then leaves this User. Its logs stay."
             } else {
-                "This device is offline. If it reconnects within 24 hours it removes its Guard. If it does not, the server forgets it after 24 hours and it leaves this User. Its logs stay either way.\n\nA tablet that was already removed on the device itself is forgotten the same way."
+                "This device is offline. If it reconnects within 24 hours it removes its Guard. If it does not, the server forgets it after 24 hours and it leaves this User. Its logs stay either way.\n\nA device that was already removed on the device itself is forgotten the same way."
             },
             confirmLabel = "Remove",
             onDismiss = { confirm = false },
@@ -173,7 +173,7 @@ internal fun ForgetDeviceButton(deviceId: String, name: String, onForgotten: () 
             title = "Remove $name now?",
             icon = Icons.Filled.DeleteForever,
             text = "The server stops waiting for this device and forgets it at once. It leaves this User and its token stops working. Its logs stay.\n\n" +
-                "If the tablet is still running and reconnects later it can no longer remove its Guard itself, so it keeps enforcing the last policy it got. Use this for a tablet that was wiped, lost or is never coming back.",
+                "If the device is still running and reconnects later it can no longer remove its Guard itself, so it keeps enforcing the last policy it got. Use this for a device that was wiped, lost or is never coming back.",
             confirmLabel = "Remove now",
             onDismiss = { confirm = false },
             onConfirm = {

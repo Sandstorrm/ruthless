@@ -28,7 +28,7 @@ export function TimeZoneSettings({ saved }: { saved: string }) {
       <div className="setting">
         <div>
           <strong>Time zone</strong>
-          <small>Docking deadlines and the nightly token rotation are times of day. The Server runs in its own zone, so tell it yours. It should match the tablets' zone.</small>
+          <small>Docking deadlines and the nightly token rotation are times of day. The Server runs in its own zone, so tell it yours. It should match the devices' zone.</small>
         </div>
       </div>
       <label className="field">

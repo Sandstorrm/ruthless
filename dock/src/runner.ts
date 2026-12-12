@@ -2,7 +2,7 @@
 // command until it has an ack, so a repeat gets the ack it got before; the ledger is on disk so that holds across restarts.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypeEmailParams, TypePasswordParams, UninstallGuardParams, UpdateDockParams, UpdateGuardAdbParams } from "./api";
+import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypeEmailParams, TypePasswordParams, TuneGuardParams, UninstallGuardParams, UpdateDockParams, UpdateGuardAdbParams } from "./api";
 
 const KEEP = 200;
 
@@ -105,6 +105,13 @@ export function readRotateParams(p: Record<string, unknown>): RotateTokenParams 
 export function readUninstallParams(p: Record<string, unknown>): UninstallGuardParams {
   const serial = str(p.serial);
   if (!serial) throw new BadParams("uninstall_guard needs serial.");
+  return { serial };
+}
+
+/** Checks the parameters of `tune_guard`. */
+export function readTuneParams(p: Record<string, unknown>): TuneGuardParams {
+  const serial = str(p.serial);
+  if (!serial) throw new BadParams("tune_guard needs serial.");
   return { serial };
 }
 

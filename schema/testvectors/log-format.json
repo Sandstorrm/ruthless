@@ -763,7 +763,7 @@
    },
    "expected": {
     "label": "Server: connected",
-    "summary": "The tablet connected, taking over from an older connection",
+    "summary": "The device connected, taking over from an older connection",
     "tone": "quiet"
    }
   },
@@ -774,7 +774,7 @@
    },
    "expected": {
     "label": "Server: connected",
-    "summary": "The tablet connected to the Server",
+    "summary": "The device connected to the Server",
     "tone": "quiet"
    }
   },
@@ -797,7 +797,7 @@
    },
    "expected": {
     "label": "Server: disconnected",
-    "summary": "The tablet stopped answering the Server's pings",
+    "summary": "The device stopped answering the Server's pings",
     "tone": "quiet"
    }
   },
@@ -855,7 +855,7 @@
    },
    "expected": {
     "label": "Live action refused",
-    "summary": "Find it was refused: the tablet had no live connection (last heard from 3 min before)",
+    "summary": "Find it was refused: the device had no live connection (last heard from 3 min before)",
     "tone": "bad"
    }
   },
@@ -880,7 +880,7 @@
    },
    "expected": {
     "label": "Live action refused",
-    "summary": "type password was refused: the tablet had no live connection (last heard from 0 s before)",
+    "summary": "type password was refused: the device had no live connection (last heard from 0 s before)",
     "tone": "bad"
    }
   },
@@ -889,7 +889,7 @@
    "data": {},
    "expected": {
     "label": "Live action refused",
-    "summary": "A live action was refused: the tablet had no live connection",
+    "summary": "A live action was refused: the device had no live connection",
     "tone": "bad"
    }
   },
@@ -1063,7 +1063,7 @@
    },
    "expected": {
     "label": "Doze",
-    "summary": "The tablet went into Doze",
+    "summary": "The device went into Doze",
     "tone": "quiet"
    }
   },
@@ -1074,7 +1074,7 @@
    },
    "expected": {
     "label": "Doze",
-    "summary": "The tablet left Doze",
+    "summary": "The device left Doze",
     "tone": "quiet"
    }
   },
@@ -1648,7 +1648,7 @@
    },
    "expected": {
     "label": "Tamper",
-    "summary": "The tablet restarted 1 time without the Guard noticing (safe mode, or the Guard was stopped).",
+    "summary": "The device restarted 1 time without the Guard noticing (safe mode, or the Guard was stopped).",
     "tone": "bad"
    }
   },
@@ -1660,7 +1660,7 @@
    },
    "expected": {
     "label": "Tamper",
-    "summary": "The tablet restarted 3 times without the Guard noticing (safe mode, or the Guard was stopped).",
+    "summary": "The device restarted 3 times without the Guard noticing (safe mode, or the Guard was stopped).",
     "tone": "bad"
    }
   },
@@ -1671,7 +1671,7 @@
    },
    "expected": {
     "label": "Tamper",
-    "summary": "The tablet restarted undefined times without the Guard noticing (safe mode, or the Guard was stopped).",
+    "summary": "The device restarted undefined times without the Guard noticing (safe mode, or the Guard was stopped).",
     "tone": "bad"
    }
   },

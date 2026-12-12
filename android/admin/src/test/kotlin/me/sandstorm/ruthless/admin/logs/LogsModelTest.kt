@@ -142,7 +142,7 @@ class LogsModelTest {
         )
         assertEquals(listOf(-3L, 4L), page.entries.map { it.seq })
         assertEquals(JsonObject(emptyMap()), page.entries[1].data)
-        assertEquals("The tablet connected to the Server", describeEvent(page.entries[0].type, page.entries[0].data) { it }.summary)
+        assertEquals("The device connected to the Server", describeEvent(page.entries[0].type, page.entries[0].data) { it }.summary)
 
         val filters = AdminJson.decodeFromString(
             LogFilters.serializer(),

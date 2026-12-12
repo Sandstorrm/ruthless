@@ -210,7 +210,7 @@ private fun NoUsers(modifier: Modifier = Modifier) {
             Icon(Icons.Filled.Group, contentDescription = null, Modifier.size(64.dp), tint = Tone.Primary.onContainer())
         }
         Text("No Users yet", style = MaterialTheme.typography.headlineMediumEmphasized, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text("Add the first one below, then pair their tablet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text("Add the first one below, then pair their device.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 

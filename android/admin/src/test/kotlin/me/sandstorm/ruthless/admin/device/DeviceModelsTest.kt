@@ -59,9 +59,9 @@ class DeviceModelsTest {
 
     @Test
     fun `a live action's failure is explained the way the panel does`() {
-        assertEquals("The tablet is offline.", liveWhy("offline", null, null, "x"))
+        assertEquals("The device is offline.", liveWhy("offline", null, null, "x"))
         assertEquals("Out of memory", liveWhy("failed", null, "Out of memory", "x"))
-        assertEquals("The tablet could not do it.", liveWhy("failed", null, null, "x"))
+        assertEquals("The device could not do it.", liveWhy("failed", null, null, "x"))
         assertEquals("This Guard cannot take screenshots yet.", liveWhy("refused", "This Guard cannot take screenshots yet.", null, "x"))
         assertEquals("fallback", liveWhy(null, null, null, "fallback"))
         assertEquals("fallback", liveWhy("weird", null, null, "fallback"))
@@ -69,10 +69,10 @@ class DeviceModelsTest {
 
     @Test
     fun `an error answer's body gives the sentence`() {
-        val e = me.sandstorm.ruthless.admin.net.AdminApiException(409, "offline", """{"error":"offline","message":"The tablet is offline.","detail":"x"}""")
-        assertEquals("The tablet is offline.", e.liveWhy("fallback"))
+        val e = me.sandstorm.ruthless.admin.net.AdminApiException(409, "offline", """{"error":"offline","message":"The device is offline.","detail":"x"}""")
+        assertEquals("The device is offline.", e.liveWhy("fallback"))
         val timeout = me.sandstorm.ruthless.admin.net.AdminApiException(504, "timeout", """{"error":"timeout","detail":null}""")
-        assertEquals("The tablet did not answer in time.", timeout.liveWhy("fallback"))
+        assertEquals("The device did not answer in time.", timeout.liveWhy("fallback"))
         assertEquals("fallback", me.sandstorm.ruthless.admin.net.AdminApiException(500, null, "<html>").liveWhy("fallback"))
     }
 

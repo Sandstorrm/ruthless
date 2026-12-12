@@ -80,7 +80,7 @@ const TAMPER: Record<string, (d: Data, app: (pkg: string) => string) => string> 
   time_changed: (d) => `The clock was moved ${num(d.deltaMs) !== undefined && num(d.deltaMs)! < 0 ? "back" : "forward"} by ${duration(Math.abs(num(d.deltaMs) ?? 0))}.`,
   usb_debugging_changed: (d) => `USB debugging was turned ${d.enabled ? "on" : "off"}.`,
   user_count_changed: (d) => `Android users changed from ${d.previous} to ${d.count}.`,
-  boots_without_guard: (d) => `The tablet restarted ${d.missed} ${d.missed === 1 ? "time" : "times"} without the Guard noticing (safe mode, or the Guard was stopped).`,
+  boots_without_guard: (d) => `The device restarted ${d.missed} ${d.missed === 1 ? "time" : "times"} without the Guard noticing (safe mode, or the Guard was stopped).`,
   guard_gap: (d) => `The Guard stopped logging for ${duration(num(d.gapMs) ?? 0)}.`,
   blocked_app_foreground: (d, app) => `${app(str(d.package) ?? "An app")} came to the front although ${BLOCKED_WHY[str(d.reason) ?? ""] ?? "a rule"} blocks it.`,
   admin_disabled: () => "The Guard's device admin was turned off.",
@@ -155,17 +155,17 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
     case "token_rotated":
       return info(data.serverChanged === true ? "The nightly token rotation ran, and the Server's address changed" : "The nightly token rotation ran");
     case "live_connected":
-      return quiet(data.replacedPrevious === true ? "The tablet connected, taking over from an older connection" : "The tablet connected to the Server");
+      return quiet(data.replacedPrevious === true ? "The device connected, taking over from an older connection" : "The device connected to the Server");
     case "live_disconnected": {
       const cause = str(data.cause);
-      const why = cause === "replaced" ? "A newer connection took over" : cause === "no_pong" ? "The tablet stopped answering the Server's pings" : cause === "lost" ? "The connection was lost with no goodbye (the network, or the Guard's process)" : cause === "removed" ? "The Server dropped it (removed)" : "The connection was closed";
+      const why = cause === "replaced" ? "A newer connection took over" : cause === "no_pong" ? "The device stopped answering the Server's pings" : cause === "lost" ? "The connection was lost with no goodbye (the network, or the Guard's process)" : cause === "removed" ? "The Server dropped it (removed)" : "The connection was closed";
       return quiet(`${why}${num(data.upMs) !== undefined ? `, after ${duration(data.upMs as number)} connected` : ""}`);
     }
     case "live_refused": {
       const action = str(data.action);
       const name = action === "find_it" ? "Find it" : action === "screenshot" ? "Screenshot" : (action ?? "A live action").replace(/_/g, " ");
       const seen = num(data.lastSeenMs);
-      return { label, summary: `${name} ${str(data.reason) === "timeout" ? "was sent but not answered in time" : "was refused: the tablet had no live connection"}${seen !== undefined ? ` (last heard from ${duration(seen)} before)` : ""}`, tone: "bad" };
+      return { label, summary: `${name} ${str(data.reason) === "timeout" ? "was sent but not answered in time" : "was refused: the device had no live connection"}${seen !== undefined ? ` (last heard from ${duration(seen)} before)` : ""}`, tone: "bad" };
     }
     case "live_opened": {
       const fails = num(data.afterFailures);
@@ -187,7 +187,7 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       return info(`The Guard service started (${(str(data.reason) ?? "unknown").replace(/_/g, " ")}), version ${num(data.version) ?? "?"}${bits.length ? `; ${bits.join(", ")}` : ""}`);
     }
     case "doze_changed":
-      return quiet(data.idle === true ? "The tablet went into Doze" : "The tablet left Doze");
+      return quiet(data.idle === true ? "The device went into Doze" : "The device left Doze");
     case "power_save_changed":
       return quiet(data.on === true ? "Power saving turned on" : "Power saving turned off");
     case "guard_update_committed":

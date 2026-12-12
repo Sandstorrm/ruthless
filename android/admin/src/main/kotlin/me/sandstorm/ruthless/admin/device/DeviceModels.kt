@@ -41,10 +41,10 @@ internal data class StartedCommand(val commandId: String, val dockId: String? = 
 
 /** What the Server says when a live action cannot run (`error` of its answer). */
 private val LIVE_WHY = mapOf(
-    "offline" to "The tablet is offline.",
-    "timeout" to "The tablet did not answer in time.",
+    "offline" to "The device is offline.",
+    "timeout" to "The device did not answer in time.",
     "refused" to "This Guard is too old for that. Update it first.",
-    "failed" to "The tablet could not do it.",
+    "failed" to "The device could not do it.",
 )
 
 /**
@@ -136,6 +136,6 @@ internal val UPDATE_WHY = mapOf(
 internal val TYPE_WHY = mapOf(
     "disabled" to "Quick sign in is off. Switch it on under Settings first.",
     "nothing_saved" to "Save it under Settings > Quick sign in first.",
-    "not_docked" to "The tablet has to be in a Dock that is online and up to date.",
+    "not_docked" to "The device has to be in a Dock that is online and up to date.",
     "dock_offline" to "The Dock is offline.",
 )

@@ -776,6 +776,14 @@ components:
       properties:
         batteryPercent: { type: integer, minimum: -1, maximum: 100, description: "-1 when unknown." }
         charging: { type: boolean }
+        serial:
+          type: string
+          maxLength: 128
+          description: The hardware serial (`ro.serialno`), so the Server can tell that a device a Dock sees is this one. Left out when the Guard cannot read it.
+        missing:
+          type: array
+          items: { type: string, enum: [usage_access, screenshots, battery] }
+          description: What this Guard still lacks that only a Dock can grant (see `tune_guard`). Empty when it lacks nothing; left out by older Guards.
 
     # ---- timers ----
     GrantState:
@@ -825,7 +833,7 @@ components:
         A live action sent to a device. The device acknowledges each one by id.
         Known types: sync_policy, grant_app (GrantParams), revoke_grant (AppParams),
         extend_grant (GrantParams), screenshot, find_it (FindItParams), current_app, update_guard (UpdateGuardParams).
-        Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams), type_email (TypeEmailParams), update_guard_adb (UpdateGuardAdbParams), update_dock (UpdateDockParams), uninstall_dock (no params).
+        Commands for a Dock: setup_tablet (SetupTabletParams), install_guard (InstallGuardParams), pair_tablet (PairTabletParams), uninstall_guard (UninstallGuardParams), rotate_token (RotateTokenParams), type_password (TypePasswordParams), type_email (TypeEmailParams), update_guard_adb (UpdateGuardAdbParams), update_dock (UpdateDockParams), uninstall_dock (no params), tune_guard (TuneGuardParams).
         `screenshot` makes the Guard upload a JPEG to `/v1/device/screenshot`. `current_app` is acked `done` with a JSON
         `detail` of `{"app": <package or null>, "label": <name>, "screenOn": <bool>}`, `app` being null on the home screen
         or while the screen is off. `find_it` plays an alarm sound on the alarm volume, even on silent, for `seconds`
@@ -1034,6 +1042,16 @@ components:
           description: The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers.
         pairingToken: { type: string }
         force: { type: boolean }
+
+    TuneGuardParams:
+      type: object
+      description: |
+        Params of the `tune_guard` Dock command. A device paired without a Dock (the Guard app or the setup wizard) lacks what
+        only ADB can grant: usage access, screenshots, the battery exemption and the display settings. When a Dock sees such a
+        device, the Server has it grant them (see RULES.md). Safe to repeat. Acked `failed` when the Guard is not Device Owner.
+      required: [serial]
+      properties:
+        serial: { type: string, description: "The device's `DockTablet.serial`." }
 
     RotateTokenParams:
       type: object

@@ -43,7 +43,7 @@ object GuardServers {
         GuardApi(address, null, ServerTrust(key, networkId(context.applicationContext))).verifyServer()
         null
     } catch (e: ServerIdentityException) {
-        "that is not this tablet's Server"
+        "that is not this device's Server"
     } catch (e: IOException) {
         e.message ?: e.javaClass.simpleName
     }

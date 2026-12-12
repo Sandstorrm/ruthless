@@ -32,11 +32,11 @@ export function RemoveDeviceButton({ deviceId, name, online, label }: { deviceId
         : <button className="icon-btn" aria-label={`Remove ${name}`} title="Remove this device" onClick={() => setOpen(true)}><Icon name="unlink" /></button>}
       <ConfirmDialog open={open} title={`Remove ${name}?`} confirmLabel="Remove" busy={busy} onConfirm={remove} onCancel={() => setOpen(false)}>
         {online ? (
-          <p>The Guard uninstalls itself now: it unblocks every app, gives up control of the tablet and asks the person holding it to confirm the uninstall. The device then leaves this User. Its logs stay.</p>
+          <p>The Guard uninstalls itself now: it unblocks every app, gives up control of the device and asks the person holding it to confirm the uninstall. The device then leaves this User. Its logs stay.</p>
         ) : (
           <>
             <p>This device is offline. If it reconnects within 24 hours it removes its Guard as above. If it does not, the server forgets it after 24 hours and it leaves this User. Its logs stay either way.</p>
-            <p className="muted">A tablet that was already removed on the device itself is forgotten the same way.</p>
+            <p className="muted">A device that was already removed on the device itself is forgotten the same way.</p>
           </>
         )}
       </ConfirmDialog>

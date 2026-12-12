@@ -60,3 +60,7 @@ Bypass daily limits, schedules and penalties. They do not bypass a policy block 
 4. Always-on: accessible.
 5. Restricted day, daily limit exhausted, or schedule says no: suspended (greyed, whatever `blockedBehaviour` is).
 6. Otherwise accessible.
+
+## A device paired without a Dock
+
+A device paired with the Guard app or in Android's setup wizard is Device Owner and enforces blocking, but the Guard cannot give itself usage access (so no time limits or usage log), the screenshot service or the battery exemption. It says so: each heartbeat carries the hardware `serial` and a `missing` list. The Server stores the serial on the device (and takes it off any other device that had it, since that is the same hardware paired before). When a Dock reports that it sees a device (state `device`) whose Guard lists something as missing, the Server queues `tune_guard` for that Dock, at most once every 30 minutes per device. The Dock grants the three and sets the display. The serial also lets the device show as Docked.

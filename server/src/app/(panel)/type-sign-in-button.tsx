@@ -6,7 +6,7 @@ import { useToast } from "@/app/toast";
 const WHY: Record<string, string> = {
   disabled: "Quick sign in is off. Switch it on under Settings first.",
   nothing_saved: "Save it under Settings > Quick sign in first.",
-  not_docked: "The tablet has to be in a Dock that is online and up to date.",
+  not_docked: "The device has to be in a Dock that is online and up to date.",
   dock_offline: "The Dock is offline.",
 };
 
@@ -49,7 +49,7 @@ export function TypeSignInButton({ deviceId, name, kind, onResult }: { deviceId:
   }
 
   return (
-    <button className="secondary" disabled={busy} onClick={type} title={`Tap into the ${k.field} on the tablet first`}>
+    <button className="secondary" disabled={busy} onClick={type} title={`Tap into the ${k.field} on the device first`}>
       {busy ? <span className="loader" /> : <Icon name={k.icon} />}{k.label}
     </button>
   );

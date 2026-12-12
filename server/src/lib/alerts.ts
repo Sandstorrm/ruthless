@@ -166,7 +166,7 @@ export function tamperText(data: Record<string, unknown>): string {
     case "time_changed": return `The clock was changed by ${minutes(Math.abs(num(data.deltaMs) ?? 0))} min.`;
     case "usb_debugging_changed": return `USB debugging was turned ${data.enabled === true ? "on" : "off"}.`;
     case "user_count_changed": return `A user was added or removed (${num(data.previous) ?? "?"} to ${num(data.count) ?? "?"}).`;
-    case "boots_without_guard": return `The tablet restarted ${num(data.missed) ?? "more than once"} time(s) without the Guard noticing. Safe mode, or the Guard was stopped.`;
+    case "boots_without_guard": return `The device restarted ${num(data.missed) ?? "more than once"} time(s) without the Guard noticing. Safe mode, or the Guard was stopped.`;
     case "blocked_app_foreground": return `${str(data.package) ?? "A blocked app"} came to the front although it is blocked (${str(data.reason)?.replace(/_/g, " ") ?? "policy"}).`;
     case "guard_gap": return `The Guard stopped logging for ${minutes(num(data.gapMs) ?? 0)} min.`;
     case "admin_disabled": return "The Guard's device admin was disabled.";
@@ -237,14 +237,14 @@ export function alertsForDockTablets(
     let a: Alert | null = null;
     if (t.need === "new" || t.need === "reprovision") {
       a = raiseAlert(db, {
-        kind: "tablet_new", title: t.need === "new" ? "Set up tablet" : "Set up tablet again",
+        kind: "tablet_new", title: t.need === "new" ? "Set up device" : "Set up device again",
         text: t.need === "new" ? `${who} is new on ${dock.name} and ready to set up.` : `${who} is known as ${t.known?.name ?? "a device"} but its Guard is gone. It is ready to set up again on ${dock.name}.`,
         userId: t.known?.userId ?? null, dockId: dock.id, data: { serial: t.serial, need: t.need },
         dedupeKey: `tablet_new:${t.serial}`, windowMs: 12 * 60 * 60 * 1000,
       }, now);
     } else if (t.need === "accounts") {
       a = raiseAlert(db, {
-        kind: "tablet_accounts", title: "Tablet needs its accounts cleared", text: `${who} on ${dock.name}: ${needText("accounts", t.accountTypes)}`,
+        kind: "tablet_accounts", title: "Device needs its accounts cleared", text: `${who} on ${dock.name}: ${needText("accounts", t.accountTypes)}`,
         userId: t.known?.userId ?? null, dockId: dock.id, data: { serial: t.serial, ...(t.accountTypes && { accountTypes: t.accountTypes }) },
         dedupeKey: `tablet_accounts:${t.serial}`, windowMs: 12 * 60 * 60 * 1000,
       }, now);

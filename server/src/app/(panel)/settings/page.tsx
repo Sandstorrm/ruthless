@@ -34,7 +34,7 @@ export default async function SettingsPage() {
   return (
     <>
       <FlashTarget />
-      <PageHero title="Settings" tone="blend" kind="settings" actions={<LogoutButton />}>How the panel looks, where the tablets reach it, and how they behave. Ruthless v{process.env.RUTHLESS_VERSION}, signed in as admin.</PageHero>
+      <PageHero title="Settings" tone="blend" kind="settings" actions={<LogoutButton />}>How the panel looks, where the devices reach it, and how they behave. Ruthless v{process.env.RUTHLESS_VERSION}, signed in as admin.</PageHero>
       <h2>Appearance</h2>
       <AppearanceSettings initial={theme} />
       <DisplaySettings showDockNames={showDockNames} />

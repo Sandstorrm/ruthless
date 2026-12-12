@@ -249,11 +249,8 @@ class EventCollectors(private val context: Context) {
         store.lastUserCount = count
     }
 
-    /** True when the Guard may read usage stats. The Device Owner grants this to itself (see [GuardSync.grantOwnPermissions]). */
-    private fun usageAllowed(): Boolean {
-        val ops = context.getSystemService(AppOpsManager::class.java)
-        return ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
-    }
+    /** True when the Guard may read usage stats. A Dock allows it; the Device Owner cannot give it to itself. */
+    private fun usageAllowed(): Boolean = hasUsageAccess(context)
 
     /**
      * Reads foreground events since the last poll, writes one `app_usage` entry per finished session and hands the
@@ -323,4 +320,10 @@ class EventCollectors(private val context: Context) {
         }
         return BatteryState(if (level >= 0 && scale > 0) level * 100 / scale else -1, plugged != "none", plugged)
     }
+}
+
+/** Whether the Guard may read usage stats, which only the shell (a Dock) can allow. */
+fun hasUsageAccess(context: Context): Boolean {
+    val ops = context.getSystemService(AppOpsManager::class.java)
+    return ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) == AppOpsManager.MODE_ALLOWED
 }

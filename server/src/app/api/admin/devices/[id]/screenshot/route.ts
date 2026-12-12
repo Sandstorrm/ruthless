@@ -5,11 +5,11 @@ import { runLive, takeScreenshot } from "@/lib/live-tools";
 export const dynamic = "force-dynamic";
 
 const REASONS = {
-  offline: [409, "The tablet is offline."],
+  offline: [409, "The device is offline."],
   not_found: [404, "No such device."],
-  timeout: [504, "The tablet did not answer in time."],
+  timeout: [504, "The device did not answer in time."],
   refused: [409, "This Guard cannot take screenshots yet."],
-  failed: [502, "The tablet could not take the screenshot."],
+  failed: [502, "The device could not take the screenshot."],
 } as const;
 
 /** Asks the tablet for a screenshot and answers with the JPEG. Nothing is stored. */
@@ -23,6 +23,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return json({ error: r.reason, message, detail: r.detail }, status);
   }
   const bytes = takeScreenshot(r.commandId);
-  if (!bytes) return json({ error: "failed", message: "The tablet said it was done but sent no picture.", detail: r.detail }, 502);
+  if (!bytes) return json({ error: "failed", message: "The device said it was done but sent no picture.", detail: r.detail }, 502);
   return new Response(new Uint8Array(bytes), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" } });
 }

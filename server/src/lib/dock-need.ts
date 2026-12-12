@@ -48,16 +48,16 @@ export const canSetUp = (need: TabletNeed) => need === "new" || need === "reprov
 
 /** The words the panel shows for each need. */
 export const NEED_TEXT: Record<TabletNeed, string> = {
-  allow: "Waiting for you to allow USB debugging on the tablet's screen.",
-  no_debugging: "Plugged in, but USB debugging is off. Turn it on in Settings → Developer options, then unplug and replug the tablet.",
-  adb_blocked: "Plugged in with USB debugging on, but the Dock's adb cannot see it. Another adb server on the Dock's computer may hold it: run adb kill-server there, then unplug and replug the tablet.",
-  offline: "The tablet is attached but not answering. Unplug it and plug it in again.",
+  allow: "Waiting for you to allow USB debugging on the device's screen.",
+  no_debugging: "Plugged in, but USB debugging is off. Turn it on in Settings → Developer options, then unplug and replug the device.",
+  adb_blocked: "Plugged in with USB debugging on, but the Dock's adb cannot see it. Another adb server on the Dock's computer may hold it: run adb kill-server there, then unplug and replug the device.",
+  offline: "The device is attached but not answering. Unplug it and plug it in again.",
   busy: "Setting up.",
   set_up: "The Guard is already set up here.",
   foreign_owner: "Another app is already Device Owner. A factory reset is needed.",
   accounts: "Accounts are signed in. Remove them (or factory reset) so the Guard can become Device Owner.",
   reprovision: "Known to the Server, but the Guard is gone. Set it up again.",
-  new: "A new tablet. Ready to set up.",
+  new: "A new device. Ready to set up.",
 };
 
 /** What panel readers call an account type, for the ones a tablet is likely to hold. Anything else is shown as its raw type. */
@@ -79,5 +79,5 @@ export function needText(need: TabletNeed, accountTypes?: string[] | null): stri
   const names = [...new Set(accountTypes.map((t) => ACCOUNT_NAMES[t] ?? t))];
   const hidden = accountTypes.some((t) => !LISTED_IN_SETTINGS.has(t));
   return `${names.join(", ")} ${names.length === 1 && accountTypes.length === 1 ? "account is" : "accounts are"} signed in. Remove ${accountTypes.length === 1 ? "it" : "them"} in Settings > Accounts, or factory reset, so the Guard can become Device Owner.`
-    + (hidden ? " Settings hides an account whose app is switched off (some tablets leave Facebook that way). Switch that app on in Settings > Apps, remove the account, then refresh. A factory reset also clears it." : "");
+    + (hidden ? " Settings hides an account whose app is switched off (some devices leave Facebook that way). Switch that app on in Settings > Apps, remove the account, then refresh. A factory reset also clears it." : "");
 }

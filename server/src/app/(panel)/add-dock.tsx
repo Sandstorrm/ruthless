@@ -96,7 +96,7 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
         {paired && (
           <>
             <p>The Dock is paired.</p>
-            <p className="muted">{onHome ? "Tablets plugged into its computer show up on this page." : "Tablets plugged into its computer show up on Home, where you can set them up."}</p>
+            <p className="muted">{onHome ? "Devices plugged into its computer show up on this page." : "Devices plugged into its computer show up on Home, where you can set them up."}</p>
             <div className="card-actions">
               <button type="button" className={onHome ? undefined : "link"} onClick={close}>{onHome ? "Done" : "Stay here"}</button>
               {!onHome && <button type="button" onClick={() => { close(); router.push("/"); }}>Go to Home</button>}
@@ -107,7 +107,7 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
         {error && <p className="error" role="alert">{error}</p>}
         {code && (
           <>
-            <p className="muted">Paste one command into a terminal on the computer that will hold the tablets' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code. Without Node.js 22 or newer it downloads its own copy next to the Dock; nothing else is installed. It also adds a dock command (dock help, dock status, dock logs).</p>
+            <p className="muted">Paste one command into a terminal on the computer that will hold the devices' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code. Without Node.js 22 or newer it downloads its own copy next to the Dock; nothing else is installed. It also adds a dock command (dock help, dock status, dock logs).</p>
             <Segmented name="dock-mode" label="How to start the Dock" value={mode} onChange={setMode} options={[
               { value: "run", label: "Try it" },
               { value: "install", label: "Install" },

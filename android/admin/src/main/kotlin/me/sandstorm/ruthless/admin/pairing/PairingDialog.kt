@@ -81,7 +81,7 @@ internal sealed interface SetupCode {
 
 private val SETUP_ERRORS = mapOf(
     "server_url_required" to "The setup code needs a Server URL. Set it in Settings first.",
-    "server_url_loopback" to "The Server URL only works on this machine, so a tablet could not download the Guard from it. Change it in Settings.",
+    "server_url_loopback" to "The Server URL only works on this machine, so a device could not download the Guard from it. Change it in Settings.",
     "apk_missing" to "This Server has no signed Guard APK to hand out.",
 )
 
@@ -278,7 +278,7 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
                 failure = t.serial to when (e.error) {
                     "server_url_required" -> "Set the Server URL in Settings first."
                     "apk_missing" -> "This Server has no Guard APK to install."
-                    "already_paired" -> "This tablet is already paired to a device."
+                    "already_paired" -> "This device is already paired to a device."
                     "dock_offline" -> "The Dock is offline."
                     else -> "Could not start that."
                 }

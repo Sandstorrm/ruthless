@@ -69,7 +69,7 @@ const ago = (at: number, now: number) => {
 /** What a tablet is, from what this Dock can see of it (the panel knows more, like which User it belongs to). */
 export function describeTablet(t: DockTablet): string {
   if (t.busy) return t.busy;
-  if (t.state === "unauthorized") return "Waiting for you to allow USB debugging on the tablet's screen";
+  if (t.state === "unauthorized") return "Waiting for you to allow USB debugging on the device's screen";
   if (t.state === "no_debugging") return "USB debugging is off. Turn it on in Developer options";
   if (t.state === "adb_blocked") return "Plugged in, but this Dock's adb cannot see it. Is another adb server running?";
   if (t.state === "offline") return "Not answering. Unplug it and plug it in again";
@@ -110,7 +110,7 @@ export function render(state: DockState, logs: readonly LogLine[], view: View, s
       + `  ·  ${state.reportError ? `Server not answering: ${state.reportError}` : state.lastReportAt ? `last report ${ago(state.lastReportAt, now)}` : "no report yet"}`, dim);
     out.push(fit("", cols));
     const tabletRows = Math.max(1, Math.min(state.tablets.length || 1, Math.floor((rows - 8) / 2)));
-    line(` Tablets (${state.tablets.length})`, bold);
+    line(` Devices (${state.tablets.length})`, bold);
     if (state.tablets.length === 0) line("  None attached. Plug one in with a USB cable.", dim);
     for (const t of state.tablets.slice(0, tabletRows)) line(tabletLine(t));
     if (state.tablets.length > tabletRows) line(`  ... and ${state.tablets.length - tabletRows} more`, dim);

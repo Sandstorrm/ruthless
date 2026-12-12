@@ -113,7 +113,7 @@ fun SetupDialog(target: TabletCard?, users: List<UserChoice>, onClose: () -> Uni
                     onClose()
                     onChanged()
                 } else {
-                    phase = Phase.Failed(c.detail ?: if (c.status == "expired") "The Dock did not pick it up in time." else "The Dock could not set the tablet up.")
+                    phase = Phase.Failed(c.detail ?: if (c.status == "expired") "The Dock did not pick it up in time." else "The Dock could not set the device up.")
                 }
                 return@LaunchedEffect
             } catch (e: CancellationException) {
@@ -162,7 +162,7 @@ fun SetupDialog(target: TabletCard?, users: List<UserChoice>, onClose: () -> Uni
                     )
                     LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                 }
-                Muted(if (pairing) "The Dock pairs the Guard with the User. Keep the tablet plugged in." else "The Dock installs the Guard, makes it Device Owner and pairs it. Keep the tablet plugged in. This takes a minute or two.")
+                Muted(if (pairing) "The Dock pairs the Guard with the User. Keep the device plugged in." else "The Dock installs the Guard, makes it Device Owner and pairs it. Keep the device plugged in. This takes a minute or two.")
             }
             is Phase.Failed -> {
                 ErrorBlock(p.detail)
@@ -171,8 +171,8 @@ fun SetupDialog(target: TabletCard?, users: List<UserChoice>, onClose: () -> Uni
             }
             Phase.Form -> {
                 Muted(
-                    if (pairing) "The Guard is already on this tablet. The Dock pairs it with the User you choose, who then gets their policy."
-                    else "The Dock installs the Guard on this tablet, makes it Device Owner and pairs it with the User you choose, who then gets their policy.",
+                    if (pairing) "The Guard is already on this device. The Dock pairs it with the User you choose, who then gets their policy."
+                    else "The Dock installs the Guard on this device, makes it Device Owner and pairs it with the User you choose, who then gets their policy.",
                 )
                 ExSoftField(
                     value = deviceName, onValueChange = { deviceName = it.take(100) }, label = "Device name",

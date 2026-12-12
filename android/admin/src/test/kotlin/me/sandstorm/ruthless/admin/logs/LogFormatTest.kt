@@ -82,7 +82,7 @@ class LogFormatTest {
         val blocked = d("tamper", """{"kind":"blocked_app_foreground","package":"com.example.game","reason":"daily_limit","state":"suspended"}""")
         assertEquals(EventTone.Bad, blocked.tone)
         assertTrue(blocked.summary.endsWith("came to the front although its daily limit blocks it."))
-        assertEquals("The tablet restarted 1 time without the Guard noticing (safe mode, or the Guard was stopped).", summary("tamper", """{"kind":"boots_without_guard","missed":1}"""))
+        assertEquals("The device restarted 1 time without the Guard noticing (safe mode, or the Guard was stopped).", summary("tamper", """{"kind":"boots_without_guard","missed":1}"""))
         assertEquals("Android users changed from 1 to 2.", summary("tamper", """{"kind":"user_count_changed","count":2,"previous":1}"""))
         assertEquals("kind: something_new · n: 3", summary("tamper", """{"kind":"something_new","n":3}"""))
     }
@@ -105,7 +105,7 @@ class LogFormatTest {
             summary("live_disconnected", """{"cause":"lost","code":1006,"upMs":960000}"""),
         )
         val refused = d("live_refused", """{"action":"find_it","reason":"offline","lastSeenMs":180000}""")
-        assertEquals("Find it was refused: the tablet had no live connection (last heard from 3 min before)", refused.summary)
+        assertEquals("Find it was refused: the device had no live connection (last heard from 3 min before)", refused.summary)
         assertEquals(EventTone.Bad, refused.tone)
         assertEquals("The live channel opened after 3 failed tries, 2 min after it went down", summary("live_opened", """{"afterFailures":3,"downMs":90000}"""))
         assertEquals("The live channel opened", summary("live_opened", """{"afterFailures":0,"downMs":null}"""))

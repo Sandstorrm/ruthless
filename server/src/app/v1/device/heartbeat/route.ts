@@ -1,6 +1,7 @@
 import { getDb } from "@/db";
 import { authenticateDevice } from "@/lib/device-auth";
 import { requestDockScan } from "@/lib/dock-live";
+import { noteGuardSetup } from "@/lib/dock-tune";
 import { recordHeartbeat } from "@/lib/heartbeat";
 import { parseBody, unauthorized } from "@/lib/http";
 import { notifyPanel } from "@/lib/panel-events";
@@ -14,10 +15,11 @@ async function post(req: Request) {
   const body = await parseBody(req, heartbeatInput);
   if ("error" in body) return body.error;
   const { changed, chargingChanged } = recordHeartbeat(db, who.deviceId, body.data);
+  const linked = noteGuardSetup(db, who.deviceId, body.data);
   // The Guard sends one the moment its charger goes in or out. The Docks look at their tablets at once to say whether this
   // is a Dock, and open panels read their data again, so docking shows without waiting for a scan or a timer.
-  if (chargingChanged) requestDockScan();
-  if (changed) notifyPanel();
+  if (chargingChanged || linked) requestDockScan();
+  if (changed || linked) notifyPanel();
   return new Response(null, { status: 204 });
 }
 

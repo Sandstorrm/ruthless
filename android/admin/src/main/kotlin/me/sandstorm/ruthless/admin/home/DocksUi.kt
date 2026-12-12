@@ -115,7 +115,7 @@ fun TabletRow(
     val note = when {
         need == TabletNeed.New -> null // A tablet that is simply ready needs no sentence: the badge says it is plugged in.
         need == TabletNeed.Busy -> tablet.busy
-        tablet.unpaired -> "The Guard is installed, but this tablet is not paired with a User."
+        tablet.unpaired -> "The Guard is installed, but this device is not paired with a User."
         else -> needText(need, tablet.accountTypes)
     }
     val clickable = tablet.startable && dockOnline
@@ -147,10 +147,10 @@ fun setupErrorText(e: Throwable, tablet: TabletCard): String {
     if (e !is AdminApiException) return "Could not start the setup."
     return when (e.error) {
         "name_taken" -> "A User with that name already exists."
-        "server_url_required" -> "Set the Server URL in Settings first, so the tablet knows where to pair."
+        "server_url_required" -> "Set the Server URL in Settings first, so the device knows where to pair."
         "apk_missing" -> "This Server has no Guard APK to install."
         "dock_offline" -> "The Dock is offline."
-        "already_paired" -> "This tablet is already paired with a device."
+        "already_paired" -> "This device is already paired with a device."
         "unknown_user" -> "That User no longer exists."
         "not_ready" -> {
             val need = runCatching { AdminJson.parseToJsonElement(e.body).jsonObject["need"]?.jsonPrimitive?.content }.getOrNull()

@@ -119,7 +119,7 @@ private fun SharedRules(state: PolicyEditorState, s: SavedPolicy, d: Draft, unsu
     }
     SettingTile {
         SwitchRow(
-            "Block installs", "No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked with the screen off; the PIN screen on the tablet can lift it for 5 minutes.",
+            "Block installs", "No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked with the screen off; the PIN screen on the device can lift it for 5 minutes.",
             d.sharedInstalls, { on -> state.edit { it.copy(sharedInstalls = on) } }, enabled = s.supports("block_installs"), note = unsupported("block_installs"), icon = Icons.Filled.InstallMobile,
         )
     }
@@ -204,7 +204,7 @@ private fun tidy(max: Int, phones: Int) = VolumeCap(max, phones.takeIf { it < ma
 private fun VolumeSliders(cap: VolumeCap, enabled: Boolean, onChange: (VolumeCap) -> Unit) {
     val phones = cap.headphoneMaxPercent ?: cap.maxPercent
     SettingTile {
-        SettingHead("Media", "The loudest music, video and game sound can get, as a share of the tablet's range.", Icons.Filled.MusicNote)
+        SettingHead("Media", "The loudest music, video and game sound can get, as a share of the device's range.", Icons.Filled.MusicNote)
         PercentSlider("Media volume cap", cap.maxPercent, { onChange(tidy(it, phones)) }, 100, enabled = enabled)
     }
     SettingTile {
@@ -217,7 +217,7 @@ private fun VolumeSliders(cap: VolumeCap, enabled: Boolean, onChange: (VolumeCap
 @Composable
 private fun SharedVolume(value: VolumeCap?, enabled: Boolean, note: String?, onChange: (VolumeCap?) -> Unit) {
     SettingTile {
-        SwitchRow("Volume cap", "The tablet lowers the media volume again if it goes over.", value != null, { on -> onChange(if (on) VolumeCap(FIRST_CAP) else null) }, enabled = enabled, note = note, icon = Icons.Filled.VolumeUp)
+        SwitchRow("Volume cap", "The device lowers the media volume again if it goes over.", value != null, { on -> onChange(if (on) VolumeCap(FIRST_CAP) else null) }, enabled = enabled, note = note, icon = Icons.Filled.VolumeUp)
     }
     if (value != null) VolumeSliders(value, enabled, onChange)
 }
@@ -228,7 +228,7 @@ private fun UserVolumeSetting(value: UserVolume, shared: VolumeCap?, enabled: Bo
     val kind = when (value) { UserVolume.Default -> 0; UserVolume.Off -> 2; is UserVolume.Set -> 1 }
     SettingTile {
         ChoiceSetting(
-            "Volume cap", "The tablet lowers the media volume again if it goes over. Default follows the shared policy (${describeVolume(shared).lowercase()}).",
+            "Volume cap", "The device lowers the media volume again if it goes over. Default follows the shared policy (${describeVolume(shared).lowercase()}).",
             listOf(ChoiceOption(0, "Default ${if (shared != null) "On" else "Off"}", enabled), ChoiceOption(1, "On", enabled), ChoiceOption(2, "Off", enabled)),
             kind, { k -> onChange(when (k) { 0 -> UserVolume.Default; 1 -> UserVolume.Set(shared ?: VolumeCap(FIRST_CAP)); else -> UserVolume.Off }) }, note = note, icon = Icons.Filled.VolumeUp,
         )
@@ -242,12 +242,12 @@ private fun UserVolumeSetting(value: UserVolume, shared: VolumeCap?, enabled: Bo
 private fun DockingFields(config: DockingConfig, enabled: Boolean, onChange: (DockingConfig) -> Unit) {
     val penalty = config.penalty
     SettingTile {
-        ValueSetting("Docked by", "The tablet has to be docked, and charging, at this time of day. The Server's time zone is set in Settings.", icon = Icons.Filled.Alarm) {
+        ValueSetting("Docked by", "The device has to be docked, and charging, at this time of day. The Server's time zone is set in Settings.", icon = Icons.Filled.Alarm) {
             TimeField("Docking deadline", config.deadline, { onChange(config.copy(deadline = it)) }, enabled = enabled)
         }
     }
     SettingTile {
-        ValueSetting("Stay docked for", if (config.durationMinutes > 0) "The tablet must stay docked for ${config.durationMinutes} min after the deadline." else "0 means docked at the deadline is enough.", icon = Icons.Filled.Timer) {
+        ValueSetting("Stay docked for", if (config.durationMinutes > 0) "The device must stay docked for ${config.durationMinutes} min after the deadline." else "0 means docked at the deadline is enough.", icon = Icons.Filled.Timer) {
             NumberField("Minutes", config.durationMinutes, { onChange(config.copy(durationMinutes = it)) }, 0, 1440, enabled = enabled, suffix = "min")
         }
     }
@@ -274,7 +274,7 @@ private fun DockingFields(config: DockingConfig, enabled: Boolean, onChange: (Do
     }
 }
 
-private const val DOCKING_HINT = "Checked by the Server with a Dock, at the deadline. A tablet that was not docked gets a penalty for the next day. A device can be left out on its User's page."
+private const val DOCKING_HINT = "Checked by the Server with a Dock, at the deadline. A device that was not docked gets a penalty for the next day. A device can be left out on its User's page."
 
 /** The shared policy's docking rule: a switch, and its settings while it is on. */
 @Composable
@@ -316,7 +316,7 @@ private fun UserDockingSetting(value: UserDocking, shared: DockingConfig?, enabl
 @Composable
 private fun PinSetting(state: PolicyEditorState, s: SavedPolicy, d: Draft, userName: String?) {
     val invalid = state.pinTried && !validPin(d.pinDigits)
-    val note = if (invalid) "A PIN is 4 to 8 digits." else "4 to 8 digits. Tablets only receive a hash of it."
+    val note = if (invalid) "A PIN is 4 to 8 digits." else "4 to 8 digits. Devices only receive a hash of it."
     val field: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PinField(d.pinDigits, { state.editPin(it) }, invalid)
@@ -325,7 +325,7 @@ private fun PinSetting(state: PolicyEditorState, s: SavedPolicy, d: Draft, userN
     }
     if (s.isShared) {
         SettingTile {
-            ValueSetting("Offline PIN", "Opens the offline panel on every tablet, unless a User has their own.", icon = Icons.Filled.Pin) {}
+            ValueSetting("Offline PIN", "Opens the offline panel on every device, unless a User has their own.", icon = Icons.Filled.Pin) {}
             field()
         }
     } else {

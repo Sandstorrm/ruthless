@@ -74,7 +74,7 @@ export function TabletRow({ tablet: t, dockName, dockOnline, onSetup, onRefreshe
       name={startable && dockOnline ? <button type="button" className="device-open" onClick={open}>{tabletName(t)}</button> : tabletName(t)}
       meta={meta}
       // A tablet that is simply ready needs no sentence: the badge says it is plugged in.
-      notes={t.need !== "new" && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this tablet is not paired with a User." : needText(t.need, t.accountTypes)}</span>}
+      notes={t.need !== "new" && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this device is not paired with a User." : needText(t.need, t.accountTypes)}</span>}
       chips={<span className={`chip ${chip.tone}`}>{t.need === "busy" && <span className="loader" />}{chip.pulse && <span className="dot" />}{chip.label}</span>}
       actions={
         <>
@@ -152,7 +152,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
         onClose();
         router.refresh();
       } else {
-        setPhase({ kind: "failed", detail: c.detail ?? (c.status === "expired" ? "The Dock did not pick it up in time." : "The Dock could not set the tablet up.") });
+        setPhase({ kind: "failed", detail: c.detail ?? (c.status === "expired" ? "The Dock did not pick it up in time." : "The Dock could not set the device up.") });
       }
     }, 1500);
     return () => { stopped = true; clearInterval(timer); };
@@ -183,10 +183,10 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
     const body = res ? ((await res.json().catch(() => ({}))) as { error?: string; need?: TabletNeed }) : {};
     setError(
       body.error === "name_taken" ? "A User with that name already exists."
-      : body.error === "server_url_required" ? "Set the Server URL in Settings first, so the tablet knows where to pair."
+      : body.error === "server_url_required" ? "Set the Server URL in Settings first, so the device knows where to pair."
       : body.error === "apk_missing" ? "This Server has no Guard APK to install."
       : body.error === "dock_offline" ? "The Dock is offline."
-      : body.error === "already_paired" ? "This tablet is already paired with a device."
+      : body.error === "already_paired" ? "This device is already paired with a device."
       : body.error === "unknown_user" ? "That User no longer exists."
       : body.error === "not_ready" && body.need ? needText(body.need, tablet.accountTypes)
       : "Could not start the setup.",
@@ -200,7 +200,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
       {phase.kind === "working" && (
         <>
           <p className="waiting"><span className="loader" />{progress || "Waiting for the Dock..."}</p>
-          <p className="muted">{pairing ? "The Dock pairs the Guard with the User. Keep the tablet plugged in." : "The Dock installs the Guard, makes it Device Owner and pairs it. Keep the tablet plugged in. This takes a minute or two."}</p>
+          <p className="muted">{pairing ? "The Dock pairs the Guard with the User. Keep the device plugged in." : "The Dock installs the Guard, makes it Device Owner and pairs it. Keep the device plugged in. This takes a minute or two."}</p>
         </>
       )}
       {phase.kind === "failed" && (
@@ -214,7 +214,7 @@ export function SetupDialog({ target, users, onClose }: { target: TabletCard | n
       )}
       {phase.kind === "form" && (
         <form onSubmit={submit}>
-          <p className="muted">{pairing ? "The Guard is already on this tablet. The Dock pairs it with the User you choose, who then gets their policy." : "The Dock installs the Guard on this tablet, makes it Device Owner and pairs it with the User you choose, who then gets their policy."}</p>
+          <p className="muted">{pairing ? "The Guard is already on this device. The Dock pairs it with the User you choose, who then gets their policy." : "The Dock installs the Guard on this device, makes it Device Owner and pairs it with the User you choose, who then gets their policy."}</p>
           <label className="field"><input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder=" " maxLength={100} required autoComplete="off" /><span>Device name</span></label>
           <Dropdown
             variant="field" label="User" value={userId} onChange={(v) => { setUserId(v); setReplace("add"); }}

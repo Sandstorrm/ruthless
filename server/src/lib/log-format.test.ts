@@ -62,7 +62,7 @@ describe("describeEvent", () => {
 
   it("describes the connection and what the install and power management did", () => {
     expect(describeEvent("live_disconnected", { cause: "lost", code: 1006, upMs: 960_000 }, app).summary).toBe("The connection was lost with no goodbye (the network, or the Guard's process), after 16 min connected");
-    expect(describeEvent("live_refused", { action: "find_it", reason: "offline", lastSeenMs: 180_000 }, app)).toMatchObject({ summary: "Find it was refused: the tablet had no live connection (last heard from 3 min before)", tone: "bad" });
+    expect(describeEvent("live_refused", { action: "find_it", reason: "offline", lastSeenMs: 180_000 }, app)).toMatchObject({ summary: "Find it was refused: the device had no live connection (last heard from 3 min before)", tone: "bad" });
     expect(describeEvent("live_opened", { afterFailures: 3, downMs: 90_000 }, app).summary).toBe("The live channel opened after 3 failed tries, 2 min after it went down");
     expect(describeEvent("live_opened", { afterFailures: 0, downMs: null }, app).summary).toBe("The live channel opened");
     expect(describeEvent("service_started", { version: 50, reason: "package_replaced", screenOn: false, doze: true, batteryExempt: false, standbyBucket: "rare" }, app).summary)

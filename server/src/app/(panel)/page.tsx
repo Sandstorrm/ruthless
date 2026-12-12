@@ -59,7 +59,7 @@ export default async function Home() {
         ))}
       </div>
       {cards.length === 0 && (
-        <EmptyState title="No Users yet">Add the first one below, then pair their tablet.</EmptyState>
+        <EmptyState title="No Users yet">Add the first one below, then pair their device.</EmptyState>
       )}
       <AddUserForm />
     </>

@@ -30,9 +30,9 @@ enum class AlertImportance { High, Default, Low }
  */
 enum class AlertCategory(val id: String, val label: String, val description: String, val importance: AlertImportance) {
     Tamper("tamper", "Tamper signs", "The Guard saw a clock change, a blocked app opening, debugging switched on and similar.", AlertImportance.High),
-    Docking("docking", "Docking", "A tablet was not docked at its deadline, and the penalty it earned.", AlertImportance.Default),
-    Logs("logs", "Log problems", "A tablet's log chain has a gap or does not check out.", AlertImportance.Default),
-    Setup("setup", "Setting up tablets", "A Dock found a new tablet to set up, or one that needs its accounts cleared.", AlertImportance.Default),
+    Docking("docking", "Docking", "A device was not docked at its deadline, and the penalty it earned.", AlertImportance.Default),
+    Logs("logs", "Log problems", "A device's log chain has a gap or does not check out.", AlertImportance.Default),
+    Setup("setup", "Setting up devices", "A Dock found a new device to set up, or one that needs its accounts cleared.", AlertImportance.Default),
     Connection("connection", "Lost devices", "A device has not been seen for a day.", AlertImportance.Low);
 
     companion object {

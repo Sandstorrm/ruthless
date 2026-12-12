@@ -139,7 +139,7 @@ fun LogsScreen(userId: String?, nav: AdminNav) {
     var dismissing by remember { mutableStateOf(false) }
     val zone = remember { ZoneId.systemDefault() }
 
-    Screen(title = "Logs", subtitle = "Everything the tablets report, newest first") {
+    Screen(title = "Logs", subtitle = "Everything the devices report, newest first") {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 520.dp
             // The table-like columns need room for the sentence; below this a tablet gets the same cards as a phone.

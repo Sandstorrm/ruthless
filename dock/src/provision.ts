@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TypeEmailParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
+import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TuneGuardParams, TypeEmailParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
 import { parseDeviceOwner } from "./adb/parse";
 import type { Adb } from "./adb/types";
 import type { TabletScanner } from "./tablets";
@@ -78,7 +78,7 @@ type Step = (text: string) => void;
 /** Runs `work` with progress shown on the tablet, and clears it afterwards, however it ends. */
 async function withProgress<T>(deps: ProvisionDeps, serial: string, work: (step: Step) => Promise<T>): Promise<T> {
   const step: Step = (text) => {
-    log(`Tablet ${serial}: ${text}`);
+    log(`Device ${serial}: ${text}`);
     deps.scanner.setBusy(serial, text);
   };
   try {
@@ -91,14 +91,14 @@ async function withProgress<T>(deps: ProvisionDeps, serial: string, work: (step:
 
 /** Looks at the tablet again (what the panel showed may be out of date) and returns it, or says why it cannot be used. */
 async function freshTablet(deps: ProvisionDeps, serial: string, step: Step): Promise<DockTablet> {
-  step("Checking the tablet");
+  step("Checking the device");
   await deps.scanner.scan(true);
   const tablet = deps.scanner.find(serial);
-  if (!tablet) throw new SetupFailed("The tablet is not attached to this Dock any more.");
-  if (tablet.state === "unauthorized") throw new SetupFailed("The tablet is waiting for you to allow USB debugging on its screen.");
-  if (tablet.state === "no_debugging") throw new SetupFailed("USB debugging is off on the tablet. Turn it on in Developer options.");
-  if (tablet.state === "adb_blocked") throw new SetupFailed("This Dock's adb cannot see the tablet. Another adb server on this computer may hold it: run adb kill-server, then unplug and plug in the tablet again.");
-  if (tablet.state !== "device") throw new SetupFailed("The tablet is not answering. Unplug it and plug it in again.");
+  if (!tablet) throw new SetupFailed("The device is not attached to this Dock any more.");
+  if (tablet.state === "unauthorized") throw new SetupFailed("The device is waiting for you to allow USB debugging on its screen.");
+  if (tablet.state === "no_debugging") throw new SetupFailed("USB debugging is off on the device. Turn it on in Developer options.");
+  if (tablet.state === "adb_blocked") throw new SetupFailed("This Dock's adb cannot see the device. Another adb server on this computer may hold it: run adb kill-server, then unplug and plug in the device again.");
+  if (tablet.state !== "device") throw new SetupFailed("The device is not answering. Unplug it and plug it in again.");
   return tablet;
 }
 
@@ -118,8 +118,14 @@ async function exemptFromBattery(deps: ProvisionDeps, serial: string, step: Step
   await adb.shell(serial, `appops set ${GUARD_PACKAGE} RUN_IN_BACKGROUND allow`);
   const listed = await adb.shell(serial, "cmd deviceidle whitelist");
   if (listed.out.includes(`,${GUARD_PACKAGE},`)) return null;
-  log(`Tablet ${serial}: the Guard is not on the Doze whitelist after asking.`);
-  return "The Guard is not on the tablet's battery whitelist; add it under battery settings.";
+  log(`Device ${serial}: the Guard is not on the Doze whitelist after asking.`);
+  return "The Guard is not on the device's battery whitelist; add it under battery settings.";
+}
+
+/** Usage access, which the time limits and the usage log count from. Only the shell can give it. */
+async function allowUsage(deps: ProvisionDeps, serial: string, step: Step): Promise<void> {
+  step("Granting usage access");
+  await deps.adb.shell(serial, `appops set ${GUARD_PACKAGE} GET_USAGE_STATS allow`);
 }
 
 const SCREENSHOT_SERVICE = `${GUARD_PACKAGE}/${GUARD_PACKAGE}.ScreenshotService`;
@@ -143,8 +149,8 @@ async function allowScreenshots(deps: ProvisionDeps, serial: string, step: Step)
     await adb.shell(serial, `settings put secure enabled_accessibility_services ${q([...enabled, SCREENSHOT_SERVICE].join(":"))}`);
     await adb.shell(serial, "settings put secure accessibility_enabled 1");
     if (!(await read()).includes(SCREENSHOT_SERVICE)) {
-      log(`Tablet ${serial}: the screenshot service is not enabled after asking.`);
-      return "Screenshots are not switched on; turn on the Guard under Accessibility in the tablet's settings.";
+      log(`Device ${serial}: the screenshot service is not enabled after asking.`);
+      return "Screenshots are not switched on; turn on the Guard under Accessibility in the device's settings.";
     }
   }
   return null;
@@ -175,17 +181,17 @@ async function setDisplay(deps: ProvisionDeps, serial: string, step: Step): Prom
     announced = true;
     await adb.shell(serial, d.apply);
     if (!d.ok((await adb.shell(serial, d.read)).out)) {
-      log(`Tablet ${serial}: ${d.what} is not set after asking.`);
+      log(`Device ${serial}: ${d.what} is not set after asking.`);
       failed.push(d.what);
     }
   }
-  return failed.length ? `The tablet would not set: ${failed.join(", ")}.` : null;
+  return failed.length ? `The device would not set: ${failed.join(", ")}.` : null;
 }
 
 /** The display is housekeeping: whatever goes wrong with it is logged and never fails the setup or the rotation it rides on. */
 const setDisplayQuietly = (deps: ProvisionDeps, serial: string, step: Step) =>
   setDisplay(deps, serial, step).catch((e) => {
-    log(`Tablet ${serial}: could not set the display: ${e instanceof Error ? e.message : e}`);
+    log(`Device ${serial}: could not set the display: ${e instanceof Error ? e.message : e}`);
     return null;
   });
 
@@ -195,8 +201,8 @@ const withNotes = (result: string, notes: (string | null)[]) => [result, ...note
 async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): Promise<(string | null)[]> {
   const { adb } = deps;
   const tablet = await freshTablet(deps, p.serial, step);
-  if (tablet.deviceOwner) throw new SetupFailed(isGuardOwner(tablet) ? "The Guard is already Device Owner on this tablet." : `Another app is already Device Owner (${tablet.deviceOwner}). A factory reset is needed.`);
-  if ((tablet.accounts ?? 0) > 0) throw new SetupFailed(`This tablet has ${tablet.accounts} account${tablet.accounts === 1 ? "" : "s"} signed in. Remove them (or factory reset) first; Android will not allow a Device Owner while there are accounts.`);
+  if (tablet.deviceOwner) throw new SetupFailed(isGuardOwner(tablet) ? "The Guard is already Device Owner on this device." : `Another app is already Device Owner (${tablet.deviceOwner}). A factory reset is needed.`);
+  if ((tablet.accounts ?? 0) > 0) throw new SetupFailed(`This device has ${tablet.accounts} account${tablet.accounts === 1 ? "" : "s"} signed in. Remove them (or factory reset) first; Android will not allow a Device Owner while there are accounts.`);
   const serial = tablet.adbSerial;
 
   step("Downloading the Guard");
@@ -209,8 +215,7 @@ async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): 
   const owner = await adb.shell(serial, `dpm set-device-owner ${ADMIN_COMPONENT}`);
   if (!/\bSuccess\b/.test(owner.out)) throw new SetupFailed(`Android would not make the Guard Device Owner: ${firstLine(owner.out) || "no answer"}`);
 
-  step("Granting usage access");
-  await adb.shell(serial, `appops set ${GUARD_PACKAGE} GET_USAGE_STATS allow`);
+  await allowUsage(deps, serial, step);
 
   return [await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step)];
 }
@@ -225,7 +230,7 @@ export function identityExtras(p: { serverUrls?: string[]; serverKey?: string })
 
 async function pair(deps: ProvisionDeps, p: PairTabletParams, step: Step, checked?: DockTablet): Promise<string> {
   const tablet = checked ?? await freshTablet(deps, p.serial, step);
-  if (checked === undefined && !isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this tablet yet. Install it first.");
+  if (checked === undefined && !isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this device yet. Install it first.");
   step("Pairing the Guard with the Server");
   const sent = await deps.adb.shell(tablet.adbSerial,
     `am broadcast -n ${GUARD_PACKAGE}/.ProvisionReceiver -a ${GUARD_PACKAGE}.PROVISION --es server ${q(p.serverUrl)} --es token ${q(p.pairingToken)}${identityExtras(p)}${p.force ? " --ez force true" : ""}`,
@@ -250,7 +255,7 @@ export function installGuard(deps: ProvisionDeps, p: InstallGuardParams): Promis
 export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
     const tablet = await freshTablet(deps, p.serial, step);
-    if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this tablet.");
+    if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this device.");
     step("Giving the Guard a new token");
     const sent = await deps.adb.shell(tablet.adbSerial,
       `am broadcast -n ${GUARD_PACKAGE}/.ProvisionReceiver -a ${GUARD_PACKAGE}.ROTATE --es server ${q(p.serverUrl)} --es token ${q(p.deviceToken)}${identityExtras(p)}`,
@@ -258,7 +263,7 @@ export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<
     const result = /data="([^"]*)"/.exec(sent.out)?.[1] ?? "";
     if (!result.startsWith("OK")) throw new SetupFailed(`The Guard did not take the new token: ${result || firstLine(sent.out) || "no answer"}`);
     // Tablets set up before screenshots existed get the service here, while they are docked. The answer stays the Guard's own.
-    await allowScreenshots(deps, tablet.adbSerial, step).catch((e) => log(`Tablet ${p.serial}: ${e instanceof Error ? e.message : e}`));
+    await allowScreenshots(deps, tablet.adbSerial, step).catch((e) => log(`Device ${p.serial}: ${e instanceof Error ? e.message : e}`));
     await setDisplayQuietly(deps, tablet.adbSerial, step); // Kept right every night while docked. The answer stays the Guard's own.
     return result;
   });
@@ -272,7 +277,7 @@ export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<
 export function updateGuard(deps: ProvisionDeps, p: UpdateGuardAdbParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
     const tablet = await freshTablet(deps, p.serial, step);
-    if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this tablet, so there is nothing to update.");
+    if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this device, so there is nothing to update.");
     if (tablet.guardVersion !== undefined && tablet.guardVersion >= p.version) return `The Guard is already on version ${tablet.guardVersion}.`;
     step("Downloading the Guard");
     const apk = await fetchApk(deps, p.apkUrl, p.apkSha256);
@@ -283,6 +288,17 @@ export function updateGuard(deps: ProvisionDeps, p: UpdateGuardAdbParams): Promi
 }
 
 /** Pairs a tablet that already has the Guard as Device Owner. Returns the Guard's own answer. */
+/** For a device paired without a Dock: what a Dock gives one it sets up that only ADB can. Safe to repeat. */
+export function tuneGuard(deps: ProvisionDeps, p: TuneGuardParams): Promise<string> {
+  return withProgress(deps, p.serial, async (step) => {
+    const tablet = await freshTablet(deps, p.serial, step);
+    if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this device.");
+    const serial = tablet.adbSerial;
+    await allowUsage(deps, serial, step);
+    return withNotes("The Guard has what it needs.", [await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step), await setDisplayQuietly(deps, serial, step)]);
+  });
+}
+
 export function pairTablet(deps: ProvisionDeps, p: PairTabletParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
     const result = await pair(deps, p, step);
@@ -368,7 +384,7 @@ function typeInto(deps: ProvisionDeps, serial: string, text: string, what: "emai
     step(`Typing the ${what}`);
     for (const chunk of typeChunks(text)) {
       const r = await deps.adb.shell(tablet.adbSerial, `input text ${q(chunk)}`, { timeoutMs: 30_000 });
-      if (r.code !== 0) throw new SetupFailed(`The tablet would not take the typing: ${firstLine(r.out) || "no answer"}`);
+      if (r.code !== 0) throw new SetupFailed(`The device would not take the typing: ${firstLine(r.out) || "no answer"}`);
     }
     return what === "email" ? "Email typed." : "Password typed.";
   });

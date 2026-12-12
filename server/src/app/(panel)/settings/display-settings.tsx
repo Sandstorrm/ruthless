@@ -10,7 +10,7 @@ export function DisplaySettings({ showDockNames }: { showDockNames: boolean }) {
   const [dockNames, setDockNames] = useState(showDockNames);
   return (
     <div className="card">
-      <SwitchRow label="Show Dock names" hint="Names the Dock on the Home card and says which Dock saw a tablet. Off, the panel just says Dock. The Docks list in this page always shows them. Saved in this browser only."
+      <SwitchRow label="Show Dock names" hint="Names the Dock on the Home card and says which Dock saw a device. Off, the panel just says Dock. The Docks list in this page always shows them. Saved in this browser only."
         checked={dockNames} onChange={(on) => { setDockNames(on); savePrefs({ showDockNames: on }); router.refresh(); }} />
     </div>
   );

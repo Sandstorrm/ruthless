@@ -29,7 +29,7 @@ export function ForgetDeviceButton({ deviceId, name }: { deviceId: string; name:
       <button type="button" className="danger" onClick={() => setOpen(true)}>Remove now</button>
       <ConfirmDialog open={open} title={`Remove ${name} now?`} confirmLabel="Remove now" busy={busy} onConfirm={forget} onCancel={() => setOpen(false)}>
         <p>The server stops waiting for this device and forgets it at once. It leaves this User and its token stops working. Its logs stay.</p>
-        <p className="muted">If the tablet is still running and reconnects later it can no longer remove its Guard itself, so it keeps enforcing the last policy it got. Use this for a tablet that was wiped, lost or is never coming back.</p>
+        <p className="muted">If the device is still running and reconnects later it can no longer remove its Guard itself, so it keeps enforcing the last policy it got. Use this for a device that was wiped, lost or is never coming back.</p>
       </ConfirmDialog>
     </>
   );

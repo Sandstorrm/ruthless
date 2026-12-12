@@ -76,7 +76,7 @@ export function WifiSettings({ saved, onClose, onSaved }: { saved: WifiState; on
       <div className="setting">
         <div>
           <strong>Setup Wi-Fi</strong>
-          <small>The network a factory reset tablet joins when you scan the Factory setup QR code in the pairing dialog, so it can download the Guard. Optional: without it the tablet asks for a network by hand. The password goes into the QR code, so only show that code to people you would give the password to.</small>
+          <small>The network a factory reset device joins when you scan the Factory setup QR code in the pairing dialog, so it can download the Guard. Optional: without it the device asks for a network by hand. The password goes into the QR code, so only show that code to people you would give the password to.</small>
         </div>
       </div>
       <label className="field">

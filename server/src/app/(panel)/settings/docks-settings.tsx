@@ -55,7 +55,7 @@ export function DocksSettings({ initial, serverUrlSet, showDockNames }: { initia
       <div className="setting">
         <div>
           <strong>Paired Docks</strong>
-          <small>Computers with ADB access to the tablets, usually the one that charges them overnight. A Dock finds tablets that are plugged in and sets up new ones. {!serverUrlSet && <>Set the <Link href="#server-url">Server URL</Link> before adding one.</>}</small>
+          <small>Computers with ADB access to the devices, usually the one that charges them overnight. A Dock finds devices that are plugged in and sets up new ones. {!serverUrlSet && <>Set the <Link href="#server-url">Server URL</Link> before adding one.</>}</small>
         </div>
         <AddDock known={docks.map((d) => d.id)} serverUrlSet={serverUrlSet} />
       </div>

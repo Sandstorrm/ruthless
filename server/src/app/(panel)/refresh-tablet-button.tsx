@@ -25,7 +25,7 @@ export function RefreshTabletButton({ dockId, name, onDone }: { dockId: string; 
   }
 
   return (
-    <button type="button" className="icon-btn" disabled={busy} aria-label={`Refresh ${name}`} title="Read this tablet again now" onClick={refresh}>
+    <button type="button" className="icon-btn" disabled={busy} aria-label={`Refresh ${name}`} title="Read this device again now" onClick={refresh}>
       {busy ? <span className="loader" /> : <Icon name="refresh" />}
     </button>
   );

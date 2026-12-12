@@ -23,10 +23,10 @@ type Current = { app: string | null; label?: string; screenOn?: boolean };
 
 /** What the Server says when a live action cannot run (`error` of its answer). */
 const WHY: Record<string, string> = {
-  offline: "The tablet is offline.",
-  timeout: "The tablet did not answer in time.",
+  offline: "The device is offline.",
+  timeout: "The device did not answer in time.",
   refused: "This Guard is too old for that. Update it first.",
-  failed: "The tablet could not do it.",
+  failed: "The device could not do it.",
 };
 
 const POLL_APP_MS = 4_000;
@@ -209,7 +209,7 @@ function LiveSection({ deviceId, name, canScreenshot, docked, signIn, onClose }:
         </div>
       )}
       <div className="dd-toolbar">
-        <button className={watching ? "secondary on" : "secondary"} disabled={!canScreenshot} title={canScreenshot ? "Show the tablet's screen, refreshed every second or two" : "Screenshots are not set up on this tablet yet"} onClick={() => setWatching((w) => !w)}><Icon name="eye" />{watching ? "Stop watching" : "Watch"}</button>
+        <button className={watching ? "secondary on" : "secondary"} disabled={!canScreenshot} title={canScreenshot ? "Show the device's screen, refreshed every second or two" : "Screenshots are not set up on this device yet"} onClick={() => setWatching((w) => !w)}><Icon name="eye" />{watching ? "Stop watching" : "Watch"}</button>
         <button className={finding ? "secondary on" : "secondary"} onClick={() => findIt(finding)}><Icon name="bell" />{finding ? "Stop sound" : "Find it"}</button>
         {!signIn.enabled && <Link className="secondary" href="/settings#quick-sign-in" onClick={onClose} title="Quick sign in is off. Open Settings to switch it on."><Icon name="keyboard" />Sign in</Link>}
       </div>
@@ -218,14 +218,14 @@ function LiveSection({ deviceId, name, canScreenshot, docked, signIn, onClose }:
           <strong>Quick sign in</strong>
           {docked ? (
             <>
-              <small>Tap into the field on the tablet, then press the button. Use Watch to see it first.</small>
+              <small>Tap into the field on the device, then press the button. Use Watch to see it first.</small>
               <div className="dd-toolbar">
                 {signIn.email && <TypeSignInButton deviceId={deviceId} name={name} kind="email" />}
                 {signIn.password && <TypeSignInButton deviceId={deviceId} name={name} kind="password" />}
               </div>
             </>
           ) : (
-            <small>Typing needs the tablet in a Dock that is online.</small>
+            <small>Typing needs the device in a Dock that is online.</small>
           )}
         </div>
       )}
