@@ -14,7 +14,6 @@ import java.io.File
 import java.io.IOException
 import kotlinx.serialization.json.decodeFromJsonElement
 import me.sandstorm.ruthless.core.api.ApiException
-import me.sandstorm.ruthless.core.api.GuardApi
 import me.sandstorm.ruthless.core.api.GuardJson
 import me.sandstorm.ruthless.core.command.CommandResult
 import me.sandstorm.ruthless.core.command.GuardUpdate
@@ -46,7 +45,8 @@ class GuardUpdater(private val context: Context, private val store: GuardStore, 
         val pairing = store.pairing ?: return CommandResult.failed("Not paired")
         val file = File(context.cacheDir, "guard-update.apk").also { it.delete() }
         try {
-            val (size, sha) = GuardApi(pairing.serverUrl, pairing.deviceToken).downloadGuardApk(file)
+            val servers = GuardServers.of(context) ?: return CommandResult.failed("Not paired")
+            val (size, sha) = servers.call(pairing.deviceToken) { it.downloadGuardApk(file) }.value
             GuardUpdate.mismatch(params, size, sha)?.let { file.delete(); return CommandResult.failed(it) }
         } catch (e: ApiException) {
             file.delete()

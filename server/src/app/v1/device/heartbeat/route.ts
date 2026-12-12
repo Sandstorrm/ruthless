@@ -5,8 +5,9 @@ import { recordHeartbeat } from "@/lib/heartbeat";
 import { parseBody, unauthorized } from "@/lib/http";
 import { notifyPanel } from "@/lib/panel-events";
 import { heartbeatInput } from "@/lib/validate";
+import { signed } from "@/lib/signed";
 
-export async function POST(req: Request) {
+async function post(req: Request) {
   const db = getDb();
   const who = authenticateDevice(db, req);
   if (!who) return unauthorized();
@@ -19,3 +20,5 @@ export async function POST(req: Request) {
   if (changed) notifyPanel();
   return new Response(null, { status: 204 });
 }
+
+export const POST = signed(post);

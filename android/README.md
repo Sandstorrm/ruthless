@@ -53,6 +53,8 @@ adb shell am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver \
 
 Get the pairing token from `POST /api/admin/users/{id}/pairing-tokens`. The broadcast prints `OK: paired as device ...` or the reason it failed. Add `--ez force true` to pair again.
 
+Add `--es servers "URL1 URL2"` (the Server's whole address list, space separated, in the order to try) and `--es key BASE64` (the Server's public key) when the Server has them; the same two extras go with `ROTATE`. The Guard then pins the key and checks every address against it before a token is sent (`schema/IDENTITY.md`; `core/.../api/ServerIdentity.kt`, `ServerSet.kt`, `GuardApi.kt`). A Guard with no key pins the first one its Server proves itself with. The PIN screen's "Server addresses" card edits the list.
+
 ### Pairing by QR code (plan step 11b)
 
 The Admin panel's pairing dialog shows a QR code with the Server URL (Settings > Server) and the token. An unpaired Guard shows a **Scan pairing code** button; `ScanActivity` reads the code (CameraX with the bundled ML Kit model, so no Google Play services) and pairs through the same `ProvisionReceiver.provision` the adb broadcast uses. The Guard asks for the camera when it first scans, and tries to grant it to itself as Device Owner.

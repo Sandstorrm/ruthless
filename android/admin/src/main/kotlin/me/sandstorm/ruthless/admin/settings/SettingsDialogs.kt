@@ -1,5 +1,7 @@
 package me.sandstorm.ruthless.admin.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,7 +17,11 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import java.io.IOException
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -83,28 +89,71 @@ private fun Note(text: String, error: Boolean = false) {
 }
 
 @Composable
-fun ServerUrlDialog(saved: String?, appUrl: String, onDismiss: () -> Unit, onClear: () -> Unit, onSaved: (String) -> Unit) {
+fun ServerUrlDialog(saved: List<String>, appUrl: String, onDismiss: () -> Unit, onClear: () -> Unit, onSaved: (String) -> Unit) {
     val client = rememberClient()
-    // Until one is saved, the field offers the address the app is connected to, as the panel offers the one its page is open on.
-    var value by remember { mutableStateOf(saved ?: appUrl) }
-    val clean = ServerUrlRules.parse(value)
-    val loopback = clean != null && ServerUrlRules.isLoopback(clean)
+    val scope = rememberCoroutineScope()
+    // What the Check button said about each row, by position. A reorder or removal drops them all, an edit drops the row's;
+    // `generation` makes an answer that arrives after that get ignored.
+    var results by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    var checking by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var generation by remember { mutableIntStateOf(0) }
+    // Until one is saved, the list offers the address the app is connected to, as the panel offers the one its page is open on.
+    var entries by remember { mutableStateOf(saved.ifEmpty { listOfNotNull(ServerUrlRules.parse(appUrl)) }.ifEmpty { listOf("") }) }
+    val checked = ServerUrlList.check(entries)
+    val urls = (checked as? ServerUrlList.Checked.Ok)?.urls.orEmpty()
+    val loopback = urls.any { ServerUrlRules.isLoopback(it) }
     EntrySheet(
-        title = "Server URL",
+        title = if (entries.size > 1) "Server URLs" else "Server URL",
         icon = Icons.Filled.Dns,
-        confirmEnabled = value.trim().isNotEmpty() && value.trim() != (saved ?: ""),
+        confirmEnabled = checked is ServerUrlList.Checked.Bad || (urls.isNotEmpty() && urls != saved),
         onDismiss = onDismiss,
-        onClear = if (saved != null) onClear else null,
+        onClear = if (saved.isNotEmpty()) onClear else null,
         onConfirm = {
-            if (clean == null) "Enter a full address, like http://192.168.1.10:3010."
-            else attempt("Could not save.", { if (it == "invalid_server_url") "Enter a full address, like http://192.168.1.10:3010." else null }) { client.saveServerUrl(clean) }
-                .also { if (it == null) onSaved("Server URL saved.") }
+            when (checked) {
+                is ServerUrlList.Checked.Bad -> checked.message
+                is ServerUrlList.Checked.Ok ->
+                    if (checked.urls.isEmpty()) "Enter at least one full address, like http://192.168.1.10:3010."
+                    else attempt("Could not save.", { if (it == "invalid_server_url") "One of the addresses is not a full address, like http://192.168.1.10:3010." else null }) { client.saveServerUrls(checked.urls) }
+                        .also { if (it == null) onSaved("Server URLs saved.") }
+            }
         },
     ) { _, clearError ->
-        Lead("How tablets reach this Server. Pairing QR codes carry it, so use an address tablets can open, not localhost.")
-        Field(value, { value = it }, "Server URL", clearError, keyboardType = KeyboardType.Uri)
-        if (saved == null) Note("Not saved yet. This is the address this app uses to reach the Server; save it to turn on pairing QR codes.")
-        if (loopback) Note("That address only works on this machine. Tablets can't reach it.", error = true)
+        Lead("How tablets reach this Server. Pairing QR codes carry the first address, and tablets try the others in order when it does not answer. Use addresses tablets can open, not localhost.")
+        entries.forEachIndexed { i, entry ->
+            Field(
+                entry, { v -> entries = entries.toMutableList().also { it[i] = v }; results = results - i }, ServerUrlList.label(i, entries.size), clearError,
+                keyboardType = KeyboardType.Uri, isError = entry.isNotBlank() && ServerUrlRules.parse(entry) == null,
+            )
+            val address = ServerUrlRules.parse(entry)
+            ExTonalButton(
+                enabled = address != null && i !in checking, modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    val asked = generation
+                    checking = checking + i
+                    results = results - i
+                    scope.launch {
+                        val text = try {
+                            serverCheckText(client.checkServerUrl(address!!))
+                        } catch (e: IOException) {
+                            if (e.apiError == "invalid_server_url") "That is not a full address, like http://192.168.1.10:3010." else "Could not check it: ${e.message ?: "no answer from the Server"}"
+                        }
+                        checking = checking - i
+                        if (asked == generation && entries.getOrNull(i) == entry) results = results + (i to text)
+                    }
+                },
+            ) { Text(if (i in checking) "Checking" else "Check") }
+            results[i]?.let { Note(it) }
+            if (entries.size > 1) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ExTonalButton(onClick = { entries = ServerUrlList.move(entries, i, -1); results = emptyMap(); generation++; clearError() }, enabled = i > 0, modifier = Modifier.weight(1f)) { Text("Move up") }
+                    ExTonalButton(onClick = { entries = ServerUrlList.move(entries, i, 1); results = emptyMap(); generation++; clearError() }, enabled = i < entries.size - 1, modifier = Modifier.weight(1f)) { Text("Move down") }
+                    ExTonalButton(onClick = { entries = ServerUrlList.remove(entries, i).ifEmpty { listOf("") }; results = emptyMap(); generation++; clearError() }, modifier = Modifier.weight(1f)) { Text("Remove") }
+                }
+            }
+        }
+        ExTonalButton(onClick = { entries = entries + ""; clearError() }, modifier = Modifier.fillMaxWidth()) { Text("Add address") }
+        if (saved.isEmpty()) Note("Not saved yet. The first address is the one this app uses to reach the Server; save it to turn on pairing QR codes.")
+        if (loopback) Note("A loopback address only works on this machine. Tablets can't reach it.", error = true)
     }
 }
 

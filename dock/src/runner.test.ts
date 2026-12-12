@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Command } from "./api";
-import { BadParams, CommandRunner, readSetupParams, readTypeEmailParams, readTypePasswordParams, readUpdateParams } from "./runner";
+import { BadParams, CommandRunner, readPairParams, readRotateParams, readSetupParams, readTypeEmailParams, readTypePasswordParams, readUpdateParams } from "./runner";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -55,6 +55,27 @@ describe("CommandRunner", () => {
     const r = new CommandRunner({ setup_tablet: async (p) => void readSetupParams(p) }, ledger());
     expect(await r.run(cmd({ params: { serial: "x" } }))).toMatchObject({ status: "rejected" });
     expect(() => readSetupParams({ serial: "s", serverUrl: "u", apkUrl: "a", apkSha256: "nothex", pairingToken: "t" })).toThrow(BadParams);
+  });
+});
+
+describe("the Server's addresses and key in pair and rotate commands", () => {
+  const pair = { serial: "S", serverUrl: "http://a.example", pairingToken: "t" };
+  const rotate = { serial: "S", serverUrl: "http://a.example", deviceToken: "t" };
+  const extra = { serverUrls: ["http://a.example", "https://b.example", 7, "javascript:x"], serverKey: "MFkw+/AQ==" };
+
+  it("are read when present, keeping only usable addresses", () => {
+    expect(readPairParams({ ...pair, ...extra })).toMatchObject({ serverUrls: ["http://a.example", "https://b.example"], serverKey: "MFkw+/AQ==" });
+    expect(readRotateParams({ ...rotate, ...extra })).toMatchObject({ serverUrls: ["http://a.example", "https://b.example"], serverKey: "MFkw+/AQ==" });
+    expect(readSetupParams({ ...pair, ...extra, apkUrl: "http://a.example/v1/guard.apk", apkSha256: "a".repeat(64) })).toMatchObject({ serverKey: "MFkw+/AQ==" });
+  });
+
+  it("are left out when the Server did not send them", () => {
+    expect(readPairParams(pair)).not.toHaveProperty("serverKey");
+    expect(readRotateParams(rotate)).not.toHaveProperty("serverUrls");
+  });
+
+  it("refuse a key that is not base64, since it ends up in a shell command", () => {
+    expect(() => readRotateParams({ ...rotate, serverKey: "x'; reboot #" })).toThrow(/public key/);
   });
 });
 

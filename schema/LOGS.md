@@ -77,6 +77,8 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `guard_update_session` | `sessionId`, `event` (`active`, `inactive`, `finished`), `success`? (for `finished`). What Android does with the install session while this process lives. |
 | `guard_update_status` | `status` (the installer's status code, 0 is success, -1 waiting for the user), `message`?. Every answer of the installer, not only failures. |
 | `token_rotated` | `serverChanged` (bool). The Guard took a new device token (and Server address) from the Dock's nightly rotation. |
+| `server_pinned` | (no data). The Guard kept the Server's public key, after the first call whose answer was signed with it (a Guard paired before the identity check). See `IDENTITY.md`. |
+| `server_check_failed` | `address`, `reason`. An address did not prove it is the Server (no signature, a bad one, or no `/v1/hello`), so the Guard sent it no token. Logged once per address until it works again. |
 | `installs_override` | `durationMs`: the PIN screen lifted Block installs for that long |
 | `grant` | `action` (`start`, `extend`, `revoke`), `package`, `minutes` (0 for a revoke), `endsAt` (trusted epoch ms; 0 for a revoke). A timed grant changed, from a command. |
 | `rule_blocked` | `package`, `reason` (`daily_limit`, `schedule`, `restricted_day`). A rule just began blocking the app. |

@@ -11,6 +11,7 @@ import type { components } from "@/generated/schema";
 import { type Command, pendingCommands, queueCommand, recordAck } from "./commands";
 import { authenticateDevice } from "./device-auth";
 import { notifyPanel } from "./panel-events";
+import { LIVE_LABEL, NONCE, signLines } from "./server-key";
 import { serverLog } from "./remove-device";
 import { liveClientMessageInput } from "./validate";
 
@@ -23,6 +24,8 @@ interface Peer {
   userId: string;
   alive: boolean;
   connectedAt: number;
+  /** The nonce of the upgrade request, when the Guard sent one: every frame to it is then signed (schema/IDENTITY.md). */
+  nonce?: string;
   /** Why the server ended the connection, when it did (the close code alone cannot say). */
   cause?: "no_pong";
 }
@@ -62,7 +65,8 @@ export function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer
   const { wss, peers } = hub();
   wss.handleUpgrade(req, socket, head, (ws) => {
     for (const [other, p] of peers) if (p.deviceId === who.deviceId) other.close(1000, "replaced");
-    const peer: Peer = { ...who, alive: true, connectedAt: Date.now() };
+    const nonce = req.headers["x-ruthless-nonce"];
+    const peer: Peer = { ...who, alive: true, connectedAt: Date.now(), ...(typeof nonce === "string" && NONCE.test(nonce) && { nonce }) };
     peers.set(ws, peer);
     note(db, who.deviceId, "live_connected", { replacedPrevious: [...peers.values()].some((p) => p !== peer && p.deviceId === who.deviceId) });
     notifyPanel(); // The device is online now.
@@ -133,11 +137,16 @@ export function notifyPolicyChanged(db: Db, userId?: string): void {
   for (const p of peers.values()) if (!userId || p.userId === userId) requestSync(db, p.deviceId);
 }
 
+/** What goes over the socket: plain JSON, or `<signature>\n<json>` when the Guard asked for signed frames. */
+export function frame(db: Db, peer: { nonce?: string }, json: string): string {
+  return peer.nonce ? `${signLines(db, LIVE_LABEL, [peer.nonce, json])}\n${json}` : json;
+}
+
 /** Sends the device's unacknowledged commands, oldest first, if it is online. Sending one again is safe: the Guard answers repeats with its earlier ack. */
 export function sendPending(db: Db, deviceId: string): void {
   for (const [ws, p] of hub().peers) {
     if (p.deviceId !== deviceId || ws.readyState !== ws.OPEN) continue;
-    for (const command of pendingCommands(db, deviceId)) ws.send(JSON.stringify({ type: "command", command } satisfies LiveMessage));
+    for (const command of pendingCommands(db, deviceId)) ws.send(frame(db, p, JSON.stringify({ type: "command", command } satisfies LiveMessage)));
   }
 }
 

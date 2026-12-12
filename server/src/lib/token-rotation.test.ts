@@ -8,6 +8,7 @@ import { createDockCode, pairDock, reportDockStatus } from "./docks";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
 import { dockedTablets } from "./panel";
+import { serverPublicKey } from "./server-key";
 import { SERVER_URL_KEY } from "./server-url";
 import { setSetting } from "./settings";
 import { CLAIM_AFTER_MS, CLAIM_EVERY_MS, claimDockedDevices, resetClaims, revokeStaleRotations, rotateTokensDue } from "./token-rotation";
@@ -46,7 +47,7 @@ describe("nightly rotation", () => {
     expect(rotateTokensDue(db, dispatch, now)).toBe(1);
     const cmd = db.select().from(commands).get()!;
     expect(cmd).toMatchObject({ type: "rotate_token", dockId, status: "pending" });
-    expect(JSON.parse(cmd.params!)).toMatchObject({ serial: "T1", serverUrl: "http://192.168.1.10:3010" });
+    expect(JSON.parse(cmd.params!)).toMatchObject({ serial: "T1", serverUrl: "http://192.168.1.10:3010", serverUrls: ["http://192.168.1.10:3010"], serverKey: serverPublicKey(db) });
     expect(rotateTokensDue(db, dispatch, now + 3600_000)).toBe(0); // Done for tonight.
     dock(utc("2026-11-13T03:30:00"));
     expect(rotateTokensDue(db, dispatch, utc("2026-11-13T03:30:00"))).toBe(1); // Next night.
@@ -130,7 +131,7 @@ describe("claiming a docked tablet", () => {
     expect(claimDockedDevices(db, dispatch, offline, now)).toBe(1);
     const cmd = db.select().from(commands).get()!;
     expect(cmd).toMatchObject({ type: "rotate_token", dockId, status: "pending" });
-    expect(JSON.parse(cmd.params!)).toMatchObject({ serial: "T1", serverUrl: "http://192.168.1.10:3010" });
+    expect(JSON.parse(cmd.params!)).toMatchObject({ serial: "T1", serverUrl: "http://192.168.1.10:3010", serverUrls: ["http://192.168.1.10:3010"], serverKey: serverPublicKey(db) });
     expect(db.select().from(tokens).all().filter((t) => t.label === "rotation")).toHaveLength(1);
   });
 

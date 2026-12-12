@@ -26,6 +26,8 @@ import kotlinx.serialization.Contextual
  * @param serial The tablet's `DockTablet.serial`.
  * @param serverUrl 
  * @param pairingToken 
+ * @param serverUrls The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers.
+ * @param serverKey The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers.
  * @param force 
  */
 @Serializable
@@ -41,6 +43,14 @@ data class PairTabletParams (
 
     @SerialName(value = "pairingToken")
     val pairingToken: kotlin.String,
+
+    /* The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers. */
+    @SerialName(value = "serverUrls")
+    val serverUrls: kotlin.collections.List<kotlin.String>? = null,
+
+    /* The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers. */
+    @SerialName(value = "serverKey")
+    val serverKey: kotlin.String? = null,
 
     @SerialName(value = "force")
     val force: kotlin.Boolean? = null

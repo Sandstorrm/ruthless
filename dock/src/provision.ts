@@ -215,12 +215,20 @@ async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): 
   return [await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step)];
 }
 
+/**
+ * What the Guard also gets, besides the address and the token: every address in the order to try them (one string, with a space between,
+ * since an address has none) and the Server's public key, which it pins. A Server that has neither leaves both out.
+ */
+export function identityExtras(p: { serverUrls?: string[]; serverKey?: string }): string {
+  return `${p.serverUrls && p.serverUrls.length > 1 ? ` --es servers ${q(p.serverUrls.join(" "))}` : ""}${p.serverKey ? ` --es key ${q(p.serverKey)}` : ""}`;
+}
+
 async function pair(deps: ProvisionDeps, p: PairTabletParams, step: Step, checked?: DockTablet): Promise<string> {
   const tablet = checked ?? await freshTablet(deps, p.serial, step);
   if (checked === undefined && !isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this tablet yet. Install it first.");
   step("Pairing the Guard with the Server");
   const sent = await deps.adb.shell(tablet.adbSerial,
-    `am broadcast -n ${GUARD_PACKAGE}/.ProvisionReceiver -a ${GUARD_PACKAGE}.PROVISION --es server ${q(p.serverUrl)} --es token ${q(p.pairingToken)}${p.force ? " --ez force true" : ""}`,
+    `am broadcast -n ${GUARD_PACKAGE}/.ProvisionReceiver -a ${GUARD_PACKAGE}.PROVISION --es server ${q(p.serverUrl)} --es token ${q(p.pairingToken)}${identityExtras(p)}${p.force ? " --ez force true" : ""}`,
     { timeoutMs: 90_000 });
   const result = /data="([^"]*)"/.exec(sent.out)?.[1] ?? "";
   if (!result.startsWith("OK")) throw new SetupFailed(`The Guard did not pair: ${result || firstLine(sent.out) || "no answer"}`);
@@ -245,7 +253,7 @@ export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<
     if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this tablet.");
     step("Giving the Guard a new token");
     const sent = await deps.adb.shell(tablet.adbSerial,
-      `am broadcast -n ${GUARD_PACKAGE}/.ProvisionReceiver -a ${GUARD_PACKAGE}.ROTATE --es server ${q(p.serverUrl)} --es token ${q(p.deviceToken)}`,
+      `am broadcast -n ${GUARD_PACKAGE}/.ProvisionReceiver -a ${GUARD_PACKAGE}.ROTATE --es server ${q(p.serverUrl)} --es token ${q(p.deviceToken)}${identityExtras(p)}`,
       { timeoutMs: 90_000 });
     const result = /data="([^"]*)"/.exec(sent.out)?.[1] ?? "";
     if (!result.startsWith("OK")) throw new SetupFailed(`The Guard did not take the new token: ${result || firstLine(sent.out) || "no answer"}`);

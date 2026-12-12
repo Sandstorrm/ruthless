@@ -9,6 +9,7 @@ import type { DeviceIcon } from "./device-icons";
 import { canSetUp, type TabletNeed } from "./dock-need";
 import { tabletCards } from "./dock-tablets";
 import { createPairingToken } from "./pairing";
+import { serverTarget } from "./server-addresses";
 import { createUser } from "./policies";
 import { isLive, requestSync } from "./live";
 import { requestRemoval } from "./remove-device";
@@ -75,7 +76,7 @@ export function startSetup(
   userId ??= createUser(db, req.newUserName!).id;
   const { pairingToken } = createPairingToken(db, userId, { deviceName: req.deviceName, deviceIcon: req.deviceIcon, serial: tablet.serial, ttlMs: PAIRING_TTL_MS, now });
   const params: components["schemas"]["SetupTabletParams"] & { userId: string; replaceDeviceIds?: string[] } = {
-    serial: tablet.serial, serverUrl: req.serverUrl, apkUrl: req.apkUrl, apkSha256: req.apkSha256, pairingToken, deviceName: req.deviceName,
+    serial: tablet.serial, ...serverTarget(db, req.serverUrl), apkUrl: req.apkUrl, apkSha256: req.apkSha256, pairingToken, deviceName: req.deviceName,
     userId, ...(replace.length > 0 && { replaceDeviceIds: replace }),
   };
   const command = dispatch(req.dockId, { type: "setup_tablet", params, expiresAt: now + SETUP_EXPIRY_MS });
@@ -120,7 +121,7 @@ export function startPair(
   if (!db.select().from(users).where(eq(users.id, req.userId)).get()) return { error: "unknown_user" };
   const { pairingToken } = createPairingToken(db, req.userId, { deviceName: req.deviceName, deviceIcon: req.deviceIcon, serial: tablet.serial, ttlMs: PAIRING_TTL_MS, now });
   const command = dispatch(req.dockId, {
-    type: "pair_tablet", params: { serial: tablet.serial, serverUrl: req.serverUrl, pairingToken, force: true, userId: req.userId }, expiresAt: now + SETUP_EXPIRY_MS,
+    type: "pair_tablet", params: { serial: tablet.serial, ...serverTarget(db, req.serverUrl), pairingToken, force: true, userId: req.userId }, expiresAt: now + SETUP_EXPIRY_MS,
   });
   return command ? { command } : { error: "dock_offline" };
 }

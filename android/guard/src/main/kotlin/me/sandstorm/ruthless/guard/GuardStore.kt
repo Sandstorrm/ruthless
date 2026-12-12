@@ -3,6 +3,7 @@ package me.sandstorm.ruthless.guard
 import android.content.Context
 import android.content.SharedPreferences
 import me.sandstorm.ruthless.core.api.GuardJson
+import me.sandstorm.ruthless.core.api.cleanAddresses
 import me.sandstorm.ruthless.core.command.AckLedger
 import kotlinx.serialization.encodeToString
 import me.sandstorm.ruthless.core.model.GrantState
@@ -12,7 +13,22 @@ import me.sandstorm.ruthless.core.rules.GrantWindow
 import me.sandstorm.ruthless.core.rules.TrustedClock
 import me.sandstorm.ruthless.core.rules.UsageState
 
-data class Pairing(val serverUrl: String, val deviceId: String, val userId: String, val deviceToken: String)
+/**
+ * What the Guard knows about its pairing. [serverUrl] is the Server's primary address, and always the first of [serverUrls]
+ * (the ordered list the Guard tries, see schema/IDENTITY.md). [serverKey] is the pinned public key of the Server; null for a
+ * Guard paired before keys existed, which pins the key on its first successful contact.
+ */
+data class Pairing(
+    val serverUrl: String,
+    val deviceId: String,
+    val userId: String,
+    val deviceToken: String,
+    val serverKey: String? = null,
+    val serverUrls: List<String> = listOf(serverUrl),
+) {
+    /** The addresses to try: [serverUrls] cleaned, with [serverUrl] first. */
+    val addresses: List<String> get() = cleanAddresses(listOf(serverUrl) + serverUrls)
+}
 
 /**
  * Everything the Guard keeps between runs. Lives in device-protected storage so enforcement works
@@ -58,15 +74,21 @@ class GuardStore(context: Context) {
         get() {
             val url = prefs.getString("server_url", null) ?: return null
             val token = prefs.getString("device_token", null) ?: return null
-            return Pairing(url, prefs.getString("device_id", "") ?: "", prefs.getString("user_id", "") ?: "", token)
+            val urls = prefs.getString("server_urls", null)?.let { runCatching { GuardJson.decodeFromString<List<String>>(it) }.getOrNull() } ?: emptyList()
+            // The primary is the first of the list; "server_url" alone is what an older Guard stored.
+            val all = cleanAddresses(listOf(url) + urls)
+            return Pairing(all.firstOrNull() ?: url, prefs.getString("device_id", "") ?: "", prefs.getString("user_id", "") ?: "", token, prefs.getString("server_key", null), all.ifEmpty { listOf(url) })
         }
         set(value) {
             prefs.edit().apply {
                 if (value == null) {
-                    remove("server_url"); remove("device_id"); remove("user_id"); remove("device_token")
+                    remove("server_url"); remove("device_id"); remove("user_id"); remove("device_token"); remove("server_urls"); remove("server_key")
                 } else {
-                    putString("server_url", value.serverUrl); putString("device_id", value.deviceId)
+                    val all = value.addresses
+                    putString("server_url", all.firstOrNull() ?: value.serverUrl); putString("server_urls", GuardJson.encodeToString(all))
+                    putString("device_id", value.deviceId)
                     putString("user_id", value.userId); putString("device_token", value.deviceToken)
+                    if (value.serverKey == null) remove("server_key") else putString("server_key", value.serverKey)
                 }
             }.apply()
         }
@@ -87,7 +109,7 @@ class GuardStore(context: Context) {
 
     /** Forgets the pairing, the policy and the hidden-app list, for removal. After this the Guard enforces nothing. */
     fun forgetEverything() {
-        prefs.edit().remove("server_url").remove("device_id").remove("user_id").remove("device_token").remove("bundle").remove("touched")
+        prefs.edit().remove("server_url").remove("server_urls").remove("server_key").remove("device_id").remove("user_id").remove("device_token").remove("bundle").remove("touched")
             .remove("usage").remove("grants").remove("grant_windows").remove("others_usage").remove("trusted_clock").apply()
     }
 

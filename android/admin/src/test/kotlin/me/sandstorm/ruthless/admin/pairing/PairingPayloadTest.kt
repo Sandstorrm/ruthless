@@ -15,6 +15,28 @@ class PairingPayloadTest {
     }
 
     @Test
+    fun `the pairing code carries the server list and key only when there are several or one is known`() {
+        // Same order as the Server's pairingPayload: ruthless, server, servers, key, token.
+        assertEquals(
+            """{"ruthless":"pair","server":"http://a:1","servers":["http://a:1","https://b"],"key":"KEY=","token":"t"}""",
+            pairingPayload("http://a:1", "t", listOf("http://a:1", "https://b"), "KEY="),
+        )
+        assertEquals("""{"ruthless":"pair","server":"http://a:1","token":"t"}""", pairingPayload("http://a:1", "t", listOf("http://a:1"), null))
+        assertEquals("""{"ruthless":"pair","server":"http://a:1","key":"K","token":"t"}""", pairingPayload("http://a:1", "t", emptyList(), "K"))
+        assertEquals("""{"ruthless":"pair","server":"http://a:1","token":"t"}""", pairingPayload("http://a:1", "t", emptyList(), " "))
+    }
+
+    @Test
+    fun `the server url setting gives the first address and the list`() {
+        val s = AdminJson.decodeFromString(ServerUrlSetting.serializer(), """{"serverUrl":"http://a:1","serverUrls":["http://a:1","https://b"],"serverKey":"K"}""")
+        assertEquals("http://a:1", s.primary)
+        assertEquals(listOf("http://a:1", "https://b"), s.serverUrls)
+        assertEquals("K", s.serverKey)
+        assertEquals("http://x", AdminJson.decodeFromString(ServerUrlSetting.serializer(), """{"serverUrl":"http://x"}""").primary)
+        assertNull(AdminJson.decodeFromString(ServerUrlSetting.serializer(), """{"serverUrl":null,"serverUrls":[]}""").primary)
+    }
+
+    @Test
     fun `the APK link is the server and the hosted path`() {
         assertEquals("https://r.example.com/v1/guard.apk", guardApkUrl("https://r.example.com"))
         assertEquals("http://host/base/v1/guard.apk", guardApkUrl("http://host/base"))

@@ -28,6 +28,8 @@ import kotlinx.serialization.Contextual
  * @param apkUrl 
  * @param apkSha256 
  * @param pairingToken 
+ * @param serverUrls The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers.
+ * @param serverKey The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers.
  * @param deviceName 
  */
 @Serializable
@@ -49,6 +51,14 @@ data class SetupTabletParams (
 
     @SerialName(value = "pairingToken")
     val pairingToken: kotlin.String,
+
+    /* The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers. */
+    @SerialName(value = "serverUrls")
+    val serverUrls: kotlin.collections.List<kotlin.String>? = null,
+
+    /* The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers. */
+    @SerialName(value = "serverKey")
+    val serverKey: kotlin.String? = null,
 
     @SerialName(value = "deviceName")
     val deviceName: kotlin.String? = null

@@ -35,6 +35,13 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -300,14 +307,18 @@ sealed interface RemovalUi {
     data class ServerUnreachable(val reason: String) : RemovalUi
 }
 
-/** What the unlocked screen shows. [canRemove] is only true after the hidden taps and a second correct PIN. */
-data class UnlockedState(val blocksInstalls: Boolean, val overrideLeftMs: Long, val canRemove: Boolean, val removal: RemovalUi)
+/**
+ * What the unlocked screen shows. [canRemove] is only true after the hidden taps and a second correct PIN. [addresses] is the
+ * Server's address list the Guard holds, empty while it is not paired (the card is then left out).
+ */
+data class UnlockedState(val blocksInstalls: Boolean, val overrideLeftMs: Long, val canRemove: Boolean, val removal: RemovalUi, val addresses: List<String> = emptyList())
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UnlockedScreen(
     state: UnlockedState,
     onAllowInstalls: () -> Unit,
+    onSaveAddresses: (text: String, done: (AddressSaveResult) -> Unit) -> Unit,
     onTitleTap: () -> Unit,
     onRemoveClick: () -> Unit,
     onRemoveConfirm: () -> Unit,
@@ -323,7 +334,11 @@ fun UnlockedScreen(
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onTitleTap),
                 size = 52.sp,
             )
-            Column(Modifier.align(Alignment.Center).widthIn(max = 460.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Room for the title above and the version below; the cards scroll when the screen is too short for them.
+            Column(
+                Modifier.align(Alignment.Center).padding(vertical = 80.dp).widthIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Card(
                     Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp),
                     colors = CardDefaults.cardColors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer),
@@ -344,6 +359,10 @@ fun UnlockedScreen(
                             Button(onAllowInstalls, shapes = ButtonDefaults.shapes()) { Text("Allow installs for 5 minutes") }
                         }
                     }
+                }
+                if (state.addresses.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    AddressesCard(state.addresses, onSaveAddresses)
                 }
                 if (state.canRemove) {
                     Spacer(Modifier.height(16.dp))
@@ -389,6 +408,52 @@ fun UnlockedScreen(
             confirmButton = { TextButton(onRemoveAnyway) { Text("Remove anyway") } },
             dismissButton = { TextButton(onRemovalDismiss) { Text("Cancel") } },
         )
+    }
+}
+
+/** The Server's addresses, one per line, in the order they are tried. Saving checks each new one before it is kept. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AddressesCard(current: List<String>, onSave: (text: String, done: (AddressSaveResult) -> Unit) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    var text by remember(current) { mutableStateOf(current.joinToString("\n")) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var saved by remember { mutableStateOf(false) }
+    Card(
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp),
+        colors = CardDefaults.cardColors(containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer),
+    ) {
+        Column(Modifier.padding(24.dp)) {
+            Text("Server addresses", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text("One per line, tried in this order. A new address is checked before it is saved.", style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                text, { text = it; message = null }, Modifier.fillMaxWidth(), enabled = !busy, minLines = 2, maxLines = 6,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            message?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = if (saved) c.onSecondaryContainer else c.error)
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    busy = true
+                    message = null
+                    onSave(text) { r ->
+                        busy = false
+                        saved = r is AddressSaveResult.Saved
+                        message = when (r) {
+                            is AddressSaveResult.Saved -> "Saved."
+                            is AddressSaveResult.Refused -> r.message
+                        }
+                    }
+                },
+                enabled = !busy, shapes = ButtonDefaults.shapes(),
+            ) { Text(if (busy) "Checking" else "Save") }
+        }
     }
 }
 

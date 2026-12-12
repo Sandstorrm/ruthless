@@ -115,6 +115,8 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
     var setup by remember { mutableStateOf<SetupCode?>(null) }
     var serverUrl by remember { mutableStateOf<String?>(null) }
     var serverUrlKnown by remember { mutableStateOf(false) }
+    var serverUrls by remember { mutableStateOf<List<String>>(emptyList()) }
+    var serverKey by remember { mutableStateOf<String?>(null) }
     var docks by remember { mutableStateOf<List<DockInfo>>(emptyList()) }
     var working by remember { mutableStateOf<Working?>(null) }
     var failure by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -150,13 +152,16 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
 
     // The Server URL decides whether QR codes can be drawn.
     LaunchedEffect(Unit) {
-        serverUrl = try {
-            client.getAs<ServerUrlSetting>("/api/admin/settings/server-url").serverUrl
+        val setting = try {
+            client.getAs<ServerUrlSetting>("/api/admin/settings/server-url")
         } catch (_: IOException) {
             null
         } catch (_: SerializationException) {
             null
         }
+        serverUrl = setting?.primary
+        serverUrls = setting?.serverUrls.orEmpty()
+        serverKey = setting?.serverKey
         serverUrlKnown = true
     }
 
@@ -317,7 +322,7 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
                     toast = toast,
                 )
                 stage == Stage.Token && token != null -> TokenStage(
-                    token = token!!, wantsQr = wantsQr, serverUrl = serverUrl, serverUrlKnown = serverUrlKnown,
+                    token = token!!, wantsQr = wantsQr, serverUrl = serverUrl, serverUrls = serverUrls, serverKey = serverKey, serverUrlKnown = serverUrlKnown,
                     view = view, onView = { view = it }, setup = setup, toast = toast, onDone = onDismiss,
                 )
                 else -> {

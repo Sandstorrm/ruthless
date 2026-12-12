@@ -5,6 +5,8 @@
 import type { Db } from "@/db";
 import { apkPath } from "./dock-files";
 import { apkSignatureChecksum } from "./apk-signature";
+import { serverPublicKey } from "./server-key";
+import { getServerUrls } from "./server-addresses";
 import { guardApkUrl, isLoopback, SERVER_URL_KEY } from "./server-url";
 import { getSetting } from "./settings";
 import { getWifi, type WifiSettings } from "./setup-wifi";
@@ -15,14 +17,19 @@ export const GUARD_ADMIN_COMPONENT = `${GUARD_PACKAGE}/${GUARD_PACKAGE}.GuardAdm
 const P = "android.app.extra.PROVISIONING_";
 
 /** The JSON the wizard reads. The extras bundle carries what the Guard needs to pair, in the shape of the pairing QR code. */
-export function setupPayload(o: { serverUrl: string; checksum: string; pairingToken: string; wifi: WifiSettings | null }): string {
+export function setupPayload(o: { serverUrl: string; serverUrls?: string[]; serverKey?: string; checksum: string; pairingToken: string; wifi: WifiSettings | null }): string {
   const payload: Record<string, unknown> = {
     [`${P}DEVICE_ADMIN_COMPONENT_NAME`]: GUARD_ADMIN_COMPONENT,
     [`${P}DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION`]: guardApkUrl(o.serverUrl),
     [`${P}DEVICE_ADMIN_SIGNATURE_CHECKSUM`]: o.checksum,
     [`${P}SKIP_ENCRYPTION`]: true, // The tablet is already encrypted; this only skips the wait.
     [`${P}LEAVE_ALL_SYSTEM_APPS_ENABLED`]: true, // The Guard hides or suspends apps itself, by policy.
-    [`${P}ADMIN_EXTRAS_BUNDLE`]: { ruthless: "pair", server: o.serverUrl, token: o.pairingToken },
+    [`${P}ADMIN_EXTRAS_BUNDLE`]: {
+      ruthless: "pair", server: o.serverUrl, token: o.pairingToken,
+      // An extras bundle holds strings, so the addresses are one string with a space between them (URLs have none).
+      ...(o.serverUrls && o.serverUrls.length > 1 && { servers: o.serverUrls.join(" ") }),
+      ...(o.serverKey && { key: o.serverKey }),
+    },
   };
   if (o.wifi) {
     payload[`${P}WIFI_SSID`] = o.wifi.ssid;
@@ -43,5 +50,5 @@ export async function buildSetupQr(db: Db, pairingToken: string): Promise<{ payl
   const checksum = await apkSignatureChecksum(apkPath()).catch(() => null);
   if (!checksum) return { error: "apk_missing" };
   const wifi = getWifi(db);
-  return { payload: setupPayload({ serverUrl, checksum, pairingToken, wifi }), wifi: wifi !== null };
+  return { payload: setupPayload({ serverUrl, serverUrls: getServerUrls(db), serverKey: serverPublicKey(db), checksum, pairingToken, wifi }), wifi: wifi !== null };
 }

@@ -5,23 +5,27 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import me.sandstorm.ruthless.admin.net.AdminApiException
+import me.sandstorm.ruthless.admin.net.AdminJson
 import me.sandstorm.ruthless.admin.net.AdminClient
 
 /** Everything the Settings page shows except the Docks, which refresh on their own. */
 data class SettingsData(
-    val serverUrl: String?,
+    /** The Server's addresses in the order tablets try them; empty until one is saved. */
+    val serverUrls: List<String>,
     val timeZone: String,
     val heartbeatMs: Long,
     val countGrants: Boolean,
     val playStoreWhileDocked: Boolean,
     val quick: QuickSignInDto,
     val wifi: WifiDto,
-)
+) {
+    /** The primary address (the first), or null until one is saved. */
+    val serverUrl: String? get() = serverUrls.firstOrNull()
+}
 
 /** Reads every settings route at once. */
 suspend fun AdminClient.loadSettings(): SettingsData = coroutineScope {
@@ -32,7 +36,7 @@ suspend fun AdminClient.loadSettings(): SettingsData = coroutineScope {
     val playStore = async { getAs<PlayStoreDto>("/api/admin/settings/play-store") }
     val quick = async { getAs<QuickSignInDto>("/api/admin/settings/quick-sign-in") }
     val wifi = async { getAs<WifiDto>("/api/admin/settings/wifi") }
-    SettingsData(url.await().serverUrl?.takeIf { it.isNotBlank() }, zone.await().timeZone, heartbeat.await().intervalMs, grants.await().countTowardsLimits, playStore.await().whileDocked, quick.await(), wifi.await())
+    SettingsData(url.await().addresses, zone.await().timeZone, heartbeat.await().intervalMs, grants.await().countTowardsLimits, playStore.await().whileDocked, quick.await(), wifi.await())
 }
 
 suspend fun AdminClient.loadDocks(): DocksDto = getAs<DocksDto>("/api/admin/docks")
@@ -53,7 +57,11 @@ suspend fun attempt(fallback: String, message: (String?) -> String? = { null }, 
 
 private fun body(vararg pairs: Pair<String, JsonElement>): JsonObject = buildJsonObject { pairs.forEach { (k, v) -> put(k, v) } }
 
-suspend fun AdminClient.saveServerUrl(url: String?) { put("/api/admin/settings/server-url", body("serverUrl" to (url?.let { JsonPrimitive(it) } ?: JsonNull))) }
+/** Saves the Server's address list, the first being the primary. An empty list clears it. */
+suspend fun AdminClient.saveServerUrls(urls: List<String>) { put("/api/admin/settings/server-url", ServerUrlList.body(urls)) }
+/** Asks the Server to call [url] and say whether it is this Server. A bad address is a 400 `invalid_server_url`. */
+suspend fun AdminClient.checkServerUrl(url: String): ServerCheckDto =
+    AdminJson.decodeFromJsonElement(ServerCheckDto.serializer(), post("/api/admin/settings/server-url/check", body("serverUrl" to JsonPrimitive(url))))
 suspend fun AdminClient.saveTimeZone(zone: String) { put("/api/admin/settings/time-zone", body("timeZone" to JsonPrimitive(zone))) }
 suspend fun AdminClient.saveHeartbeat(ms: Long) { put("/api/admin/settings/heartbeat", body("intervalMs" to JsonPrimitive(ms))) }
 suspend fun AdminClient.saveGrants(count: Boolean) { put("/api/admin/settings/grants", body("countTowardsLimits" to JsonPrimitive(count))) }

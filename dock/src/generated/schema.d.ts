@@ -24,6 +24,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/hello": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ask the Server to prove its identity.
+         * @description Public. Send `X-Ruthless-Nonce`; the answer carries the Server's public key and an `X-Ruthless-Signature` over the
+         *     nonce, so a Guard that holds the key can tell the real Server from one that merely answers at the address. A Guard
+         *     sends no token to an address before this check has passed. See `schema/IDENTITY.md`.
+         *
+         */
+        get: operations["hello"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/device/capabilities": {
         parameters: {
             query?: never;
@@ -421,6 +444,14 @@ export interface components {
             deviceId: string;
             userId: string;
             deviceToken: string;
+            /** @description The Server's public key (see HelloResponse). A Guard that paired without being given a key keeps this one. */
+            serverKey?: string;
+        };
+        HelloResponse: {
+            /** @description The Server's public signing key, an ECDSA P-256 key as base64 of its DER `SubjectPublicKeyInfo`. A Guard pins it at pairing. */
+            serverKey: string;
+            /** @description The Server's build code. */
+            version: number;
         };
         /** @enum {string} */
         Platform: "android" | "linux";
@@ -881,6 +912,10 @@ export interface components {
             /** @description The tablet's `DockTablet.serial`. */
             serial: string;
             serverUrl: string;
+            /** @description The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers. */
+            serverUrls?: string[];
+            /** @description The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers. */
+            serverKey?: string;
             apkUrl: string;
             apkSha256: string;
             pairingToken: string;
@@ -925,6 +960,10 @@ export interface components {
             /** @description The tablet's `DockTablet.serial`. */
             serial: string;
             serverUrl: string;
+            /** @description The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers. */
+            serverUrls?: string[];
+            /** @description The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers. */
+            serverKey?: string;
             pairingToken: string;
             force?: boolean;
         };
@@ -937,6 +976,10 @@ export interface components {
             /** @description The tablet's `DockTablet.serial`. */
             serial: string;
             serverUrl: string;
+            /** @description The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers. */
+            serverUrls?: string[];
+            /** @description The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers. */
+            serverKey?: string;
             deviceToken: string;
         };
         /** @description Params of the `update_guard` command: install the newer Guard APK the Server hosts. The Guard downloads
@@ -1086,6 +1129,26 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    hello: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Server's identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelloResponse"];
+                };
+            };
         };
     };
     reportCapabilities: {

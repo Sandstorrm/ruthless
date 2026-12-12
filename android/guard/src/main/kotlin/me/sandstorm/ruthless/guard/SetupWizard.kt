@@ -65,7 +65,7 @@ class PolicyComplianceActivity : ComponentActivity() {
         thread {
             for (attempt in 1..ATTEMPTS) {
                 val message = try {
-                    ProvisionReceiver.provision(context, code.server, code.token, force = false)
+                    ProvisionReceiver.provision(context, code.server, code.token, force = false, servers = code.servers, key = code.key)
                 } catch (e: Exception) {
                     "FAILED: ${e.message ?: e.javaClass.simpleName}"
                 }

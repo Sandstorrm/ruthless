@@ -30,7 +30,7 @@ const SETUP_ERRORS: Record<string, string> = {
 const ICON_LABELS: Record<DeviceIcon, string> = { phone: "Phone", tablet: "Tablet", laptop: "Laptop", desktop: "Desktop" };
 
 /** Asks for the device's name and kind, then issues a one-time pairing token. The token is shown once and never stored in plain text. */
-export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl?: string }) {
+export function PairingButton({ userId, serverUrl, serverUrls, serverKey }: { userId: string; serverUrl?: string; serverUrls?: string[]; serverKey?: string }) {
   const toast = useToast();
   const router = useRouter();
   const tokenBox = useRef<HTMLDivElement>(null);
@@ -208,7 +208,7 @@ export function PairingButton({ userId, serverUrl }: { userId: string; serverUrl
             {!wantsQr ? null : serverUrl ? (
               <div className="qr-panel">
                 <Segmented name="qr-view" label="QR code" value={view} onChange={setView} options={[{ value: "pair", label: "Pair" }, { value: "app", label: "Guard app" }, { value: "setup", label: "Setup" }]} />
-                {view === "pair" && <QrCode text={pairingPayload(serverUrl, token.pairingToken)} label="QR code that pairs the device" />}
+                {view === "pair" && <QrCode text={pairingPayload(serverUrl, token.pairingToken, { servers: serverUrls, key: serverKey })} label="QR code that pairs the device" />}
                 {view === "app" && <QrCode text={guardApkUrl(serverUrl)} label="QR code that downloads the Guard app" />}
                 {view === "setup" && (setup === null ? <p className="waiting"><span className="loader" />Making the setup code.</p>
                   : "error" in setup ? <p className="qr-hint error" role="alert">{SETUP_ERRORS[setup.error] ?? "Could not make the setup code."}</p>

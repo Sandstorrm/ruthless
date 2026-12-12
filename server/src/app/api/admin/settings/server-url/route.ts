@@ -1,31 +1,40 @@
 import { z } from "zod";
 import { getDb } from "@/db";
+import type { Db } from "@/db";
 import { json, parseBody, requireAdmin } from "@/lib/http";
-import { deleteSetting, getSetting, setSetting } from "@/lib/settings";
-import { parseServerUrl, SERVER_URL_KEY } from "@/lib/server-url";
+import { serverPublicKey } from "@/lib/server-key";
+import { getServerUrls, setServerUrls } from "@/lib/server-addresses";
+import { parseServerUrl, parseServerUrls } from "@/lib/server-url";
 
 export const dynamic = "force-dynamic";
 
-const input = z.strictObject({ serverUrl: z.string().max(300).nullable() });
+// `serverUrls` is the list, in the order Guards try it (an empty one clears it). `serverUrl` is the old way of saving one address.
+const input = z.union([z.strictObject({ serverUrls: z.array(z.string().max(300)).max(20) }), z.strictObject({ serverUrl: z.string().max(300).nullable() })]);
 
-export function GET(req: Request) {
-  return requireAdmin(req) ?? json({ serverUrl: getSetting(getDb(), SERVER_URL_KEY) ?? null });
+function reply(db: Db) {
+  const serverUrls = getServerUrls(db);
+  return { serverUrl: serverUrls[0] ?? null, serverUrls, serverKey: serverPublicKey(db) };
 }
 
-/** Saves the Server URL, or clears it with `null` (or an empty string). */
+export function GET(req: Request) {
+  return requireAdmin(req) ?? json(reply(getDb()));
+}
+
+/** Saves the addresses Guards try, in order. The first is the Server URL the Dock and the pairing QR code use. */
 export async function PUT(req: Request) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const body = await parseBody(req, input);
   if ("error" in body) return body.error;
   const db = getDb();
-  const raw = body.data.serverUrl?.trim();
-  if (!raw) {
-    deleteSetting(db, SERVER_URL_KEY);
-    return json({ serverUrl: null });
+  let urls: string[] | null;
+  if ("serverUrls" in body.data) urls = parseServerUrls(body.data.serverUrls);
+  else {
+    const raw = body.data.serverUrl?.trim();
+    urls = !raw ? [] : [parseServerUrl(raw)].filter((u): u is string => u !== null);
+    if (raw && urls.length === 0) urls = null;
   }
-  const serverUrl = parseServerUrl(raw);
-  if (!serverUrl) return json({ error: "invalid_server_url" }, 400);
-  setSetting(db, SERVER_URL_KEY, serverUrl);
-  return json({ serverUrl });
+  if (!urls) return json({ error: "invalid_server_url" }, 400);
+  setServerUrls(db, urls);
+  return json(reply(db));
 }

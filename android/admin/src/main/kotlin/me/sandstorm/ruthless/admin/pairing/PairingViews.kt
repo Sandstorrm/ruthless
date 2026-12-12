@@ -72,6 +72,8 @@ internal fun TokenStage(
     token: PairingToken,
     wantsQr: Boolean,
     serverUrl: String?,
+    serverUrls: List<String>,
+    serverKey: String?,
     serverUrlKnown: Boolean,
     view: Int,
     onView: (Int) -> Unit,
@@ -85,7 +87,7 @@ internal fun TokenStage(
     val codes: @Composable () -> Unit = {
         if (wantsQr && serverUrlKnown) {
             if (serverUrl != null) {
-                QrPanel(serverUrl, token.pairingToken, view, onView, setup)
+                QrPanel(serverUrl, serverUrls, serverKey, token.pairingToken, view, onView, setup)
             } else {
                 NoteCard(Icons.Filled.Info, "QR codes need a Server URL. Set it in Settings first; the token below works on its own meanwhile.")
             }
@@ -138,11 +140,11 @@ internal fun TokenStage(
 
 /** The Pair / Guard app / Setup switcher and the code it shows. The code is dark on a white tile in both themes. */
 @Composable
-private fun QrPanel(serverUrl: String, pairingToken: String, view: Int, onView: (Int) -> Unit, setup: SetupCode?) {
+private fun QrPanel(serverUrl: String, serverUrls: List<String>, serverKey: String?, pairingToken: String, view: Int, onView: (Int) -> Unit, setup: SetupCode?) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ConnectedChoice(listOf("Pair", "Guard app", "Setup"), view, onView)
         when (view) {
-            0 -> QrTile(view) { QrCode(pairingPayload(serverUrl, pairingToken), contentDescription = "QR code that pairs the device") }
+            0 -> QrTile(view) { QrCode(pairingPayload(serverUrl, pairingToken, serverUrls, serverKey), contentDescription = "QR code that pairs the device") }
             1 -> QrTile(view) { QrCode(guardApkUrl(serverUrl), contentDescription = "QR code that downloads the Guard app") }
             else -> when (setup) {
                 null -> Column(Modifier.padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

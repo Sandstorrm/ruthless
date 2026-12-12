@@ -3,8 +3,9 @@ import { authenticateDevice } from "@/lib/device-auth";
 import { json, parseBody, unauthorized } from "@/lib/http";
 import { othersUsage, storeTimers } from "@/lib/timers";
 import { timersReportInput } from "@/lib/validate";
+import { signed } from "@/lib/signed";
 
-export async function PUT(req: Request) {
+async function put(req: Request) {
   const db = getDb();
   const who = authenticateDevice(db, req);
   if (!who) return unauthorized();
@@ -13,3 +14,5 @@ export async function PUT(req: Request) {
   storeTimers(db, who.deviceId, body.data);
   return json(othersUsage(db, who.deviceId, who.userId, body.data.day));
 }
+
+export const PUT = signed(put);

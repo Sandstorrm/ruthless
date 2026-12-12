@@ -9,6 +9,7 @@ import { deviceCards } from "./panel";
 import { disconnectUser, dispatchCommand, handleUpgrade, isLive } from "./live";
 import { createPairingToken, pairDevice } from "./pairing";
 import { createUser, ensureSharedPolicy, setSharedPolicy, setUserPolicy } from "./policies";
+import { LIVE_LABEL, serverPublicKey, verifyLines } from "./server-key";
 
 let db: Db;
 let server: Server;
@@ -118,6 +119,29 @@ describe("live channel", () => {
     const both = Promise.all([nextMessage(wsA), nextMessage(wsB)]);
     setSharedPolicy(db, { mode: "blacklist" });
     for (const m of await both) expect(m).toMatchObject({ type: "command", command: { type: "sync_policy" } });
+  });
+
+  it("sends plain JSON to a Guard that did not ask for signed frames", async () => {
+    const ada = createUser(db, "Ada").id;
+    const ws = await connect(device(ada).deviceToken);
+    const raw = new Promise<string>((res) => ws.once("message", (d) => res(String(d))));
+    setUserPolicy(db, ada, { whitelist: ["x"] });
+    expect(JSON.parse(await raw)).toMatchObject({ type: "command" });
+  });
+
+  it("signs every frame, with the connection's nonce, for a Guard that sent one", async () => {
+    const ada = createUser(db, "Ada").id;
+    const nonce = "AAAAAAAAAAAAAAAAAAAAAA";
+    const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${device(ada).deviceToken}`, "X-Ruthless-Nonce": nonce } });
+    open.push(ws);
+    await new Promise<void>((res, rej) => { ws.once("open", () => res()); ws.once("error", rej); });
+    const raw = new Promise<string>((res) => ws.once("message", (d) => res(String(d))));
+    setUserPolicy(db, ada, { whitelist: ["x"] });
+    const text = await raw;
+    const [signature, json] = [text.slice(0, text.indexOf("\n")), text.slice(text.indexOf("\n") + 1)];
+    expect(JSON.parse(json)).toMatchObject({ type: "command", command: { type: "sync_policy" } });
+    expect(verifyLines(serverPublicKey(db), LIVE_LABEL, [nonce, json], signature)).toBe(true);
+    expect(verifyLines(serverPublicKey(db), LIVE_LABEL, ["BBBBBBBBBBBBBBBBBBBBBB", json], signature)).toBe(false);
   });
 
   it("does not queue a sync for a device that is offline", () => {

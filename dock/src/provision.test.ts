@@ -350,6 +350,21 @@ describe("rotateToken", () => {
     );
   });
 
+  it("also hands over every address, in order, and the Server's key, when the command has them", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: token rotated"' } });
+    await rotateToken(deps, { ...p, serverUrls: ["http://192.168.1.10:3010", "https://ruthless.example.com"], serverKey: "MFkwEwYHKoZIzj0C+/AQ==" });
+    expect(commands().find((c) => c.startsWith("am broadcast"))).toBe(
+      "am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver -a me.sandstorm.ruthless.guard.ROTATE --es server 'http://192.168.1.10:3010' --es token 'new-tok_1'"
+      + " --es servers 'http://192.168.1.10:3010 https://ruthless.example.com' --es key 'MFkwEwYHKoZIzj0C+/AQ=='",
+    );
+  });
+
+  it("leaves the address list out when there is only one address", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: token rotated"' } });
+    await rotateToken(deps, { ...p, serverUrls: ["http://192.168.1.10:3010"] });
+    expect(commands().find((c) => c.startsWith("am broadcast"))).not.toContain("--es servers");
+  });
+
   it("fails with the Guard's reason when it refuses the token", async () => {
     adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="FAILED: the Server answered 401 to the new token"' } });
     await expect(rotateToken(deps, p)).rejects.toThrow(/answered 401/);

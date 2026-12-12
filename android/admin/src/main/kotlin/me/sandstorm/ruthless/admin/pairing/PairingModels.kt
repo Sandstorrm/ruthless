@@ -13,9 +13,12 @@ internal data class DeviceRef(val id: String, val userId: String, val name: Stri
 @Serializable
 internal data class DeviceRefs(val devices: List<DeviceRef> = emptyList())
 
-/** `GET /api/admin/settings/server-url`. Null until one is saved. */
+/** `GET /api/admin/settings/server-url`. [serverUrl] is null until one is saved; [serverUrls] is the whole list, in order, and [serverKey] the Server's public key. */
 @Serializable
-internal data class ServerUrlSetting(val serverUrl: String? = null)
+internal data class ServerUrlSetting(val serverUrl: String? = null, val serverUrls: List<String> = emptyList(), val serverKey: String? = null) {
+    /** The first address, which the QR code's `server` carries. */
+    val primary: String? get() = serverUrl?.takeIf { it.isNotBlank() } ?: serverUrls.firstOrNull()
+}
 
 /** `POST /api/admin/setup-qr`: the setup wizard code's text, and whether it carries a saved Wi-Fi. */
 @Serializable

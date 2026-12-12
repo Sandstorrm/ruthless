@@ -4,8 +4,9 @@ import { devices } from "@/db/schema";
 import { authenticateDevice } from "@/lib/device-auth";
 import { parseBody, unauthorized } from "@/lib/http";
 import { capabilitiesInput } from "@/lib/validate";
+import { signed } from "@/lib/signed";
 
-export async function PUT(req: Request) {
+async function put(req: Request) {
   const db = getDb();
   const who = authenticateDevice(db, req);
   if (!who) return unauthorized();
@@ -17,3 +18,5 @@ export async function PUT(req: Request) {
     .where(eq(devices.id, who.deviceId)).run();
   return new Response(null, { status: 204 });
 }
+
+export const PUT = signed(put);

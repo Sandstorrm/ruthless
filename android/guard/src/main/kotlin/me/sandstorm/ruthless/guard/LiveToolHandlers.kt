@@ -12,7 +12,6 @@ import android.media.RingtoneManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import me.sandstorm.ruthless.core.api.GuardApi
 import me.sandstorm.ruthless.core.command.CommandResult
 import me.sandstorm.ruthless.core.command.LiveTools
 import me.sandstorm.ruthless.core.model.Command
@@ -39,7 +38,8 @@ class LiveToolHandlers(private val context: Context, private val store: GuardSto
         } catch (e: IllegalStateException) {
             return CommandResult.failed(e.message)
         }
-        GuardApi(pairing.serverUrl, pairing.deviceToken).uploadScreenshot(command.id, jpeg)
+        val servers = GuardServers.of(context) ?: return CommandResult.failed("Not paired")
+        servers.call(pairing.deviceToken) { it.uploadScreenshot(command.id, jpeg) }
         return CommandResult.done("${jpeg.size / 1024} KB")
     }
 

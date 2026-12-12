@@ -264,6 +264,13 @@ form.inline .field { flex: 1 1 14rem; max-width: 20rem; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0.25rem 0; }
 .setting > div:first-child { display: grid; flex: 1 1 14rem; }
 .setting small { color: var(--md-on-surface-variant); }
+.addresses { display: grid; gap: 0.75rem; margin: 0.5rem 0; }
+.address-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.address-row .field { flex: 1 1 16rem; }
+.address-row small { flex: 1 0 100%; padding: 0 1rem; }
+.flip { display: inline-flex; transform: rotate(180deg); }
+.address-row button.check-btn { height: 2.25rem; padding: 0 1rem; font-size: 0.875rem; margin-left: 0.5rem; }
+.ok-text { color: var(--ok); margin: 0; font-weight: 500; }
 label.setting { cursor: pointer; }
 .list { display: grid; gap: 2px; border-radius: var(--shape-xl); overflow: hidden; }
 .list-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 1rem 1.25rem; background: var(--md-surface-container); }

@@ -11,6 +11,9 @@ import java.io.IOException
 import me.sandstorm.ruthless.core.api.ApiException
 import me.sandstorm.ruthless.core.api.GuardApi
 import me.sandstorm.ruthless.core.api.PolicyPull
+import me.sandstorm.ruthless.core.api.ServerIdentityException
+import me.sandstorm.ruthless.core.api.cleanAddress
+import me.sandstorm.ruthless.core.api.cleanAddresses
 import me.sandstorm.ruthless.core.log.LogHead
 import me.sandstorm.ruthless.core.model.AppInventory
 import me.sandstorm.ruthless.core.model.Capabilities
@@ -60,18 +63,29 @@ class GuardSync(private val context: Context) {
         osVersion = "Android ${Build.VERSION.RELEASE} (${Build.MANUFACTURER} ${Build.MODEL})",
     )
 
-    /** Blocking. Exchanges the one-time pairing token for the device token, and stores it. Throws on failure. */
-    fun pair(serverUrl: String, pairingToken: String) {
-        val url = serverUrl.trim().trimEnd('/')
-        val res = GuardApi(url).pair(pairingToken)
+    /**
+     * Blocking. Exchanges the one-time pairing token for the device token, and stores it. Throws on failure.
+     * [serverUrl] is the primary address and [servers] the rest of the Server's list, in the order to try them. With a [key] the
+     * Server must prove it holds it before the pairing token is sent; without one the Guard takes the key the Server proves
+     * itself with, and pins that.
+     */
+    fun pair(serverUrl: String, pairingToken: String, servers: List<String> = emptyList(), key: String? = null) {
+        val urls = cleanAddresses(listOf(serverUrl) + servers)
+        val given = key?.trim()?.takeIf { it.isNotEmpty() }
+        val set = GuardServers.fresh(context, urls, given)
+        val res = set.call(null) { it.pair(pairingToken) }.value
+        // What the Server answered with is signed, so a key inside it is the Server's own. It must agree with what we hold or learned.
+        val known = given ?: set.trust.learned
+        if (known != null && res.serverKey != null && res.serverKey != known) throw ServerIdentityException("The Server's key is not the one this pairing carries")
+        val pinned = known ?: res.serverKey
         // A Guard that was paired before (installed over, or paired again) hands what it still holds to its old device
         // if it can, then starts a new chain: the server knows the new device only from its first entry, and numbers
         // carried over would read as entries missing.
         store.pairing?.let { old ->
-            runCatching { EventLog.get(context).flush { GuardApi(old.serverUrl, old.deviceToken).uploadLogs(it) } }
+            runCatching { EventLog.get(context).flush { batch -> GuardServers.fresh(context, old.addresses, old.serverKey).call(old.deviceToken) { it.uploadLogs(batch) }.value } }
         }
         // The pairing is set first so the reset clears the chain of the Server just paired with, not the old one's.
-        store.pairing = Pairing(url, res.deviceId, res.userId, res.deviceToken)
+        store.pairing = Pairing(urls.first(), res.deviceId, res.userId, res.deviceToken, pinned, urls)
         EventLog.get(context).reset()
         // A tablet that is set up again shows a fresh start in its history.
         EventLog.record(
@@ -86,31 +100,9 @@ class GuardSync(private val context: Context) {
     @Synchronized
     fun sync(reportCapabilities: Boolean): SyncOutcome {
         val p = store.pairing ?: return SyncOutcome.NotPaired
-        val api = GuardApi(p.serverUrl, p.deviceToken)
+        val servers = GuardServers.of(context) ?: return SyncOutcome.NotPaired
         return try {
-            if (reportCapabilities) api.reportCapabilities(capabilities())
-            reportApps(api, force = reportCapabilities)
-            val pulled = api.pullPolicy(store.loadBundle()?.bundleVersion)
-            // The server answered, so this is the best time we have: timers count on from here.
-            api.serverTimeMs.takeIf { it > 0 }?.let { GuardClock.anchor(context, it) }
-            val outcome = when (pulled) {
-                PolicyPull.NotModified -> SyncOutcome.Unchanged
-                is PolicyPull.Updated -> {
-                    if (pulled.bundle.removalRequested == true) {
-                        // The admin asked for this device to be removed. Nothing else matters now.
-                        GuardRemoval.removeRemotely(context, dockUninstalls = pulled.bundle.uninstallByDock == true)
-                        return SyncOutcome.Unchanged
-                    }
-                    store.saveBundle(pulled.raw)
-                    enforceCached()
-                    EventLog.record(context, "policy_applied", "bundleVersion" to pulled.bundle.bundleVersion)
-                    SyncOutcome.Updated(pulled.bundle.bundleVersion)
-                }
-            }
-            uploadLogs(api)
-            sendUnsentAcks(api)
-            sendTimers(api)
-            outcome
+            servers.call(p.deviceToken) { api -> syncWith(api, reportCapabilities) }.value
         } catch (e: ApiException) {
             Log.w(TAG, "Server said ${e.status}")
             if (e.status == 401) SyncOutcome.Unauthorized else SyncOutcome.Offline("HTTP ${e.status}")
@@ -118,6 +110,32 @@ class GuardSync(private val context: Context) {
             Log.i(TAG, "Offline: ${e.message}")
             SyncOutcome.Offline(e.message ?: e.javaClass.simpleName)
         }
+    }
+
+    private fun syncWith(api: GuardApi, reportCapabilities: Boolean): SyncOutcome {
+        if (reportCapabilities) api.reportCapabilities(capabilities())
+        reportApps(api, force = reportCapabilities)
+        val pulled = api.pullPolicy(store.loadBundle()?.bundleVersion)
+        // The server answered, so this is the best time we have: timers count on from here.
+        api.serverTimeMs.takeIf { it > 0 }?.let { GuardClock.anchor(context, it) }
+        val outcome = when (pulled) {
+            PolicyPull.NotModified -> SyncOutcome.Unchanged
+            is PolicyPull.Updated -> {
+                if (pulled.bundle.removalRequested == true) {
+                    // The admin asked for this device to be removed. Nothing else matters now.
+                    GuardRemoval.removeRemotely(context, dockUninstalls = pulled.bundle.uninstallByDock == true)
+                    return SyncOutcome.Unchanged
+                }
+                store.saveBundle(pulled.raw)
+                enforceCached()
+                EventLog.record(context, "policy_applied", "bundleVersion" to pulled.bundle.bundleVersion)
+                SyncOutcome.Updated(pulled.bundle.bundleVersion)
+            }
+        }
+        uploadLogs(api)
+        sendUnsentAcks(api)
+        sendTimers(api)
+        return outcome
     }
 
     /**
@@ -160,7 +178,7 @@ class GuardSync(private val context: Context) {
     fun sendHeartbeat(battery: Pair<Int, Boolean>) {
         val p = store.pairing ?: return
         try {
-            GuardApi(p.serverUrl, p.deviceToken).sendHeartbeat(Heartbeat(battery.first, battery.second))
+            GuardServers.of(context)?.call(p.deviceToken) { it.sendHeartbeat(Heartbeat(battery.first, battery.second)) }
         } catch (e: IOException) {
             Log.d(TAG, "Heartbeat not sent: ${e.message}")
         }
@@ -170,7 +188,11 @@ class GuardSync(private val context: Context) {
     @Synchronized
     fun reportTimersNow() {
         val p = store.pairing ?: return
-        sendTimers(GuardApi(p.serverUrl, p.deviceToken))
+        try {
+            GuardServers.of(context)?.call(p.deviceToken) { sendTimers(it) }
+        } catch (e: IOException) {
+            Log.d(TAG, "Timers not sent: ${e.message}")
+        }
     }
 
     /**
@@ -282,24 +304,35 @@ class GuardSync(private val context: Context) {
 
     /**
      * The nightly rotation (spec: Docks, Dock authentication). The Dock hands over a new device token and the Server's
-     * current address. They are tried against the Server first and only kept if it accepts them, so a wrong address can't
-     * lock the Guard out. Blocking. Starts with "OK" or "FAILED".
+     * current address, its whole list of addresses ([servers], the first being [serverUrl]) and its public [key]. They are tried
+     * against the Server first and only kept if it accepts them, so a wrong address can't lock the Guard out.
+     *
+     * A [key] from the Dock replaces the pinned one: ADB is a channel the Server did not choose, which is what makes it safe,
+     * and it is how a tablet moves to another Server. The new Server must prove it holds the new key before anything is kept.
+     * Without a key the Guard keeps what it has, and the Server must prove that one. Blocking. Starts with "OK" or "FAILED".
      */
     @Synchronized
-    fun rotate(serverUrl: String, deviceToken: String): String {
+    fun rotate(serverUrl: String, deviceToken: String, servers: List<String> = emptyList(), key: String? = null): String {
         val old = store.pairing ?: return "FAILED: not paired"
-        val url = serverUrl.trim().trimEnd('/')
+        val url = cleanAddress(serverUrl)
+        val urls = cleanAddresses(listOf(url) + servers)
+        val given = key?.trim()?.takeIf { it.isNotEmpty() }
+        val set = GuardServers.fresh(context, urls, given ?: old.serverKey)
         try {
-            GuardApi(url, deviceToken).pullPolicy(null)
+            set.call(deviceToken) { it.pullPolicy(null) }
         } catch (e: ApiException) {
             return "FAILED: the Server answered ${e.status} to the new token"
+        } catch (e: ServerIdentityException) {
+            val hint = if (given == null && old.serverKey != null) " (no --es key was given, so it was checked against the key this Guard has pinned)" else ""
+            return "FAILED: the Server did not prove its identity (${e.message})$hint"
         } catch (e: IOException) {
-            return "FAILED: could not reach the Server at $url (${e.message})"
+            return "FAILED: could not reach the Server at ${urls.joinToString(" ")} (${e.message})"
         }
-        store.pairing = old.copy(serverUrl = url, deviceToken = deviceToken)
+        val pinned = given ?: old.serverKey ?: set.trust.learned
+        store.pairing = old.copy(serverUrl = urls.first(), deviceToken = deviceToken, serverKey = pinned, serverUrls = urls)
         // Each Server has its own chain of this Guard's log. One it already holds entries of is carried on from its head.
-        if (url != old.serverUrl) adoptHead(GuardApi(url, deviceToken))
-        EventLog.record(context, "token_rotated", "serverChanged" to (url != old.serverUrl))
+        if (urls.first() != old.serverUrl) runCatching { set.call(deviceToken) { adoptHead(it) } }
+        EventLog.record(context, "token_rotated", "serverChanged" to (urls.first() != old.serverUrl))
         return "OK: token rotated"
     }
 

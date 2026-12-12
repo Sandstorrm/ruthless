@@ -39,4 +39,29 @@ class PairingCodeTest {
         assertNull(pairingFromExtras { mapOf("ruthless" to "pair", "server" to "ftp://x", "token" to "t")[it] })
         assertNull(pairingFromExtras { mapOf("ruthless" to "pair", "server" to "http://x", "token" to " ")[it] })
     }
+
+    @Test fun readsTheServerListAndKeyFromTheQrCode() {
+        val code = parsePairingCode("""{"ruthless":"pair","server":"http://a:1","servers":["http://a:1"," https://b ","ftp://c",5],"key":" KEY= ","token":"t"}""")
+        assertEquals(PairingCode("http://a:1", "t", listOf("http://a:1", "https://b"), "KEY="), code)
+    }
+
+    @Test fun serversAndKeyAreOptionalAndOddOnesAreIgnored() {
+        assertEquals(PairingCode("http://a", "t", emptyList(), null), parsePairingCode("""{"ruthless":"pair","server":"http://a","token":"t","servers":"not an array","key":""}"""))
+        assertEquals(PairingCode("http://a", "t"), parsePairingCode("""{"ruthless":"pair","server":"http://a","token":"t","servers":[],"key":null}"""))
+    }
+
+    @Test fun readsTheServerListAndKeyFromTheExtras() {
+        val extras = mapOf("ruthless" to "pair", "server" to "http://a:1", "servers" to " http://a:1  https://b nope ", "key" to "KEY=", "token" to "t")
+        assertEquals(PairingCode("http://a:1", "t", listOf("http://a:1", "https://b"), "KEY="), pairingFromExtras { extras[it] })
+    }
+
+    @Test fun extrasWithoutServersOrKeyStillPair() {
+        val extras = mapOf("ruthless" to "pair", "server" to "http://a", "token" to "t")
+        assertEquals(PairingCode("http://a", "t"), pairingFromExtras { extras[it] })
+    }
+
+    @Test fun theBroadcastsServerListIsSplitOnSpaces() {
+        assertEquals(listOf("http://a", "https://b"), parseServerList("http://a   https://b\nftp://x"))
+        assertEquals(emptyList<String>(), parseServerList(null))
+    }
 }

@@ -109,7 +109,7 @@ class GuardService : Service() {
             ),
             now = { GuardClock.now(applicationContext) },
         )
-        live = LiveChannel(store, onSignal = { logLiveOpened(); syncNow.trySend(Unit) }, onCommand = { commands.trySend(it) })
+        live = LiveChannel(this, store, onSignal = { logLiveOpened(); syncNow.trySend(Unit) }, onCommand = { commands.trySend(it) })
         sync.grantOwnPermissions()
         ScreenshotService.onConnected = { capabilitiesDue = true; syncNow.trySend(Unit) } // `screenshot` is a capability only while the service is on.
         sync.volume.start()

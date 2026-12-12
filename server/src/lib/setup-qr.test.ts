@@ -25,6 +25,11 @@ describe("setupPayload", () => {
     expect(JSON.parse(setupPayload(base))[`${P}ADMIN_EXTRAS_BUNDLE`]).toEqual({ ruthless: "pair", server: "https://mdm.example", token: "tok" });
   });
 
+  it("adds the other addresses and the Server's key to the extras when it has them", () => {
+    const p = JSON.parse(setupPayload({ ...base, serverUrls: ["https://mdm.example", "http://192.168.1.10:5377"], serverKey: "KEY" }));
+    expect(p[`${P}ADMIN_EXTRAS_BUNDLE`]).toEqual({ ruthless: "pair", server: "https://mdm.example", servers: "https://mdm.example http://192.168.1.10:5377", key: "KEY", token: "tok" });
+  });
+
   it("leaves Wi-Fi out when none is saved", () => {
     expect(Object.keys(JSON.parse(setupPayload(base))).filter((k) => k.includes("WIFI"))).toEqual([]);
   });

@@ -40,6 +40,59 @@ class SettingsModelTest {
         assertFalse(ServerUrlRules.isLoopback("https://ruthless.example.com"))
     }
 
+    // ---- Server URL list ----
+    @Test fun addressLabelsAreServerUrlAloneAndNumberedWhenThereAreSeveral() {
+        assertEquals("Server URL", ServerUrlList.label(0, 1))
+        assertEquals("Server URL 1", ServerUrlList.label(0, 2))
+        assertEquals("Server URL 3", ServerUrlList.label(2, 3))
+    }
+
+    @Test fun addressesMoveUpAndDownAndStayInTheList() {
+        val l = listOf("a", "b", "c")
+        assertEquals(listOf("b", "a", "c"), ServerUrlList.move(l, 1, -1))
+        assertEquals(listOf("a", "c", "b"), ServerUrlList.move(l, 1, 1))
+        assertEquals(l, ServerUrlList.move(l, 0, -1))
+        assertEquals(l, ServerUrlList.move(l, 2, 1))
+        assertEquals(l, ServerUrlList.move(l, 5, 1))
+        assertEquals(listOf("a", "c"), ServerUrlList.remove(l, 1))
+    }
+
+    @Test fun savingCleansEachEntryKeepsOrderAndDropsBlanks() {
+        val r = ServerUrlList.check(listOf(" http://192.168.1.10:3010/ ", "", "https://Panel.Example.com/")) as ServerUrlList.Checked.Ok
+        assertEquals(listOf("http://192.168.1.10:3010", "https://panel.example.com"), r.urls)
+        assertEquals(ServerUrlList.Checked.Ok(emptyList()), ServerUrlList.check(listOf("", " ")))
+    }
+
+    @Test fun aBadOrRepeatedEntryIsRefusedByItsLabel() {
+        val bad = ServerUrlList.check(listOf("http://a:1", "ftp://b")) as ServerUrlList.Checked.Bad
+        assertTrue(bad.message.startsWith("Server URL 2 "))
+        val twice = ServerUrlList.check(listOf("http://a:1", "http://a:1/")) as ServerUrlList.Checked.Bad
+        assertTrue(twice.message.startsWith("Server URL 2 "))
+        assertTrue((ServerUrlList.check(listOf("nope")) as ServerUrlList.Checked.Bad).message.startsWith("Server URL "))
+    }
+
+    @Test fun theSaveBodyIsTheArrayAndAnEmptyListClears() {
+        assertEquals("""{"serverUrls":["http://a:1","https://b"]}""", ServerUrlList.body(listOf("http://a:1", "https://b")).toString())
+        assertEquals("""{"serverUrls":[]}""", ServerUrlList.body(emptyList()).toString())
+    }
+
+    @Test fun checkAnswersAreWordedAsTheSettingsSheetShowsThem() {
+        fun text(json: String) = serverCheckText(AdminJson.decodeFromString(ServerCheckDto.serializer(), json))
+        assertEquals("Reached in 42 ms. It is this Server.", text("""{"result":"ok","ms":42}"""))
+        assertEquals("It answers, but it is not this Server.", text("""{"result":"other_server","ms":9}"""))
+        assertEquals("It answered with an error (502). Is this the Server's address?", text("""{"result":"bad_answer","status":502}"""))
+        assertEquals("Could not reach it: connection refused.", text("""{"result":"unreachable","reason":"connection refused"}"""))
+        assertEquals("Could not reach it: timed out.", text("""{"result":"unreachable","reason":"timed out."}"""))
+        assertEquals("Could not reach it.", text("""{"result":"unreachable"}"""))
+        assertEquals("Could not check it.", text("""{"result":"something_new"}"""))
+    }
+
+    @Test fun theSettingsPageTakesThePrimaryFromTheList() {
+        val d = SettingsData(listOf("http://a", "http://b"), "UTC", 1, true, true, QuickSignInDto(), WifiDto())
+        assertEquals("http://a", d.serverUrl)
+        assertNull(SettingsData(emptyList(), "UTC", 1, true, true, QuickSignInDto(), WifiDto()).serverUrl)
+    }
+
     // ---- Heartbeat ----
     @Test fun heartbeatSplitsIntoTheLargestWholeUnit() {
         assertEquals(Heartbeat.Split(5, Heartbeat.IntervalUnit.Minutes), Heartbeat.split(300_000))
@@ -207,6 +260,12 @@ class SettingsModelTest {
     @Test fun settingsAnswersDecode() {
         assertEquals("http://x:3010", AdminJson.decodeFromString(ServerUrlDto.serializer(), """{"serverUrl":"http://x:3010"}""").serverUrl)
         assertNull(AdminJson.decodeFromString(ServerUrlDto.serializer(), """{"serverUrl":null}""").serverUrl)
+        val list = AdminJson.decodeFromString(ServerUrlDto.serializer(), """{"serverUrl":"http://a:1","serverUrls":["http://a:1","https://b"],"serverKey":"KEY="}""")
+        assertEquals(listOf("http://a:1", "https://b"), list.addresses)
+        assertEquals("KEY=", list.serverKey)
+        // A Server from before the list answers only the one address; nothing saved is an empty list.
+        assertEquals(listOf("http://x:3010"), AdminJson.decodeFromString(ServerUrlDto.serializer(), """{"serverUrl":"http://x:3010"}""").addresses)
+        assertEquals(emptyList<String>(), AdminJson.decodeFromString(ServerUrlDto.serializer(), """{"serverUrl":null,"serverUrls":[],"serverKey":null}""").addresses)
         assertEquals(300_000L, AdminJson.decodeFromString(HeartbeatDto.serializer(), """{"intervalMs":300000}""").intervalMs)
         val quick = AdminJson.decodeFromString(QuickSignInDto.serializer(), """{"enabled":true,"email":null,"passwordSet":false}""")
         assertTrue(quick.enabled)

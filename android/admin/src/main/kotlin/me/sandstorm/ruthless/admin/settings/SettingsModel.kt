@@ -10,7 +10,14 @@ import kotlinx.serialization.json.buildJsonObject
 
 // ---- What the Server's settings routes answer (`GET /api/admin/settings/...`, `GET /api/admin/docks`) -----------------
 
-@Serializable data class ServerUrlDto(val serverUrl: String? = null)
+/**
+ * `GET /api/admin/settings/server-url`: the Server's addresses in the order tablets try them (the first is the primary, which is
+ * [serverUrl]) and its public key. A Server from before the list answers only [serverUrl].
+ */
+@Serializable
+data class ServerUrlDto(val serverUrl: String? = null, val serverUrls: List<String> = emptyList(), val serverKey: String? = null) {
+    val addresses: List<String> get() = serverUrls.ifEmpty { listOfNotNull(serverUrl?.takeIf { it.isNotBlank() }) }
+}
 @Serializable data class TimeZoneDto(val timeZone: String = "")
 @Serializable data class HeartbeatDto(val intervalMs: Long = Heartbeat.DEFAULT_MS)
 @Serializable data class GrantsDto(val countTowardsLimits: Boolean = true)
@@ -70,6 +77,64 @@ object ServerUrlRules {
         val host = runCatching { URI(url).host?.lowercase() }.getOrNull() ?: return false
         return host == "localhost" || host.endsWith(".localhost") || host == "[::1]" || host == "::1" || host.startsWith("127.")
     }
+}
+
+/**
+ * The answer of `POST /api/admin/settings/server-url/check`: whether an address reaches this Server. [result] is `ok` (with [ms]),
+ * `other_server` (with [ms]), `bad_answer` (with [status]) or `unreachable` (with [reason]).
+ */
+@Serializable
+data class ServerCheckDto(val result: String, val ms: Long? = null, val status: Int? = null, val reason: String? = null)
+
+/** What to show under an address row for a check's answer. */
+fun serverCheckText(r: ServerCheckDto): String = when (r.result) {
+    "ok" -> "Reached in ${r.ms ?: 0} ms. It is this Server."
+    "other_server" -> "It answers, but it is not this Server."
+    "bad_answer" -> "It answered with an error (${r.status ?: "?"}). Is this the Server's address?"
+    "unreachable" -> r.reason?.trim()?.trimEnd('.')?.takeIf { it.isNotEmpty() }?.let { "Could not reach it: $it." } ?: "Could not reach it."
+    else -> "Could not check it."
+}
+
+/** Editing the Server's ordered address list (Settings > Server). The first is the primary: QR codes and Docks use it. */
+object ServerUrlList {
+    const val INVALID = "is not a full address, like http://192.168.1.10:3010."
+
+    /** "Server URL" for a single address, "Server URL 1", "Server URL 2"... when there are several. */
+    fun label(index: Int, count: Int): String = if (count <= 1) "Server URL" else "Server URL ${index + 1}"
+
+    /** [list] with the entry at [index] moved by [delta] places (-1 up, 1 down). Unchanged when it would leave the list. */
+    fun move(list: List<String>, index: Int, delta: Int): List<String> {
+        val to = index + delta
+        if (index !in list.indices || to !in list.indices) return list
+        return list.toMutableList().also { it.add(to, it.removeAt(index)) }
+    }
+
+    fun remove(list: List<String>, index: Int): List<String> = list.filterIndexed { i, _ -> i != index }
+
+    sealed interface Checked {
+        data class Ok(val urls: List<String>) : Checked
+        data class Bad(val message: String) : Checked
+    }
+
+    /**
+     * What saving [entries] would send: each filled-in entry cleaned like the Server does ([ServerUrlRules.parse]), blank ones
+     * left out, order kept. A bad or repeated entry is refused by name (its label counts every entry, blank ones too, as the
+     * editor shows them).
+     */
+    fun check(entries: List<String>): Checked {
+        val urls = ArrayList<String>()
+        entries.forEachIndexed { i, raw ->
+            if (raw.isBlank()) return@forEachIndexed
+            val label = label(i, entries.size)
+            val clean = ServerUrlRules.parse(raw) ?: return Checked.Bad("$label $INVALID")
+            if (clean in urls) return Checked.Bad("$label is in the list twice.")
+            urls += clean
+        }
+        return Checked.Ok(urls)
+    }
+
+    /** The request body of a save: `{"serverUrls": [...]}`; an empty list clears. */
+    fun body(urls: List<String>): JsonObject = buildJsonObject { put("serverUrls", kotlinx.serialization.json.JsonArray(urls.map { JsonPrimitive(it) })) }
 }
 
 // ---- Heartbeat ---------------------------------------------------------------------------------------------------------

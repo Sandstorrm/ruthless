@@ -2,11 +2,12 @@ import { getDb } from "@/db";
 import { authenticateDevice } from "@/lib/device-auth";
 import { json, unauthorized } from "@/lib/http";
 import { holdScreenshot, MAX_SCREENSHOT_BYTES } from "@/lib/live-tools";
+import { signed } from "@/lib/signed";
 
 export const dynamic = "force-dynamic";
 
 /** The Guard's answer to a `screenshot` command: the JPEG, with the command's id in `?commandId=`. Kept in memory for the panel, not stored. */
-export async function POST(req: Request) {
+async function post(req: Request) {
   const db = getDb();
   const who = authenticateDevice(db, req);
   if (!who) return unauthorized();
@@ -19,3 +20,5 @@ export async function POST(req: Request) {
   if (!holdScreenshot(db, who.deviceId, commandId, bytes)) return json({ error: "no such screenshot command" }, 404);
   return json({ ok: true });
 }
+
+export const POST = signed(post);

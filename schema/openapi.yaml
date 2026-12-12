@@ -9,6 +9,10 @@ info:
 
     Merge rules for policies are in `schema/MERGE.md`. They cannot be expressed in OpenAPI.
 
+    The Server proves who it is to a Guard with a signing key the Guard keeps from pairing. The request header
+    `X-Ruthless-Nonce`, the response header `X-Ruthless-Signature`, `GET /v1/hello` and the signed live frames are
+    described in `schema/IDENTITY.md`, because OpenAPI cannot express them.
+
     Conventions:
     - Timestamps are Unix epoch milliseconds (int64).
     - Times of day are `HH:MM` in the device's local timezone, 24 hour.
@@ -36,6 +40,21 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PairResponse" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/hello:
+    get:
+      operationId: hello
+      summary: Ask the Server to prove its identity.
+      description: |
+        Public. Send `X-Ruthless-Nonce`; the answer carries the Server's public key and an `X-Ruthless-Signature` over the
+        nonce, so a Guard that holds the key can tell the real Server from one that merely answers at the address. A Guard
+        sends no token to an address before this check has passed. See `schema/IDENTITY.md`.
+      security: []
+      responses:
+        "200":
+          description: The Server's identity.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HelloResponse" }
   /v1/device/capabilities:
     put:
       operationId: reportCapabilities
@@ -349,6 +368,17 @@ components:
         deviceId: { type: string }
         userId: { type: string }
         deviceToken: { type: string }
+        serverKey:
+          type: string
+          description: The Server's public key (see HelloResponse). A Guard that paired without being given a key keeps this one.
+    HelloResponse:
+      type: object
+      required: [serverKey, version]
+      properties:
+        serverKey:
+          type: string
+          description: The Server's public signing key, an ECDSA P-256 key as base64 of its DER `SubjectPublicKeyInfo`. A Guard pins it at pairing.
+        version: { type: integer, description: The Server's build code. }
     Platform:
       type: string
       enum: [android, linux]
@@ -940,6 +970,13 @@ components:
       properties:
         serial: { type: string, description: "The tablet's `DockTablet.serial`." }
         serverUrl: { type: string }
+        serverUrls:
+          type: array
+          items: { type: string }
+          description: The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers.
+        serverKey:
+          type: string
+          description: The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers.
         apkUrl: { type: string }
         apkSha256: { type: string }
         pairingToken: { type: string }
@@ -988,6 +1025,13 @@ components:
       properties:
         serial: { type: string, description: "The tablet's `DockTablet.serial`." }
         serverUrl: { type: string }
+        serverUrls:
+          type: array
+          items: { type: string }
+          description: The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers.
+        serverKey:
+          type: string
+          description: The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers.
         pairingToken: { type: string }
         force: { type: boolean }
 
@@ -1002,6 +1046,13 @@ components:
       properties:
         serial: { type: string, description: "The tablet's `DockTablet.serial`." }
         serverUrl: { type: string }
+        serverUrls:
+          type: array
+          items: { type: string }
+          description: The Server's addresses in the order a Guard tries them. `serverUrl` is the first. Absent from older Servers.
+        serverKey:
+          type: string
+          description: The Server's public key (see HelloResponse). The Guard pins it. Absent from older Servers.
         deviceToken: { type: string }
 
     UpdateGuardParams:

@@ -11,6 +11,8 @@ import { mergePolicy } from "@/lib/merge";
 import { getSharedPolicy, getUserPolicy } from "@/lib/policies";
 import { timersFromRules } from "@/lib/timer-rules";
 import { userTimers } from "@/lib/timers";
+import { serverPublicKey } from "@/lib/server-key";
+import { getServerUrls } from "@/lib/server-addresses";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
 import { quickSignInState } from "@/lib/quick-sign-in";
@@ -62,7 +64,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
           {devices.map((d) => <DeviceRow key={d.id} device={d} detail="os" signIn={signIn} />)}
         </div>
         <div className="card-actions">
-          <PairingButton userId={id} serverUrl={getSetting(db, SERVER_URL_KEY)} />
+          <PairingButton userId={id} serverUrl={getSetting(db, SERVER_URL_KEY)} serverUrls={getServerUrls(db)} serverKey={serverPublicKey(db)} />
           <Link href={`/logs?userId=${id}`} className="secondary"><Icon name="logs" />Logs for {user.name}</Link>
         </div>
       </section>

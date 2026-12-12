@@ -16,6 +16,7 @@ import { forgetExpiredRemovals } from "./remove-device";
 import { deleteOldLogs } from "./logs";
 import { ensureSharedPolicy } from "./policies";
 import { reconcileNewApps } from "./new-apps";
+import { ensureServerKey } from "./server-key";
 
 /** Runs once at server start (see instrumentation.ts). */
 export function bootstrap(): void {
@@ -23,6 +24,7 @@ export function bootstrap(): void {
   ensureSharedPolicy(db);
   decideNewApps(db);
   applyEnvReset(db);
+  ensureServerKey(db);
   ensureSetupCode(db);
   scheduleLogCleanup(db);
   scheduleRemovalSweep(db);

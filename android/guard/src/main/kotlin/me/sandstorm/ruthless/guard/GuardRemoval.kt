@@ -13,7 +13,6 @@ import android.net.Uri
 import android.util.Log
 import java.io.IOException
 import kotlin.concurrent.thread
-import me.sandstorm.ruthless.core.api.GuardApi
 
 private const val TAG = "GuardRemoval"
 
@@ -36,10 +35,10 @@ object GuardRemoval {
     fun tellServer(context: Context): ServerNotice {
         EventLog.record(context, "removal_started", "version" to BuildConfig.REPO_VERSION)
         val p = GuardStore(context).pairing ?: return ServerNotice.NotPaired
-        val api = GuardApi(p.serverUrl, p.deviceToken)
+        val servers = GuardServers.of(context) ?: return ServerNotice.NotPaired
         return try {
-            EventLog.get(context).flush { api.uploadLogs(it) }
-            api.unregister()
+            EventLog.get(context).flush { batch -> servers.call(p.deviceToken) { it.uploadLogs(batch) }.value }
+            servers.call(p.deviceToken) { it.unregister() }
             ServerNotice.Told
         } catch (e: IOException) {
             Log.w(TAG, "Could not tell the server", e)

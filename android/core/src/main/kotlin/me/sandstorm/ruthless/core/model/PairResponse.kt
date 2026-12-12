@@ -26,6 +26,7 @@ import kotlinx.serialization.Contextual
  * @param deviceId 
  * @param userId 
  * @param deviceToken 
+ * @param serverKey The Server's public key (see HelloResponse). A Guard that paired without being given a key keeps this one.
  */
 @Serializable
 
@@ -38,7 +39,11 @@ data class PairResponse (
     val userId: kotlin.String,
 
     @SerialName(value = "deviceToken")
-    val deviceToken: kotlin.String
+    val deviceToken: kotlin.String,
+
+    /* The Server's public key (see HelloResponse). A Guard that paired without being given a key keeps this one. */
+    @SerialName(value = "serverKey")
+    val serverKey: kotlin.String? = null
 
 ) {
 

@@ -61,7 +61,7 @@ import me.sandstorm.ruthless.admin.ui.springIn
 
 /** What a Clear button is about to forget, so one confirm dialog serves all of them. */
 private enum class Clearing(val title: String, val text: String, val done: String, val failed: String) {
-    ServerUrl("Clear the Server URL?", "Pairing QR codes and the Add a Dock command need it, so they stop working until you save one again.", "Server URL cleared.", "Could not clear."),
+    ServerUrl("Clear the Server URLs?", "Pairing QR codes and the Add a Dock command need one, so they stop working until you save one again.", "Server URLs cleared.", "Could not clear."),
     QuickSignIn("Clear Quick sign in?", "Forgets the saved email and password. It stays switched on or off as it is.", "Quick sign in cleared.", "Could not clear it."),
     Wifi("Clear the Setup Wi-Fi?", "Forgets the network and its password. The Setup QR code then leaves the Wi-Fi to be joined by hand.", "Wi-Fi cleared.", "Could not clear it."),
 }
@@ -135,9 +135,9 @@ fun SettingsScreen(nav: AdminNav) {
                     ConnectedGroup {
                         row(onClick = { editing = Editing.ServerUrl }) {
                             ValueRow(
-                                "Server URL",
-                                value = data.serverUrl ?: "Not saved yet",
-                                supporting = "How tablets reach this Server. Pairing QR codes carry it, so use an address tablets can open, not localhost.",
+                                if (data.serverUrls.size > 1) "Server URLs" else "Server URL",
+                                value = data.serverUrls.joinToString("\n").ifEmpty { "Not saved yet" },
+                                supporting = "How tablets reach this Server, in the order they try. The first is the one pairing QR codes and Docks use, so use addresses tablets can open, not localhost.",
                             )
                         }
                         row(onClick = { editing = Editing.TimeZone }) {
@@ -279,7 +279,7 @@ fun SettingsScreen(nav: AdminNav) {
             }
 
             when (editing) {
-                Editing.ServerUrl -> ServerUrlDialog(data.serverUrl, app.session.serverUrl, { editing = null }, { editing = null; clearing = Clearing.ServerUrl }, { saved(it) })
+                Editing.ServerUrl -> ServerUrlDialog(data.serverUrls, app.session.serverUrl, { editing = null }, { editing = null; clearing = Clearing.ServerUrl }, { saved(it) })
                 Editing.TimeZone -> TimeZoneDialog(data.timeZone, { editing = null }, { saved(it) })
                 Editing.Heartbeat -> HeartbeatDialog(data.heartbeatMs, { editing = null }, { saved(it) })
                 Editing.QuickSignIn -> QuickSignInDialog(data.quick, { editing = null }, { editing = null; clearing = Clearing.QuickSignIn }, { saved(it) })
@@ -297,7 +297,7 @@ fun SettingsScreen(nav: AdminNav) {
                         scope.launch {
                             val failure = attempt(what.failed) {
                                 when (what) {
-                                    Clearing.ServerUrl -> client.saveServerUrl(null)
+                                    Clearing.ServerUrl -> client.saveServerUrls(emptyList())
                                     Clearing.QuickSignIn -> client.clearQuick()
                                     Clearing.Wifi -> client.clearWifi()
                                 }

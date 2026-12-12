@@ -3,8 +3,9 @@ import { authenticateDevice } from "@/lib/device-auth";
 import { json, parseBody, unauthorized } from "@/lib/http";
 import { ingestLogs } from "@/lib/logs";
 import { logUploadInput } from "@/lib/validate";
+import { signed } from "@/lib/signed";
 
-export async function POST(req: Request) {
+async function post(req: Request) {
   const db = getDb();
   const who = authenticateDevice(db, req);
   if (!who) return unauthorized();
@@ -16,3 +17,5 @@ export async function POST(req: Request) {
   }
   return json(result);
 }
+
+export const POST = signed(post);

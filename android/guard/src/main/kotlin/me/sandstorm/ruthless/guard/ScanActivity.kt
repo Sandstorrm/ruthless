@@ -91,7 +91,7 @@ class ScanActivity : ComponentActivity() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 try {
-                    ProvisionReceiver.provision(applicationContext, code.server, code.token, force = false)
+                    ProvisionReceiver.provision(applicationContext, code.server, code.token, force = false, servers = code.servers, key = code.key)
                 } catch (e: Exception) {
                     Log.w(TAG, "Pairing failed", e)
                     "FAILED: ${e.message ?: e.javaClass.simpleName}"

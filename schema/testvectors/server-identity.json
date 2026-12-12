@@ -1,0 +1,92 @@
+{
+  "description": "Checked by the Server (server-key.test.ts) and by the Guard's core tests. Each case's signature is over the UTF-8 bytes of the label and the lines joined with LF (see schema/IDENTITY.md). `valid` says whether the signature must verify for the label and lines given.",
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHo5PqVhx6lttCpHshDFh3/8F5rG36wZDTIXmozZuG1cGub9DuwAcp/mxIOk2q/9/OQH1MahwnrhuXUciL1xFSA==",
+  "cases": [
+    {
+      "name": "an answer with a body",
+      "label": "ruthless-v1",
+      "lines": [
+        "AAAAAAAAAAAAAAAAAAAAAA",
+        "200",
+        "{\"serverKey\":\"x\",\"version\":81}"
+      ],
+      "signature": "MEYCIQCpVVyaarVQimI82CYbU6CK+LYU4b7Mvzo1IPMHZ9nF4wIhAKpFP4y5kWdaBY8tFoEaq/NEUPt/JozCTfU1pqpx7OBW",
+      "valid": true
+    },
+    {
+      "name": "a 304 has an empty body",
+      "label": "ruthless-v1",
+      "lines": [
+        "bm9uY2UtMTIzNDU2Nzg5MA",
+        "304",
+        ""
+      ],
+      "signature": "MEQCICdxbUEIxtOza0xGrOAQ4jLR75YjQ43G7+Gj156e5kroAiBSmzHG25diX6+Ow2fuOkV+8f691fajEcHe1aeDriNHHA==",
+      "valid": true
+    },
+    {
+      "name": "an answer with non-ASCII text",
+      "label": "ruthless-v1",
+      "lines": [
+        "bm9uY2UtMTIzNDU2Nzg5MA",
+        "200",
+        "{\"name\":\"Zo\u00eb\u2019s tablet \ud83c\udf92\"}"
+      ],
+      "signature": "MEUCIDOHixexF/nHtcSEFeMJsBY/roOJq3xeSstEjkszPRV0AiEAy4O/JBsud+IkQGdjAW70pcNz348c424ljttISdE6gkE=",
+      "valid": true
+    },
+    {
+      "name": "a live frame",
+      "label": "ruthless-v1-live",
+      "lines": [
+        "bm9uY2UtMTIzNDU2Nzg5MA",
+        "{\"type\":\"command\",\"command\":{\"id\":\"c1\",\"type\":\"sync_policy\"}}"
+      ],
+      "signature": "MEQCIDt8otgJXpFG0C4C7G+dlYFOHq5mp5/rCEbtcnbbuT68AiBnu4mRuQH4cbVTdOjbhtkOe9RCPFiK5ULDKdIeLdMRwA==",
+      "valid": true
+    },
+    {
+      "name": "a body changed after signing",
+      "label": "ruthless-v1",
+      "lines": [
+        "bm9uY2UtMTIzNDU2Nzg5MA",
+        "200",
+        "{\"ok\":false}"
+      ],
+      "signature": "MEQCIAb3p7aBtPp4FVBc0VXJyx0tI82Mxb3wA0Tn95TMaDaSAiB1CMwOVqqE3WMQr5VgRhBbSnNvqNMNVv+WDAXPhrDo9g==",
+      "valid": false
+    },
+    {
+      "name": "another request's nonce",
+      "label": "ruthless-v1",
+      "lines": [
+        "QUFBQUFBQUFBQUFBQUFBQQ",
+        "200",
+        "{}"
+      ],
+      "signature": "MEYCIQC2JpthvlPonshXzz0PqgrqrYjc2spEnxyHKRQ6DTjCSgIhANaVq+nFL8pqyUn4O4Xhhg13RpEf2MGfUnx/mPROCPMT",
+      "valid": false
+    },
+    {
+      "name": "a status changed after signing",
+      "label": "ruthless-v1",
+      "lines": [
+        "bm9uY2UtMTIzNDU2Nzg5MA",
+        "401",
+        ""
+      ],
+      "signature": "MEUCIQDXjToAj/GcAuuXAYYhmTctasW6Fdz2tj+imfhln0X2hAIgOr5dALgNMQF5R9e9LFQLkkGXNmEyxAyLNZ8qhnodEg4=",
+      "valid": false
+    },
+    {
+      "name": "a live signature used as an answer",
+      "label": "ruthless-v1",
+      "lines": [
+        "bm9uY2UtMTIzNDU2Nzg5MA",
+        "{}"
+      ],
+      "signature": "MEQCIEWSmxkZFat0GreL1oLRGgInz3PZVHPZdO8dl5VmWgTgAiB/UCC2aowtSeRuncqSD/V3J8nqjJJIr9rdYKAM74Dayw==",
+      "valid": false
+    }
+  ]
+}

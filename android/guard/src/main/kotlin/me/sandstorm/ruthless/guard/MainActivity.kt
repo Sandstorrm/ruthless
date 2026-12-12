@@ -194,8 +194,10 @@ class MainActivity : ComponentActivity() {
     private fun UnlockedPanel(bundle: PolicyBundle?, tick: Long, onChanged: () -> Unit) {
         val blocks = bundle?.let { mergePolicy(it.shared, it.user).restrictions.blockInstalls } ?: false
         val left = if (overrideActive(store.installsOverrideUntil, store.installsOverrideBoot, tick, boot())) store.installsOverrideUntil - tick else 0
+        val addresses = remember(tick / 2_000) { store.pairing?.addresses.orEmpty() }
         UnlockedScreen(
-            UnlockedState(blocks, left, removalArmed && unlocked, removal),
+            UnlockedState(blocks, left, removalArmed && unlocked, removal, addresses),
+            onSaveAddresses = { text, done -> saveAddressList(text, done) },
             onTitleTap = { onTitleTap() },
             onRemoveClick = { if (unlocked && removalArmed) removal = RemovalUi.Confirm },
             onRemoveConfirm = { confirmRemoval() },
@@ -211,6 +213,23 @@ class MainActivity : ComponentActivity() {
                 onChanged()
             },
         )
+    }
+
+    /** Checks the new addresses in the box (the hello check against the pinned key) and keeps the list if they all pass. */
+    private fun saveAddressList(text: String, done: (AddressSaveResult) -> Unit) {
+        if (!unlocked) return done(AddressSaveResult.Refused("Locked."))
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val p = store.pairing ?: return@withContext AddressSaveResult.Refused("Not paired.")
+                saveAddresses(text, p.addresses) { GuardServers.check(this@MainActivity, it, p.serverKey) }
+            }
+            if (result is AddressSaveResult.Saved) {
+                // The pairing may have changed while the checks ran (a rotation): keep everything but the list.
+                store.pairing = store.pairing?.copy(serverUrl = result.urls.first(), serverUrls = result.urls)
+                GuardService.paired(this@MainActivity) // The live channel reconnects through the new list.
+            }
+            done(result)
+        }
     }
 
     @Composable

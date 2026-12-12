@@ -7,8 +7,9 @@ import { json, unauthorized } from "@/lib/http";
 import { buildBundle } from "@/lib/policies";
 import { dockUninstalls } from "@/lib/dock-uninstall";
 import { removalPending } from "@/lib/remove-device";
+import { signed } from "@/lib/signed";
 
-export async function GET(req: Request) {
+async function get(req: Request) {
   const db = getDb();
   const who = authenticateDevice(db, req);
   if (!who) return unauthorized();
@@ -26,3 +27,5 @@ export async function GET(req: Request) {
   }
   return json(bundle);
 }
+
+export const GET = signed(get);

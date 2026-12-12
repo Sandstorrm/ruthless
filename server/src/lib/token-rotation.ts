@@ -6,6 +6,7 @@ import type { Db } from "@/db";
 import { devices, tokens } from "@/db/schema";
 import type { Command } from "./commands";
 import { dockedTablets } from "./panel";
+import { serverTarget } from "./server-addresses";
 import { SERVER_URL_KEY, isLoopback } from "./server-url";
 import { getSetting } from "./settings";
 import { hashToken, newToken } from "./tokens";
@@ -57,7 +58,7 @@ export function rotateTokensDue(db: Db, dispatch: Dispatch, now = Date.now()): n
     const deviceToken = issueRotationToken(db, d.id, now);
     if (!deviceToken) continue;
     db.update(devices).set({ tokenRotatedAt: now }).where(eq(devices.id, d.id)).run();
-    if (dispatch(dockId, { type: "rotate_token", params: { serial: d.serial, serverUrl, deviceToken }, expiresAt: now + ROTATE_EXPIRY_MS })) queued++;
+    if (dispatch(dockId, { type: "rotate_token", params: { serial: d.serial, ...serverTarget(db, serverUrl), deviceToken }, expiresAt: now + ROTATE_EXPIRY_MS })) queued++;
   }
   return queued;
 }
@@ -90,7 +91,7 @@ export function claimDockedDevices(db: Db, dispatch: Dispatch, isLive: (deviceId
     if (!deviceToken) continue;
     lastClaimed.set(d.id, now);
     db.update(devices).set({ tokenRotatedAt: now }).where(eq(devices.id, d.id)).run();
-    if (dispatch(dockId, { type: "rotate_token", params: { serial: d.serial, serverUrl, deviceToken }, expiresAt: now + ROTATE_EXPIRY_MS })) queued++;
+    if (dispatch(dockId, { type: "rotate_token", params: { serial: d.serial, ...serverTarget(db, serverUrl), deviceToken }, expiresAt: now + ROTATE_EXPIRY_MS })) queued++;
   }
   return queued;
 }

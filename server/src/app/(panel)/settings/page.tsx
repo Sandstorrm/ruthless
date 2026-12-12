@@ -3,6 +3,7 @@ import { getGrantsCount } from "@/lib/grant-settings";
 import { getPlayStoreWhileDocked } from "@/lib/play-store-setting";
 import { getHeartbeatMs } from "@/lib/heartbeat";
 import { dockCards, readPrefs, requirePanel } from "@/lib/panel";
+import { getServerUrls } from "@/lib/server-addresses";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
 import { wifiState } from "@/lib/setup-wifi";
@@ -38,7 +39,7 @@ export default async function SettingsPage() {
       <AppearanceSettings initial={theme} />
       <DisplaySettings showDockNames={showDockNames} />
       <h2 id="server-url">Server</h2>
-      <ServerUrlSettings saved={getSetting(db, SERVER_URL_KEY)} />
+      <ServerUrlSettings saved={getServerUrls(db)} />
       <TimeZoneSettings saved={getTimeZone(db)} />
       <h2>Devices</h2>
       <HeartbeatSettings savedMs={getHeartbeatMs(db)} />

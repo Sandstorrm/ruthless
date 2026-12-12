@@ -21,7 +21,9 @@ To use another port, change the left number in `compose.yaml` (for example `"808
 
 ## Tell it where it lives
 
-Settings > Server > **Server URL** is the address the devices and Docks use to reach this Server, for example `http://192.168.1.10:5377`. Use the machine's fixed LAN address (give it a static lease on your router) or a domain name. It must not be `localhost`: a device would look at itself. Until it is set, the pairing QR codes and the Dock commands are not offered. Also set the **time zone** in the same place; the container runs in UTC, and docking deadlines are read in this zone.
+Settings > Server > **Server addresses** are the addresses the devices and Docks use to reach this Server, for example `http://192.168.1.10:5377`. Use the machine's fixed LAN address (give it a static lease on your router) or a domain name. It must not be `localhost`: a device would look at itself. Until one is set, the pairing QR codes and the Dock commands are not offered. The first address is the Server URL the Dock and the QR codes use. A tablet tries the addresses in order and uses the first that answers, so put the one on your home network first and a public `https://` address (see below) after it, and a tablet works at home and away.
+
+A tablet also checks that it is talking to *your* Server before it sends a token. The Server has a signing key; a tablet keeps the key from pairing and refuses anything not signed with it, so another machine that answers at the same address (a hotspot, a coffee shop network) cannot collect a token or change a tablet's rules. A plain `http://` address is safe from that, but its traffic is readable on the network it crosses; use `https://` for any address a tablet reaches over the internet. Back up the database, since the key lives in it: a Server with a new, empty database has a new key, and tablets paired to the old one will not trust it. Also set the **time zone** in the same place; the container runs in UTC, and docking deadlines are read in this zone.
 
 If you put a reverse proxy in front, it must pass WebSocket upgrades (`/v1/live`, `/v1/dock/live`).
 

@@ -79,18 +79,26 @@ export function readInstallParams(p: Record<string, unknown>): InstallGuardParam
   return { serial, apkUrl, apkSha256 };
 }
 
+/** The Server's other addresses and its public key, when the command has them (a Server from before the identity check sends neither). */
+function readIdentity(p: Record<string, unknown>): { serverUrls?: string[]; serverKey?: string } {
+  const urls = Array.isArray(p.serverUrls) ? p.serverUrls.filter((u): u is string => typeof u === "string" && /^https?:\/\/\S+$/.test(u)) : [];
+  const key = str(p.serverKey);
+  if (key && !/^[A-Za-z0-9+/]+=*$/.test(key)) throw new BadParams("serverKey is not a public key.");
+  return { ...(urls.length > 0 && { serverUrls: urls }), ...(key && { serverKey: key }) };
+}
+
 /** Checks the parameters of `pair_tablet`. */
 export function readPairParams(p: Record<string, unknown>): PairTabletParams {
   const serial = str(p.serial), serverUrl = str(p.serverUrl), pairingToken = str(p.pairingToken);
   if (!serial || !serverUrl || !pairingToken) throw new BadParams("pair_tablet needs serial, serverUrl and pairingToken.");
-  return { serial, serverUrl, pairingToken, force: p.force === true };
+  return { serial, serverUrl, ...readIdentity(p), pairingToken, force: p.force === true };
 }
 
 /** Checks the parameters of `rotate_token`. */
 export function readRotateParams(p: Record<string, unknown>): RotateTokenParams {
   const serial = str(p.serial), serverUrl = str(p.serverUrl), deviceToken = str(p.deviceToken);
   if (!serial || !serverUrl || !deviceToken) throw new BadParams("rotate_token needs serial, serverUrl and deviceToken.");
-  return { serial, serverUrl, deviceToken };
+  return { serial, serverUrl, ...readIdentity(p), deviceToken };
 }
 
 /** Checks the parameters of `uninstall_guard`. */
@@ -120,7 +128,7 @@ export function readUpdateParams(p: Record<string, unknown>): UpdateGuardAdbPara
 export function readSetupParams(p: Record<string, unknown>): SetupTabletParams {
   const pair = readPairParams(p);
   const install = readInstallParams(p);
-  return { ...install, serverUrl: pair.serverUrl, pairingToken: pair.pairingToken, ...(str(p.deviceName) && { deviceName: str(p.deviceName)! }) };
+  return { ...install, serverUrl: pair.serverUrl, ...(pair.serverUrls && { serverUrls: pair.serverUrls }), ...(pair.serverKey && { serverKey: pair.serverKey }), pairingToken: pair.pairingToken, ...(str(p.deviceName) && { deviceName: str(p.deviceName)! }) };
 }
 
 /** What `adb shell input text` can type: printable ASCII. */
