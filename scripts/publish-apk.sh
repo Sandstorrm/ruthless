@@ -53,7 +53,10 @@ echo "Build code $code, release $name, sha256 $sha"
 if [ "$dry" = 1 ]; then echo "Dry run: would publish $url"; exit 0; fi
 
 if git branch -r --contains HEAD | grep -q .; then :; else echo "HEAD is not pushed: push it first, the release tag points at it." >&2; exit 1; fi
-gh release create "$name" "$apk#ruthless-guard.apk" --target "$(git rev-parse HEAD)" --title "Ruthless $name" \
+# The asset is named after the file, not after a #label, and the pinned URL needs it to be ruthless-guard.apk.
+asset_dir=$(mktemp -d)
+cp "$apk" "$asset_dir/ruthless-guard.apk"
+gh release create "$name" "$asset_dir/ruthless-guard.apk" --target "$(git rev-parse HEAD)" --title "Ruthless $name" \
   --notes "Guard APK for build code $code (SHA-256 \`$sha\`). The Server image downloads this file; its hash is pinned in server/apk/guard.json." "${flags[@]}"
 
 printf '{\n  "code": %s,\n  "name": "%s",\n  "sha256": "%s",\n  "url": "%s"\n}\n' "$code" "$name" "$sha" "$url" > server/apk/guard.json
