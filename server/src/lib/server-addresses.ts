@@ -20,15 +20,16 @@ export function getServerUrls(db: Db): string[] {
   return one ? [one] : [];
 }
 
-/** Saves the list. The first address is also `server_url`, which the Dock and the older readers use. An empty list clears both. */
+/** Whether an address was ever saved. A list that was cleared counts too, so `adoptAddress` does not bring one back. */
+export function serverUrlsChosen(db: Db): boolean {
+  return getSetting(db, SERVER_URLS_KEY) !== undefined || getSetting(db, SERVER_URL_KEY) !== undefined;
+}
+
+/** Saves the list. The first address is also `server_url`, which the Dock and the older readers use. An empty list removes that and is kept as empty. */
 export function setServerUrls(db: Db, urls: string[]): void {
-  if (urls.length === 0) {
-    deleteSetting(db, SERVER_URL_KEY);
-    deleteSetting(db, SERVER_URLS_KEY);
-    return;
-  }
-  setSetting(db, SERVER_URL_KEY, urls[0]!);
   setSetting(db, SERVER_URLS_KEY, JSON.stringify(urls));
+  if (urls.length === 0) deleteSetting(db, SERVER_URL_KEY);
+  else setSetting(db, SERVER_URL_KEY, urls[0]!);
 }
 
 /** What a Dock hands a Guard besides a token: the first address (`serverUrl`), all of them and the Server's public key. */

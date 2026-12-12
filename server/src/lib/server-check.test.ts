@@ -2,7 +2,8 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/db";
-import { checkAddress } from "./server-check";
+import { getServerUrls, setServerUrls } from "./server-addresses";
+import { adoptAddress, checkAddress } from "./server-check";
 import { ANSWER_LABEL, serverPublicKey, signLines } from "./server-key";
 
 let db: Db;
@@ -55,5 +56,38 @@ describe("checkAddress", () => {
   it("gives up on an address that never answers", async () => {
     const stuck: typeof fetch = () => Promise.reject(new DOMException("timed out", "TimeoutError"));
     expect(await checkAddress(db, "http://192.0.2.1:5377", stuck)).toEqual({ result: "unreachable", reason: expect.stringMatching(/no answer within/) });
+  });
+});
+
+describe("adoptAddress", () => {
+  const LAN = "http://192.168.1.10:5377";
+  /** A fetch that reaches [to] when asked for the LAN address. */
+  const via = (to: string): typeof fetch => (input, init) => fetch(String(input).replace(LAN, to), init);
+
+  it("saves the address the panel is open on when it answers as this Server", async () => {
+    expect(await adoptAddress(db, LAN, via(await serve(hello(db))))).toBe(true);
+    expect(getServerUrls(db)).toEqual([LAN]);
+  });
+
+  it("saves nothing when another Server answers there", async () => {
+    expect(await adoptAddress(db, LAN, via(await serve(hello(openDb(":memory:")))))).toBe(false);
+    expect(getServerUrls(db)).toEqual([]);
+  });
+
+  it("never saves an address that only works on this machine", async () => {
+    expect(await adoptAddress(db, await serve(hello(db)))).toBe(false);
+    expect(getServerUrls(db)).toEqual([]);
+  });
+
+  it("leaves a saved address alone", async () => {
+    setServerUrls(db, ["https://ruthless.example.com"]);
+    expect(await adoptAddress(db, LAN, via(await serve(hello(db))))).toBe(false);
+    expect(getServerUrls(db)).toEqual(["https://ruthless.example.com"]);
+  });
+
+  it("does not bring back a list that was cleared", async () => {
+    setServerUrls(db, []);
+    expect(await adoptAddress(db, LAN, via(await serve(hello(db))))).toBe(false);
+    expect(getServerUrls(db)).toEqual([]);
   });
 });

@@ -94,7 +94,8 @@ input[role=switch]:active:not(:disabled) { background-size: 1.75rem 1.75rem; }
 /* Connected button group: the selected segment goes fully round while the others stay squarer. */
 .segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; }
 .segmented label { position: relative; display: inline-flex; }
-.segmented input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+/* Above the label's drawing: a pressed (scaled) span would otherwise take the release, and a click on the label alone picks nothing while text is selected. */
+.segmented input { position: absolute; z-index: 1; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .segmented span { display: inline-flex; align-items: center; gap: 0.4rem; height: 2.5rem; padding: 0 1.1rem; border-radius: var(--shape-sm); background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); font-weight: 600; font-size: 0.9375rem; transition: border-radius var(--t-spatial), background-color var(--t-effects), color var(--t-effects), transform var(--t-spatial); }
 .segmented label:first-child span { border-radius: 1.25rem var(--shape-sm) var(--shape-sm) 1.25rem; }
 .segmented label:last-child span { border-radius: var(--shape-sm) 1.25rem 1.25rem var(--shape-sm); }
@@ -235,9 +236,6 @@ a.chip.flagged { position: relative; z-index: 1; }
 .token code { font-size: 1.5rem; font-weight: 600; letter-spacing: 0.04em; }
 .token .card-actions { margin-top: 0.25rem; }
 .qr-panel { display: grid; justify-items: center; gap: 1rem; margin-bottom: 1rem; padding: 0.75rem 0.75rem 1.25rem; border-radius: var(--shape-xl); background: var(--md-surface-container-highest); }
-.qr-panel .segmented { display: flex; width: 100%; }
-.qr-panel .segmented label { flex: 1; }
-.qr-panel .segmented span { width: 100%; justify-content: center; }
 .qr { width: min(15rem, 100%); aspect-ratio: 1; padding: 0.5rem; border-radius: var(--shape-xl); background: var(--qr-tile); box-shadow: 0 2px 12px rgb(0 0 0 / 0.18); animation: enter 600ms var(--spring-spatial); }
 .qr svg { display: block; width: 100%; height: 100%; }
 /* The setup wizard code is long and dense, so it is drawn as large as the dialog allows. */
@@ -250,6 +248,23 @@ a.chip.flagged { position: relative; z-index: 1; }
 .qr-eyes { fill: var(--qr-eyes); }
 .qr-hint { margin: 0; padding: 0 0.75rem; max-width: 20rem; text-align: center; font-size: 0.875rem; line-height: 1.4; }
 .qr-hint.error { color: var(--deny); }
+/* The pairing dialog: how to pair as full-width tabs, the two Guard app codes side by side while there is room. */
+.pair-tabs { margin-bottom: 1rem; }
+.pair-tabs .segmented { display: flex; }
+.pair-tabs .segmented label { flex: 1 0 auto; }
+.pair-tabs .segmented span { width: 100%; justify-content: center; white-space: nowrap; }
+@media (max-width: 26rem) {
+  .pair-tabs .segmented span { padding: 0 0.5rem; font-size: 0.8125rem; }
+  .pair-tabs .segmented input:checked + span::before { display: none; }
+}
+.pair-empty { display: grid; justify-items: center; gap: 0.5rem; padding: 1.5rem 0.75rem 0.5rem; text-align: center; }
+.pair-empty p { max-width: 24rem; margin: 0; }
+.pair-add-dock { display: flex; justify-content: center; margin-top: 0.75rem; }
+.qr-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.5rem; }
+.qr-step { display: grid; grid-template-rows: auto 1fr; justify-items: center; align-items: end; gap: 0.75rem; margin: 0; padding: 1rem 0.75rem; border-radius: var(--shape-xl); background: var(--md-surface-container-highest); text-align: center; }
+.qr-step figcaption small { display: block; }
+/* A card that is the whole content of a dialog (Setup Wi-Fi on top of the pairing dialog) brings no surface of its own. */
+dialog > form.card { margin: 0; padding: 0; background: none; box-shadow: none; }
 .empty { display: grid; justify-items: center; gap: 0.5rem; padding: 3rem 1rem; text-align: center; color: var(--md-on-surface-variant); border-radius: var(--shape-xxl); background: var(--md-surface-container); margin-bottom: 1.5rem; }
 .empty .brand-mark { width: 5rem; height: 5rem; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .empty strong { color: var(--md-on-surface); font-size: 1.25rem; }
@@ -433,7 +448,7 @@ button.danger.solid { background: var(--deny); color: var(--md-surface); }
 .device:hover .device-icon { border-radius: var(--shape-md); }
 .device-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 0.5rem; }
 .device-kind { position: relative; display: grid; }
-.device-kind input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.device-kind input { position: absolute; z-index: 1; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .device-kind span { display: grid; justify-items: center; gap: 0.35rem; padding: 0.875rem 0.5rem; border-radius: var(--shape-xl); background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); font-weight: 600; font-size: 0.875rem; transition: border-radius var(--t-spatial), background-color var(--t-effects), transform var(--t-spatial); }
 .device-kind .icon { width: 2rem; height: 2rem; }
 .device-kind input:checked + span { background: var(--md-primary-container); color: var(--md-on-primary-container); border-radius: var(--shape-xxl); box-shadow: inset 0 0 0 2px var(--md-primary); }

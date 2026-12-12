@@ -17,7 +17,16 @@ interface Code {
 }
 
 /** Makes a one-time code and the two commands that carry it. The Dock that uses one shows up in the list and closes the dialog. */
-export function AddDock({ known, serverUrlSet, className = "secondary", label = "Add a Dock" }: { known: string[]; serverUrlSet: boolean; className?: string; label?: string }) {
+export function AddDock({ known, serverUrlSet, className = "secondary", label = "Add a Dock", hideButton, onPaired }: {
+  known: string[];
+  serverUrlSet: boolean;
+  className?: string;
+  label?: string;
+  /** Keeps the dialog mounted, and open if it is, without the button. */
+  hideButton?: boolean;
+  /** For use on top of another dialog: once the Dock has paired this one closes by itself, instead of offering to go Home. */
+  onPaired?: () => void;
+}) {
   const toast = useToast();
   const router = useRouter();
   const onHome = usePathname() === "/";
@@ -64,7 +73,11 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
       if (!added) return;
       clearInterval(timer);
       setCode(null);
-      setPaired(true);
+      if (onPaired) {
+        setOpen(false);
+        toast("Dock paired.");
+        onPaired();
+      } else setPaired(true);
       router.refresh();
     }, 2000);
     return () => { stopped = true; clearInterval(timer); };
@@ -78,7 +91,7 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
 
   return (
     <>
-      <button className={className} disabled={!serverUrlSet} title={serverUrlSet ? undefined : "Set the Server URL first"} onClick={start}><Icon name="plus" />{label}</button>
+      {!hideButton && <button type="button" className={className} disabled={!serverUrlSet} title={serverUrlSet ? undefined : "Set the Server URL first"} onClick={start}><Icon name="plus" />{label}</button>}
       <Modal open={open} title="Add a Dock" onClose={close} wide>
         {paired && (
           <>

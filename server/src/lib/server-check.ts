@@ -3,7 +3,9 @@
 // tablet on another network can (an address that only works from outside may fail here, behind the same router).
 import { randomBytes } from "node:crypto";
 import type { Db } from "@/db";
+import { serverUrlsChosen, setServerUrls } from "./server-addresses";
 import { ANSWER_LABEL, serverPublicKey, verifyLines } from "./server-key";
+import { isLoopback } from "./server-url";
 
 export type AddressCheck =
   | { result: "ok"; ms: number }
@@ -44,4 +46,16 @@ export async function checkAddress(db: Db, url: string, fetchFn: typeof fetch = 
   } catch (e) {
     return { result: "unreachable", reason: reasonOf(e) };
   }
+}
+
+/**
+ * Saves [url], the address the panel was opened on, as the first Server URL, so a new Server needs no visit to Settings.
+ * Only while none was ever chosen, never one that only works on this machine, and only if it answers as this Server.
+ */
+export async function adoptAddress(db: Db, url: string, fetchFn: typeof fetch = fetch): Promise<boolean> {
+  if (serverUrlsChosen(db) || isLoopback(url)) return false;
+  if ((await checkAddress(db, url, fetchFn)).result !== "ok") return false;
+  if (serverUrlsChosen(db)) return false; // Saved by hand while the check ran.
+  setServerUrls(db, [url]);
+  return true;
 }

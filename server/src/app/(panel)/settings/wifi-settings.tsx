@@ -18,9 +18,9 @@ const PROBLEMS: Record<string, string> = {
 /**
  * The Wi-Fi the setup wizard QR code joins before it downloads the Guard. Optional: without it the wizard asks for a
  * network by hand. The password is part of the QR code, so it is kept as it is (like the Quick sign in password) and
- * never shown again after saving. `id="setup-wifi"` is what the pairing dialog's Setup view links to.
+ * never shown again after saving. The pairing dialog's Factory setup tab opens this in a dialog of its own, with [onClose].
  */
-export function WifiSettings({ saved }: { saved: WifiState }) {
+export function WifiSettings({ saved, onClose, onSaved }: { saved: WifiState; onClose?: () => void; onSaved?: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const [ssid, setSsid] = useState(saved.ssid ?? "");
@@ -54,6 +54,7 @@ export function WifiSettings({ saved }: { saved: WifiState }) {
     setMessage("");
     toast("Wi-Fi saved.");
     router.refresh();
+    onSaved?.();
   }
 
   async function clear() {
@@ -75,7 +76,7 @@ export function WifiSettings({ saved }: { saved: WifiState }) {
       <div className="setting">
         <div>
           <strong>Setup Wi-Fi</strong>
-          <small>The network a factory reset tablet joins when you scan the Setup QR code in the pairing dialog, so it can download the Guard. Optional: without it the tablet asks for a network by hand. The password goes into the QR code, so only show that code to people you would give the password to.</small>
+          <small>The network a factory reset tablet joins when you scan the Factory setup QR code in the pairing dialog, so it can download the Guard. Optional: without it the tablet asks for a network by hand. The password goes into the QR code, so only show that code to people you would give the password to.</small>
         </div>
       </div>
       <label className="field">
@@ -104,6 +105,7 @@ export function WifiSettings({ saved }: { saved: WifiState }) {
       </small>
       {message && <small className="error" role="alert">{message}</small>}
       <div className="card-actions">
+        {onClose && <button type="button" className="link" onClick={onClose}>Cancel</button>}
         <span className="grow" />
         {has && <button type="button" className="secondary" disabled={busy} onClick={clear}>Clear</button>}
         <button type="submit" disabled={busy || !changed}>{busy && <span className="loader" />}Save</button>
