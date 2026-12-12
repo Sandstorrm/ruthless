@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -53,6 +54,65 @@ describe("dock scripts", () => {
     const r = spawnSync("sh", [script, "CODE"], { cwd: dir, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8" });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("does not match the checksum");
+  });
+
+  describe("without a Node of the system", () => {
+    // A PATH with only the basic tools (no node), and a fake curl that serves what nodejs.org would.
+    const os = { Linux: "linux", Darwin: "darwin" }[spawnSync("uname", ["-s"], { encoding: "utf8" }).stdout.trim() as "Linux" | "Darwin"];
+    const cpu = { x86_64: "x64", arm64: "arm64", aarch64: "arm64" }[spawnSync("uname", ["-m"], { encoding: "utf8" }).stdout.trim() as "x86_64"];
+    const name = `node-v22.99.0-${os}-${cpu}`;
+
+    function setup(opts: { badNodeSum?: boolean } = {}) {
+      const dir = tmp();
+      const bin = join(dir, "bin");
+      const serve = join(dir, "serve");
+      mkdirSync(bin);
+      mkdirSync(join(serve, name, "bin"), { recursive: true });
+      for (const tool of ["uname", "grep", "head", "cut", "tar", "gzip", "mkdir", "rm", "mv", "ls", "cat", "basename", "cp", "sha256sum", "shasum", "sed", "tr"]) {
+        const found = spawnSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
+        if (found) symlinkSync(found, join(bin, tool));
+      }
+      writeFileSync(join(serve, name, "bin", "node"), '#!/bin/sh\nif [ "$1" = "-p" ]; then echo 22; else echo "RAN $*"; fi\n', { mode: 0o755 });
+      spawnSync("tar", ["-czf", join(serve, `${name}.tar.gz`), "-C", serve, name]);
+      const tarSum = opts.badNodeSum ? "0".repeat(64) : createHash("sha256").update(readFileSync(join(serve, `${name}.tar.gz`))).digest("hex");
+      writeFileSync(join(serve, "SHASUMS256.txt"), `${"1".repeat(64)}  ${name}.tar.xz\n${tarSum}  ${name}.tar.gz\n${"2".repeat(64)}  node-v22.99.0-linux-s390x.tar.gz\n`);
+      const bundle = "console.log(1)\n";
+      writeFileSync(join(serve, "dock.mjs"), bundle);
+      writeFileSync(join(bin, "curl"), `#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -o) out="$2" ;; http*) url="$1" ;; esac; shift; done\necho "$url" >> ${join(dir, "curl.log")}\ncp "${serve}/$(basename "$url")" "$out"\n`, { mode: 0o755 });
+      const script = join(dir, "run.sh");
+      writeFileSync(script, dockScript("run", "http://s/v1", sha256Hex(bundle)));
+      const run = () => spawnSync("/bin/sh", [script, "CODE"], { cwd: dir, env: { ...process.env, PATH: bin, HOME: dir }, encoding: "utf8" });
+      return { dir, run, log: () => (existsSync(join(dir, "curl.log")) ? readFileSync(join(dir, "curl.log"), "utf8") : "") };
+    }
+
+    it("downloads Node into the Dock's folder, checks it and runs the Dock with it", () => {
+      const t = setup();
+      const r = t.run();
+      expect(r.stderr).toBe("");
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain("nothing is installed on this system");
+      expect(r.stdout).toMatch(/RAN \S*ruthless-dock\/dock\.mjs --data \S*ruthless-dock --server http:\/\/s\/v1 --code CODE/);
+      expect(existsSync(join(t.dir, "ruthless-dock", "node", "bin", "node"))).toBe(true);
+      expect(existsSync(join(t.dir, "ruthless-dock", "node.download"))).toBe(false);
+      expect(t.log()).toContain("https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt");
+    });
+
+    it("reuses the Node it downloaded before", () => {
+      const t = setup();
+      t.run();
+      const before = t.log().split("\n").filter((l) => l.includes("nodejs.org")).length;
+      expect(t.run().status).toBe(0);
+      expect(t.log().split("\n").filter((l) => l.includes("nodejs.org")).length).toBe(before);
+    });
+
+    it("refuses a Node download that does not match the checksum", () => {
+      const t = setup({ badNodeSum: true });
+      const r = t.run();
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("does not match the checksum nodejs.org gave");
+      expect(existsSync(join(t.dir, "ruthless-dock", "node"))).toBe(false);
+      expect(existsSync(join(t.dir, "ruthless-dock", "dock.mjs"))).toBe(false);
+    });
   });
 
   it("the panel command checks the script before running it", () => {

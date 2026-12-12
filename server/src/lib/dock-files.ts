@@ -79,26 +79,54 @@ say() { printf '%s\\n' "$*"; }
 die() { printf 'Ruthless Dock: %s\\n' "$*" >&2; exit 1; }
 
 node_major() {
-  if command -v node >/dev/null 2>&1; then node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; else echo 0; fi
+  if [ -x "$1" ]; then "$1" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; else echo 0; fi
 }
 
+# Uses a Node of the system if it is new enough. If not, downloads the official build into the Dock's own folder
+# (nothing is installed on the system), checked against the checksums nodejs.org publishes.
 ensure_node() {
-  [ "$(node_major)" -ge "$MIN_NODE" ] && return 0
-  say "The Dock needs Node.js $MIN_NODE or newer. Trying to install it with this system's package manager..."
-  SUDO=""
-  if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then SUDO="sudo"; fi
-  if command -v apt-get >/dev/null 2>&1; then
-    $SUDO apt-get update || true
-    $SUDO apt-get install -y nodejs npm || true
-  elif command -v dnf >/dev/null 2>&1; then
-    $SUDO dnf install -y nodejs || true
-  elif command -v pacman >/dev/null 2>&1; then
-    $SUDO pacman -S --noconfirm nodejs npm || true
-  elif command -v brew >/dev/null 2>&1; then
-    brew install node || true
+  NODE_BIN="$(command -v node 2>/dev/null || true)"
+  [ -n "$NODE_BIN" ] && [ "$(node_major "$NODE_BIN")" -ge "$MIN_NODE" ] && return 0
+  NODE_BIN="$DIR/node/bin/node"
+  [ "$(node_major "$NODE_BIN")" -ge "$MIN_NODE" ] && return 0
+
+  case "$(uname -s)" in
+    Linux) os=linux ;;
+    Darwin) os=darwin ;;
+    *) die "Node.js $MIN_NODE or newer is needed, and there is no download for $(uname -s). Install it from https://nodejs.org/, then run this command again." ;;
+  esac
+  case "$(uname -m)" in
+    x86_64|amd64) cpu=x64 ;;
+    aarch64|arm64) cpu=arm64 ;;
+    armv7l) cpu=armv7l ;;
+    *) die "Node.js $MIN_NODE or newer is needed, and there is no download for $(uname -m). Install it from https://nodejs.org/, then run this command again." ;;
+  esac
+  if [ "$os" = "linux" ] && { ls /lib/ld-musl-* /usr/lib/ld-musl-* >/dev/null 2>&1; }; then
+    die "Node.js $MIN_NODE or newer is needed. This system uses musl, which the official download does not cover. Install nodejs with the system's package manager, then run this command again."
   fi
-  if [ "$(node_major)" -lt "$MIN_NODE" ]; then
-    die "Node.js $MIN_NODE or newer is needed and could not be installed here. Install it from https://nodejs.org/ (or your system's package manager), then run this command again."
+
+  base="https://nodejs.org/dist/latest-v$MIN_NODE.x"
+  say "The Dock needs Node.js $MIN_NODE or newer. Downloading it into $DIR/node (about 40 MB), nothing is installed on this system..."
+  mkdir -p "$DIR"
+  tmp="$DIR/node.download"
+  rm -rf "$tmp"
+  mkdir -p "$tmp"
+  fetch "$base/SHASUMS256.txt" "$tmp/SHASUMS256.txt" || { rm -rf "$tmp"; die "Could not download the Node.js checksums from $base."; }
+  file="$(grep -E "  node-v[0-9.]+-$os-$cpu\\.tar\\.gz\$" "$tmp/SHASUMS256.txt" | head -n 1 | cut -d' ' -f3)"
+  [ -n "$file" ] || { rm -rf "$tmp"; die "Node.js has no download for $os $cpu."; }
+  want="$(grep -F "  $file" "$tmp/SHASUMS256.txt" | head -n 1 | cut -d' ' -f1)"
+  fetch "$base/$file" "$tmp/node.tar.gz" || { rm -rf "$tmp"; die "Could not download $file from $base."; }
+  if [ "$(sha_of "$tmp/node.tar.gz")" != "$want" ]; then
+    rm -rf "$tmp"
+    die "The Node.js download does not match the checksum nodejs.org gave. Nothing was run."
+  fi
+  mkdir "$tmp/node"
+  tar -xzf "$tmp/node.tar.gz" -C "$tmp/node" --strip-components=1 || { rm -rf "$tmp"; die "Could not unpack $file."; }
+  rm -rf "$DIR/node"
+  mv "$tmp/node" "$DIR/node"
+  rm -rf "$tmp"
+  if [ "$(node_major "$NODE_BIN")" -lt "$MIN_NODE" ]; then
+    die "The Node.js download does not run on this system. Install Node.js $MIN_NODE or newer from https://nodejs.org/, then run this command again."
   fi
 }
 
@@ -119,9 +147,9 @@ DIR="\${XDG_DATA_HOME:-$HOME/.local/share}/ruthless-dock"
 ` : `
 DIR="$PWD/ruthless-dock"
 `}
+mkdir -p "$DIR"
 ensure_node
 
-mkdir -p "$DIR"
 fetch "$SERVER/v1/dock/dock.mjs" "$DIR/dock.mjs.download"
 if [ "$(sha_of "$DIR/dock.mjs.download")" != "$BUNDLE_SHA256" ]; then
   rm -f "$DIR/dock.mjs.download"
@@ -132,12 +160,11 @@ mv "$DIR/dock.mjs.download" "$DIR/dock.mjs"
 set -- --data "$DIR" --server "$SERVER"
 if [ -n "$CODE" ]; then set -- "$@" --code "$CODE"; fi
 ${install ? `
-NODE_BIN="$(command -v node)"
 "$NODE_BIN" "$DIR/dock.mjs" "$@" --pair-only
 
 "$NODE_BIN" "$DIR/dock.mjs" --data "$DIR" --install
 ` : `
-exec node "$DIR/dock.mjs" "$@"
+exec "$NODE_BIN" "$DIR/dock.mjs" "$@"
 `}`;
 }
 
