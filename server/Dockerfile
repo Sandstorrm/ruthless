@@ -46,7 +46,10 @@ COPY --from=dock --chown=node:node /repo/dock/dist/dock.mjs ./dock/dock.mjs
 # The SQLite file lives here. Mount the persistent volume at /data.
 RUN mkdir /data && chown node:node /data
 VOLUME /data
-USER node
+# Starts as root to make /data writable by node, then drops to node (see the script).
+COPY server/docker-entrypoint.sh /usr/local/bin/ruthless-entrypoint
+RUN chmod 755 /usr/local/bin/ruthless-entrypoint
+ENTRYPOINT ["ruthless-entrypoint"]
 EXPOSE 5377
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"

@@ -15,6 +15,8 @@ docker compose logs ruthless
 
 The log has a line like `No admin password set. Open /setup and enter this one-time setup code: XXXX-XXXX`. Open `http://<the machine's address>:5377/setup`, enter the code and choose the admin password. The setup page then switches itself off for good.
 
+The data lives in a Docker volume. A folder on the host works too (`- ./data:/data`); the container makes it writable for the Server when it starts, so it doesn't need `chown`.
+
 To use another port, change the left number in `compose.yaml` (for example `"8080:5377"`) or in the `-p` option of `docker run`. The right number stays 5377.
 
 ## Tell it where it lives
