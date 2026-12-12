@@ -81,6 +81,8 @@ Add `RUTHLESS_ADMIN_RESET` with any new value under the service in `compose.yaml
 
 ## Other settings
 
+`PORT` (default 5377) is the port the Server listens on inside the container. Changing it is rarely needed, since only the left number of the mapping decides what you type in the browser; if you do, change both numbers of the mapping to match.
+
 `RUTHLESS_LOG_RETENTION_DAYS` (default 90) is how long log entries are kept. Tamper entries are kept for 365 days or this, whichever is longer. Set it the same way, under `environment:`.
 
 ## Tags
