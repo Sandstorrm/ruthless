@@ -24,7 +24,8 @@ export interface Theme {
   neutral?: "source";
 }
 
-export const DEFAULT_THEME: Theme = { mode: "system", seed: "#6750a4", style: "expressive" };
+/** What a browser with no saved theme gets: the "Default" swatch below. */
+export const DEFAULT_THEME: Theme = { mode: "system", seed: "#4c9a2a", style: "expressive", neutral: "source" };
 
 export const PRESET_SEEDS: readonly { name: string; seed: string; neutral?: "source" }[] = [
   { name: "Default", seed: "#4c9a2a", neutral: "source" },
@@ -42,11 +43,12 @@ export const PRESET_SEEDS: readonly { name: string; seed: string; neutral?: "sou
 export function parseTheme(raw: string | undefined): Theme {
   try {
     const v = JSON.parse(raw ?? "") as Partial<Theme>;
+    const seed = typeof v.seed === "string" && /^#[0-9a-f]{6}$/i.test(v.seed) ? v.seed.toLowerCase() : undefined;
     return {
       mode: MODES.includes(v.mode as Mode) ? (v.mode as Mode) : DEFAULT_THEME.mode,
-      seed: typeof v.seed === "string" && /^#[0-9a-f]{6}$/i.test(v.seed) ? v.seed.toLowerCase() : DEFAULT_THEME.seed,
       style: v.style && v.style in STYLES ? v.style : DEFAULT_THEME.style,
-      ...(v.neutral === "source" && { neutral: "source" as const }),
+      // The seed and its surface hue are one choice: without a usable seed, both come from the default.
+      ...(seed ? { seed, ...(v.neutral === "source" && { neutral: "source" as const }) } : { seed: DEFAULT_THEME.seed, neutral: DEFAULT_THEME.neutral }),
     };
   } catch {
     return DEFAULT_THEME;
