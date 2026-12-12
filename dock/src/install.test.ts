@@ -29,7 +29,7 @@ describe("unitFile", () => {
   it("runs the bundle as the user, without the interface, and not again once revoked", () => {
     const u = unitFile({ node: "/usr/bin/node", bundle: "/h/d/dock.mjs", dir: "/h/d", user: "dock" });
     expect(u).toContain("User=dock");
-    expect(u).toContain('ExecStart="/usr/bin/node" "/h/d/dock.mjs" --data "/h/d" --no-tui');
+    expect(u).toContain('ExecStart="/usr/bin/node" "/h/d/dock.mjs" run --data "/h/d" --no-tui');
     expect(u).toContain("RestartPreventExitStatus=3");
     expect(u).toContain("Environment=RUTHLESS_DOCK_SERVICE=1");
     expect(u).toContain("WantedBy=multi-user.target");
@@ -48,8 +48,8 @@ describe("the uninstaller", () => {
   });
 
   it("only deletes named files in the Dock's folder, and not through a symlink", () => {
-    expect(script).toContain("for f in dock.json dock.json.tmp acks.json acks.json.tmp dock.log dock.mjs dock.mjs.bak dock.new.mjs;");
-    expect(script).toContain("for d in adb-home apk platform-tools;");
+    expect(script).toContain("for f in dock.json dock.json.tmp acks.json acks.json.tmp dock.log dock.mjs dock.mjs.bak dock.new.mjs status.json status.json.tmp launcher;");
+    expect(script).toContain("for d in adb-home apk platform-tools node node.download;");
     expect(script).toContain('[ ! -L "$DIR" ]');
     expect(script).not.toMatch(/rm -rf "\$DIR"/);
   });
@@ -106,7 +106,7 @@ describe("the uninstaller", () => {
 });
 
 describe("installService", () => {
-  const base = (over: Parameters<typeof installService>[0]) => ({ platform: "linux" as const, user: "dock", node: "/usr/bin/node", say: () => {}, ...over });
+  const base = (over: Parameters<typeof installService>[0]) => ({ platform: "linux" as const, user: "dock", node: "/usr/bin/node", say: () => {}, link: () => null, ...over });
 
   it("copies the Dock with its pairing and key, writes the unit, enables it, stops the preview, then starts the service", async () => {
     const from = preview();
@@ -148,7 +148,33 @@ describe("installService", () => {
     const target = join(tmp(), "inst");
     let unit = "";
     await installService(base({ dataDir: from, bundle: join(from, "dock.mjs"), target, isRoot: true, exec: (_c, a, input) => { if (input && a[0] === SERVICE_FILE) unit = input; } }));
-    expect(unit).toContain(`"${join(target, "dock.mjs")}" --data "${target}"`);
+    expect(unit).toContain(`"${join(target, "dock.mjs")}" run --data "${target}"`);
+  });
+
+  it("makes the dock command for the installed folder, and gives the service its own copy of a Node the Dock downloaded", async () => {
+    const from = preview();
+    mkdirSync(join(from, "node", "bin"), { recursive: true });
+    writeFileSync(join(from, "node", "bin", "node"), "#!/bin/sh\n");
+    const target = join(tmp(), "inst");
+    let unit = "";
+    const linked: Array<{ dataDir: string; node: string; bundle: string }> = [];
+    await installService(base({
+      dataDir: from, bundle: join(from, "dock.mjs"), target, isRoot: true, node: join(from, "node", "bin", "node"),
+      link: (o) => { linked.push({ dataDir: o.dataDir, node: o.node, bundle: o.bundle }); return null; },
+      exec: (_c, a, input) => { if (input && a[0] === SERVICE_FILE) unit = input; },
+    }));
+    expect(existsSync(join(target, "node", "bin", "node"))).toBe(true);
+    expect(unit).toContain(`ExecStart="${join(target, "node", "bin", "node")}"`);
+    expect(linked).toEqual([{ dataDir: target, node: join(target, "node", "bin", "node"), bundle: join(target, "dock.mjs") }]);
+  });
+
+  it("leaves a Node of the system where it is", async () => {
+    const from = preview();
+    const target = join(tmp(), "inst");
+    let unit = "";
+    await installService(base({ dataDir: from, bundle: join(from, "dock.mjs"), target, isRoot: true, exec: (_c, a, input) => { if (input && a[0] === SERVICE_FILE) unit = input; } }));
+    expect(unit).toContain('ExecStart="/usr/bin/node"');
+    expect(existsSync(join(target, "node"))).toBe(false);
   });
 
   it("refuses off Linux, and when a command fails it stops before starting anything", async () => {

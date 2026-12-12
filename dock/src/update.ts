@@ -6,17 +6,17 @@ import { dirname, join } from "node:path";
 import type { UpdateDockParams } from "./api";
 
 /**
- * True when this process is a systemd service, which is what will start the new version after it exits. The unit `--install`
+ * True when this process is a systemd service, which is what will start the new version after it exits. The unit `dock install`
  * writes says so (`RUTHLESS_DOCK_SERVICE=1`). For a unit from before that, systemd itself must be the parent (pid 1) and have
  * given it a journal; a `nohup` in a terminal has the shell as parent, and merely living in a systemd session does not count.
  */
 export const runsAsService = (env: NodeJS.ProcessEnv = process.env, ppid: number = process.ppid): boolean =>
   env.RUTHLESS_DOCK_SERVICE === "1" || (!!env.INVOCATION_ID && !!env.JOURNAL_STREAM && ppid === 1);
 
-/** Runs a bundle with `--version` and returns what it printed. A file that does not start fails here, before it replaces anything. */
+/** Runs a bundle with `version` and returns what it printed. A file that does not start fails here, before it replaces anything. */
 export const runVersion = (file: string): Promise<string> =>
   new Promise((resolve, reject) => {
-    execFile(process.execPath, [file, "--version"], { timeout: 15_000 }, (err, stdout) => (err ? reject(new Error(`The new Dock does not start: ${err.message.split("\n")[0]}`)) : resolve(stdout.trim())));
+    execFile(process.execPath, [file, "version"], { timeout: 15_000 }, (err, stdout) => (err ? reject(new Error(`The new Dock does not start: ${err.message.split("\n")[0]}`)) : resolve(stdout.trim())));
   });
 
 export interface UpdateOptions {
@@ -42,7 +42,7 @@ const MAX_BYTES = 20_000_000;
 export async function updateDock(o: UpdateOptions): Promise<string> {
   const { params } = o;
   if (params.version <= o.current) return `Already on version ${o.current}.`;
-  if (!o.service) throw new Error("This Dock is running in a terminal, not as a service, so it cannot restart itself. Stop it and run the Dock command from Settings > Docks again.");
+  if (!o.service) throw new Error("This Dock is running in a terminal, not as a service, so it cannot restart itself. Stop it and run the Dock command from Settings > Docks again, or install it with dock install.");
   const staged = join(dirname(o.bundle), "dock.new.mjs");
   try {
     const res = await (o.fetchFn ?? fetch)(`${o.serverUrl}/v1/dock/dock.mjs`, { signal: AbortSignal.timeout(60_000) });

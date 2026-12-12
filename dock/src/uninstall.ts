@@ -1,8 +1,9 @@
-// Removing the Dock from the computer it runs on (`uninstall_dock`, and the root-owned uninstaller that `--install` writes).
+// Removing the Dock from the computer it runs on (`uninstall_dock`, and the root-owned uninstaller that `dock install` writes).
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, rmSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import { DOCK_DIRS, DOCK_FILES, UNINSTALL_SCRIPT } from "./install";
+import { unlinkLauncher } from "./launcher";
 
 /** How a command is run; rejects when it exits with an error. Tests replace it. */
 export type RunCommand = (cmd: string, args: string[]) => Promise<void>;
@@ -26,11 +27,11 @@ const serviceArgs = (o: UninstallOptions): [string, string[]] => (asRoot(o) ? [U
 
 /**
  * Whether this Dock can remove itself, checked before it says it will. Throws, for the panel, with what to do when it cannot:
- * a Dock installed before this existed has no uninstaller and no permission to run it, and gets both from one `--install`.
+ * a Dock installed before this existed has no uninstaller and no permission to run it, and gets both from one `dock install`.
  */
 export async function checkUninstall(o: UninstallOptions): Promise<void> {
   if (!o.service) return; // A preview only has its own files to delete.
-  const missing = "This Dock was installed before it could remove itself. On its computer run the Dock's --install once (it asks for sudo), then remove it again, or run: sudo ruthless-dock-uninstall";
+  const missing = "This Dock was installed before it could remove itself. On its computer run `dock install` once (it asks for sudo), then remove it again, or run: sudo ruthless-dock-uninstall";
   if (!(o.scriptExists ?? (() => existsSync(UNINSTALL_SCRIPT)))()) throw new Error(missing);
   if (asRoot(o)) return;
   try {
@@ -42,6 +43,7 @@ export async function checkUninstall(o: UninstallOptions): Promise<void> {
 
 /** Deletes the Dock's own files from its data folder, then the folder if nothing else is in it. */
 export function deleteDockFiles(dataDir: string): void {
+  unlinkLauncher(dataDir); // Before the file that says where it is goes.
   for (const f of DOCK_FILES) rmSync(join(dataDir, f), { force: true });
   for (const d of DOCK_DIRS) rmSync(join(dataDir, d), { recursive: true, force: true });
   try {

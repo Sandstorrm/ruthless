@@ -305,7 +305,8 @@ paths:
         A POSIX shell script with the Server URL and the bundle's SHA-256 written into it. It checks for Node.js 22 or
         newer (downloading the official build into `./ruthless-dock/node/`, checked against nodejs.org's checksums, if it is missing;
         nothing is installed on the system), downloads the bundle into `./ruthless-dock/`,
-        checks the hash and runs it in preview mode, pairing with the code given as its first argument.
+        checks the hash, adds a `dock` command (`ruthless-dock` if `dock` is taken) to the user's PATH folder and runs `dock run`
+        in preview mode, pairing with the code given as its first argument.
       security: []
       responses:
         "200": { description: The script (text/x-shellscript). }

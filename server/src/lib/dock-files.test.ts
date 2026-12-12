@@ -39,7 +39,9 @@ describe("dock scripts", () => {
   it("run uses a folder beside you; install needs systemd", () => {
     expect(dockScript("run", "http://s", sha)).toContain('DIR="$PWD/ruthless-dock"');
     expect(dockScript("run", "http://s", sha)).not.toContain("systemctl");
-    expect(dockScript("install", "http://s", sha)).toContain('--data "$DIR" --install');
+    expect(dockScript("run", "http://s", sha)).toContain('dock.mjs" run "$@"');
+    expect(dockScript("run", "http://s", sha)).not.toContain("--install");
+    expect(dockScript("install", "http://s", sha)).toContain('dock.mjs" install "$@"');
     expect(dockScript("install", "http://s", sha)).not.toContain("systemctl enable"); // The Dock writes its own unit.
   });
 
@@ -91,7 +93,8 @@ describe("dock scripts", () => {
       expect(r.stderr).toBe("");
       expect(r.status).toBe(0);
       expect(r.stdout).toContain("nothing is installed on this system");
-      expect(r.stdout).toMatch(/RAN \S*ruthless-dock\/dock\.mjs --data \S*ruthless-dock --server http:\/\/s\/v1 --code CODE/);
+      expect(r.stdout).toMatch(/RAN \S*ruthless-dock\/dock\.mjs run --data \S*ruthless-dock --server http:\/\/s\/v1 --code CODE/);
+      expect(r.stdout).toMatch(/RAN \S*ruthless-dock\/dock\.mjs link --data \S*ruthless-dock/); // The dock command is made before the Dock starts.
       expect(existsSync(join(t.dir, "ruthless-dock", "node", "bin", "node"))).toBe(true);
       expect(existsSync(join(t.dir, "ruthless-dock", "node.download"))).toBe(false);
       expect(t.log()).toContain("https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt");

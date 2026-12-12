@@ -2,8 +2,9 @@
 // user, enabled for boot. The panel's install command ends here, and so does the terminal interface's "i".
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, realpathSync } from "node:fs";
+import { linkLauncher } from "./launcher";
 import { homedir, userInfo } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 
 export const SERVICE_NAME = "ruthless-dock";
 export const SERVICE_FILE = `/etc/systemd/system/${SERVICE_NAME}.service`;
@@ -13,11 +14,13 @@ export const UNINSTALL_SCRIPT = "/usr/local/sbin/ruthless-dock-uninstall";
 export const SUDOERS_FILE = `/etc/sudoers.d/${SERVICE_NAME}`;
 
 /** What the Dock keeps in its data folder, by name. The uninstallers delete these and nothing else in the folder. */
-export const DOCK_FILES = ["dock.json", "dock.json.tmp", "acks.json", "acks.json.tmp", "dock.log", "dock.mjs", "dock.mjs.bak", "dock.new.mjs"];
-export const DOCK_DIRS = ["adb-home", "apk", "platform-tools"];
+export const DOCK_FILES = ["dock.json", "dock.json.tmp", "acks.json", "acks.json.tmp", "dock.log", "dock.mjs", "dock.mjs.bak", "dock.new.mjs", "status.json", "status.json.tmp", "launcher"];
+export const DOCK_DIRS = ["adb-home", "apk", "platform-tools", "node", "node.download"];
 
 /** For putting a value inside single quotes in `sh`. */
 const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
+
+const resolveReal = (p: string) => { try { return realpathSync(p); } catch { return resolve(p); } };
 
 /** Where an installed Dock lives. */
 export const installDir = () => join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "ruthless-dock");
@@ -29,7 +32,7 @@ export const installDir = () => join(process.env.XDG_DATA_HOME || join(homedir()
  */
 export function uninstallScript(dir: string): string {
   return `#!/bin/sh
-# Removes the Ruthless Dock from this computer. Written by \`dock.mjs --install\`; only root can change it.
+# Removes the Ruthless Dock from this computer. Written by \`dock install\`; only root can change it.
 #   sudo ruthless-dock-uninstall                  removes the service and the Dock's files
 #   sudo ruthless-dock-uninstall --service-only   removes the service only (the Dock runs this when the panel removes it)
 set -u
@@ -63,7 +66,7 @@ Wants=network-online.target
 
 [Service]
 User=${opts.user}
-ExecStart="${opts.node}" "${opts.bundle}" --data "${opts.dir}" --no-tui
+ExecStart="${opts.node}" "${opts.bundle}" run --data "${opts.dir}" --no-tui
 Environment=RUTHLESS_DOCK_SERVICE=1
 Restart=always
 RestartSec=5
@@ -96,6 +99,8 @@ export interface InstallOptions {
   exec?: Exec;
   platform?: NodeJS.Platform;
   isRoot?: boolean;
+  /** Makes the dock command. Tests replace it so they do not write into the real home folder. */
+  link?: typeof linkLauncher;
   user?: string;
   node?: string;
 }
@@ -120,8 +125,18 @@ export async function installService(o: InstallOptions): Promise<void> {
     for (const name of ["dock.json", "adb-home", "acks.json"]) if (existsSync(join(o.dataDir, name)) && !same(o.dataDir, dir)) cpSync(join(o.dataDir, name), join(dir, name), { recursive: true });
   }
 
+  // A Node the Dock downloaded for itself sits in its data folder; the service needs its own copy next to the copied Dock.
+  let node = o.node ?? process.execPath;
+  const ownNode = join(o.dataDir, "node");
+  if (existsSync(ownNode) && !same(o.dataDir, dir) && resolveReal(node).startsWith(resolveReal(ownNode) + sep)) {
+    say(`Copying the Dock's Node to ${dir} ...`);
+    cpSync(ownNode, join(dir, "node"), { recursive: true });
+    node = join(dir, "node", resolveReal(node).slice(resolveReal(ownNode).length + 1));
+  }
+  (o.link ?? linkLauncher)({ dataDir: dir, node, bundle, say, isRoot: o.isRoot });
+
   say(`Writing ${SERVICE_FILE} (this may ask for your password) ...`);
-  run("tee", [SERVICE_FILE], unitFile({ node: o.node ?? process.execPath, bundle, dir, user: o.user ?? userInfo().username }));
+  run("tee", [SERVICE_FILE], unitFile({ node, bundle, dir, user: o.user ?? userInfo().username }));
   // The way out: a root-owned uninstaller, and permission for this user to run it with --service-only and nothing else.
   say(`Writing ${UNINSTALL_SCRIPT} and ${SUDOERS_FILE} ...`);
   run("tee", [UNINSTALL_SCRIPT], uninstallScript(dir));

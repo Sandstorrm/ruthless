@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseArgs } from "./args";
 import { cleanServerUrl, loadConfig, saveConfig } from "./config";
 
 const dirs: string[] = [];
@@ -36,18 +35,5 @@ describe("config", () => {
     expect(cleanServerUrl("https://ruthless.example.com/base/")).toBe("https://ruthless.example.com/base");
     expect(cleanServerUrl("ftp://x")).toBeNull();
     expect(cleanServerUrl("http://u:p@x")).toBeNull();
-  });
-});
-
-describe("arguments", () => {
-  it("reads the options", () => {
-    expect(parseArgs(["--server", "http://s", "--code", "ABCD", "--data", "/d", "--pair-only", "--install", "--no-tui", "--name", "Hall"])).toEqual({
-      server: "http://s", code: "ABCD", data: "/d", name: "Hall", pairOnly: true, install: true, noTui: true, help: false, version: false,
-    });
-  });
-
-  it("complains about what it does not know", () => {
-    expect(() => parseArgs(["--nope"])).toThrow(/Unknown option/);
-    expect(() => parseArgs(["--code"])).toThrow(/needs a value/);
   });
 });

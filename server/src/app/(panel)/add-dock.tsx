@@ -94,13 +94,13 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
         {error && <p className="error" role="alert">{error}</p>}
         {code && (
           <>
-            <p className="muted">Paste one command into a terminal on the computer that will hold the tablets' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.</p>
+            <p className="muted">Paste one command into a terminal on the computer that will hold the tablets' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code. Without Node.js 22 or newer it downloads its own copy next to the Dock; nothing else is installed. It also adds a dock command (dock help, dock status, dock logs).</p>
             <Segmented name="dock-mode" label="How to start the Dock" value={mode} onChange={setMode} options={[
               { value: "run", label: "Try it" },
               { value: "install", label: "Install" },
             ]} />
             <p className="muted">{mode === "run"
-              ? "Runs the Dock from a folder called ruthless-dock in the current directory. Nothing is installed; stop it with Ctrl+C and delete the folder to remove it."
+              ? "Runs the Dock from a folder called ruthless-dock in the current directory. Stop it with Ctrl+C; dock uninstall removes it."
               : "Keeps the Dock in ~/.local/share/ruthless-dock and starts it on boot as a systemd service (asks for sudo). Linux with systemd only."}</p>
             <div className="token" ref={box}>
               <code className="command">{command}</code>

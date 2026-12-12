@@ -1,34 +1,23 @@
-// The Dock's command line. It pairs with the Server when needed, then runs. The Admin panel is its user interface.
+// The Dock's command line. It pairs with the Server when needed, then does what the command says. The Admin panel is its user interface.
 import { createInterface } from "node:readline/promises";
 import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { ApiError, pairWithServer } from "./api";
 import { cleanServerUrl, loadConfig, saveConfig, type DockConfig } from "./config";
 import { parseArgs, type Args } from "./args";
-import { installService } from "./install";
+import { logsCommand, serviceCommand, statusCommand, uninstallCommand } from "./commands";
+import { helpText } from "./help";
+import { installDir, installService } from "./install";
+import { DATA_ENV, linkLauncher } from "./launcher";
 import { logToConsole, logToFile } from "./log";
 import { runDock } from "./service";
+import { startStatusWriter } from "./status-file";
+import { serviceState } from "./systemd";
 import { startTui } from "./tui";
-import { VERSION, VERSION_NAME } from "./version";
+import { VERSION } from "./version";
+import { realpathSync } from "node:fs";
 
-const HELP = `Ruthless Dock ${VERSION_NAME}
-
-Usage: dock.mjs [options]
-
-  --server URL   The Server's address, for example http://192.168.1.5:3010
-  --code CODE    The one-time pairing code from the Admin panel (Settings > Docks)
-  --name NAME    What the panel calls this Dock (default: this computer's name)
-  --data DIR     Where the Dock keeps its files (default: ~/.local/share/ruthless-dock)
-  --pair-only    Pair, then exit instead of running
-  --install      Install to start on boot as a systemd service (Linux; asks for sudo), then exit
-  --no-tui       Print log lines instead of the full-screen interface
-  --version      Print the build code (the number, not the name)
-
-With no options in a terminal it asks for the address and code, then shows a full-screen view of the Dock: its
-connection, the tablets it sees and its log, with keys to install it (i), see the whole log (l) and quit (q).
-Once paired it needs none of them. The log is also kept in dock.log in the data folder.`;
-
-const defaultDataDir = () => join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "ruthless-dock");
+const defaultDataDir = () => process.env[DATA_ENV] || join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "ruthless-dock");
 
 async function ask(question: string, fallback?: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -64,20 +53,47 @@ async function pair(a: Args, dataDir: string): Promise<DockConfig> {
   }
 }
 
+const real = (p: string) => { try { return realpathSync(p); } catch { return resolve(p); } };
+
 async function main(): Promise<void> {
   const a = parseArgs(process.argv.slice(2));
-  if (a.help) return void console.log(HELP);
-  if (a.version) return void console.log(VERSION); // The build code: the updater compares it (update.ts).
   const dataDir = resolve(a.data ?? defaultDataDir());
+  switch (a.command) {
+    case "help":
+      return void console.log(helpText(a.topic));
+    case "version":
+      return void console.log(VERSION); // The build code: the updater compares it (update.ts).
+    case "status":
+      return void process.exit(await statusCommand({ dataDir }));
+    case "logs":
+      return logsCommand({ dataDir, lines: a.lines, follow: a.follow });
+    case "start":
+    case "stop":
+    case "restart":
+      return serviceCommand(a.command);
+    case "uninstall":
+      return uninstallCommand({ dataDir, yes: a.yes });
+    case "link":
+      if (!linkLauncher({ dataDir, node: process.execPath, bundle: process.argv[1] })) process.exitCode = 1;
+      return;
+  }
+
+  // The rest need a pairing. A code on the command line means "pair (again)", which is what the Admin panel's commands pass.
   let config = loadConfig(dataDir);
-  // A code on the command line means "pair (again)", which is what the Admin panel's commands pass.
   if (!config || a.code) config = await pair(a, dataDir);
-  if (a.pairOnly) return;
-  if (a.install) return installService({ dataDir, bundle: process.argv[1] });
+  if (a.command === "pair") return;
+  if (a.command === "install") return installService({ dataDir, bundle: process.argv[1] });
+
+  // run. Two Docks cannot share one pairing, so a run beside the service that uses these files would fight it.
+  if (process.env.RUTHLESS_DOCK_SERVICE !== "1" && real(dataDir) === real(installDir()) && serviceState() === "running") {
+    throw new Error("The Dock is already running as a service here. Watch it with: dock logs -f   (or stop it first with: dock stop)");
+  }
   logToFile(join(dataDir, "dock.log"));
   const tui = !a.noTui && !!process.stdin.isTTY && !!process.stdout.isTTY;
   if (tui) logToConsole(false); // The interface draws the log itself.
   const handle = runDock({ config, dataDir });
+  const stopStatus = startStatusWriter(dataDir, () => handle.state());
+  process.once("exit", stopStatus);
   if (tui) startTui({ handle, install: (say, beforeStart) => installService({ dataDir, bundle: process.argv[1], say, beforeStart }) });
 }
 

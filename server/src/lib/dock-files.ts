@@ -159,12 +159,9 @@ mv "$DIR/dock.mjs.download" "$DIR/dock.mjs"
 
 set -- --data "$DIR" --server "$SERVER"
 if [ -n "$CODE" ]; then set -- "$@" --code "$CODE"; fi
-${install ? `
-"$NODE_BIN" "$DIR/dock.mjs" "$@" --pair-only
-
-"$NODE_BIN" "$DIR/dock.mjs" --data "$DIR" --install
-` : `
-exec "$NODE_BIN" "$DIR/dock.mjs" "$@"
+"$NODE_BIN" "$DIR/dock.mjs" link --data "$DIR" || true
+${install ? `"$NODE_BIN" "$DIR/dock.mjs" install "$@"
+` : `exec "$NODE_BIN" "$DIR/dock.mjs" run "$@"
 `}`;
 }
 

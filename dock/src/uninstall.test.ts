@@ -47,9 +47,9 @@ describe("checkUninstall", () => {
     expect(ran).toEqual([["sudo", "-n", "-l", UNINSTALL_SCRIPT, "--service-only"]]);
   });
 
-  it("tells a service installed before this to run --install, when there is no uninstaller or sudo says no", async () => {
-    await expect(checkUninstall({ dataDir: dir, service: true, isRoot: false, scriptExists: () => false, run: async () => {} })).rejects.toThrow(/--install once/);
-    await expect(checkUninstall({ dataDir: dir, service: true, isRoot: false, scriptExists: () => true, run: async () => { throw new Error("a password is required"); } })).rejects.toThrow(/--install once/);
+  it("tells a service installed before this to run dock install, when there is no uninstaller or sudo says no", async () => {
+    await expect(checkUninstall({ dataDir: dir, service: true, isRoot: false, scriptExists: () => false, run: async () => {} })).rejects.toThrow(/dock install` once/);
+    await expect(checkUninstall({ dataDir: dir, service: true, isRoot: false, scriptExists: () => true, run: async () => { throw new Error("a password is required"); } })).rejects.toThrow(/dock install` once/);
   });
 
   it("needs no sudo as root", async () => {
