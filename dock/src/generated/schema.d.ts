@@ -386,6 +386,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dock/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The drivers a Dock can download.
+         * @description Public, like the Dock program they belong to. A Dock only asks the Server it is paired with.
+         */
+        get: operations["listDockDrivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dock/drivers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one driver.
+         * @description One JavaScript file, built from `dock/drivers/<id>/`. The Dock checks it against the list's SHA-256.
+         */
+        get: operations["downloadDockDriver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dock/run.sh": {
         parameters: {
             query?: never;
@@ -949,6 +989,33 @@ export interface components {
             guardVersion?: number;
             /** @description What the Dock is doing to it right now, while a setup runs. */
             busy?: string;
+            notice?: components["schemas"]["DockNotice"];
+        };
+        /** @description Something on this device that a person has to do because the Dock could not: today, allowing the Guard where
+         *     the maker stops apps in the background (see `DockDriver`). The panel, the Admin app and the Dock's terminal show
+         *     `message` as it is, so they need to know nothing about any maker. Gone from the next report once it is done.
+         *      */
+        DockNotice: {
+            /** @description The id of the driver that says so. */
+            driver: string;
+            message: string;
+        };
+        /** @description One maker's handling, kept out of the Dock program (`dock/drivers/`). The Dock runs `detect.command` on a
+         *     plugged-in device with the Guard, and if the answer holds `detect.includes` it downloads the driver, checks
+         *     `sha256` and runs it. `manual` is what a person does when that does not work.
+         *      */
+        DockDriver: {
+            id: string;
+            /** @description Hex SHA-256 of the driver file. */
+            sha256: string;
+            detect: {
+                command: string;
+                includes: string;
+            };
+            manual: string;
+        };
+        DockDriverList: {
+            drivers: components["schemas"]["DockDriver"][];
         };
         DockStatusReply: {
             serverVersion: number;
@@ -1584,6 +1651,53 @@ export interface operations {
                 content?: never;
             };
             /** @description This Server was built without the Dock. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listDockDrivers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list, empty when the Server was built without drivers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DockDriverList"];
+                };
+            };
+        };
+    };
+    downloadDockDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The driver (text/javascript). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such driver. */
             404: {
                 headers: {
                     [name: string]: unknown;

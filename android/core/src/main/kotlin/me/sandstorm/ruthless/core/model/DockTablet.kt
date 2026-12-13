@@ -15,6 +15,7 @@
 
 package me.sandstorm.ruthless.core.model
 
+import me.sandstorm.ruthless.core.model.DockNotice
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -37,6 +38,7 @@ import kotlinx.serialization.Contextual
  * @param guardInstalled 
  * @param guardVersion 
  * @param busy What the Dock is doing to it right now, while a setup runs.
+ * @param notice 
  */
 @Serializable
 
@@ -88,7 +90,10 @@ data class DockTablet (
 
     /* What the Dock is doing to it right now, while a setup runs. */
     @SerialName(value = "busy")
-    val busy: kotlin.String? = null
+    val busy: kotlin.String? = null,
+
+    @SerialName(value = "notice")
+    val notice: DockNotice? = null
 
 ) {
 

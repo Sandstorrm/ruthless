@@ -1,0 +1,5 @@
+{
+  "id": "allwinner-background",
+  "detect": { "command": "dumpsys background whitelist", "includes": "User Whitelist:" },
+  "manual": "On the device, open Settings > System > Background Manage and switch Guard on."
+}

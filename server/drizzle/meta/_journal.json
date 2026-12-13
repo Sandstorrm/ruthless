@@ -141,6 +141,13 @@
       "when": 1797122898165,
       "tag": "0019_device_timeout",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797181022744,
+      "tag": "0020_dock_tablet_notice",
+      "breakpoints": true
     }
   ]
 }

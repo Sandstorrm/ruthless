@@ -140,7 +140,7 @@ function storeDockStatus(db: Db, dockId: string, status: DockStatus, now: number
       tx.insert(dockTablets).values({
         dockId, serial: t.serial, adbSerial: t.adbSerial, state: t.state, name: t.name ?? null, model: t.model ?? null, androidVersion: t.androidVersion ?? null,
         batteryPercent: t.batteryPercent ?? null, charging: t.charging ?? null, accounts: t.accounts ?? null, accountTypes: t.accountTypes ? JSON.stringify(t.accountTypes) : null, deviceOwner: t.deviceOwner ?? null,
-        guardInstalled: t.guardInstalled ?? null, guardVersion: t.guardVersion ?? null, busy: t.busy ?? null,
+        guardInstalled: t.guardInstalled ?? null, guardVersion: t.guardVersion ?? null, busy: t.busy ?? null, notice: t.notice?.message ?? null, noticeDriver: t.notice?.driver ?? null,
         firstSeenAt: first.get(t.serial) ?? now, lastSeenAt: now,
       }).run();
     }

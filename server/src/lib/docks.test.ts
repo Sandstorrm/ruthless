@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, sqliteOf, type Db } from "@/db";
-import { dockTablets, docks } from "@/db/schema";
+import { devices, dockTablets, docks } from "@/db/schema";
+import { listAlerts } from "./alerts";
+import { showOnHome } from "./dock-need";
+import { tabletCards } from "./dock-tablets";
+import { deviceCards } from "./panel";
 import { authenticateDock, createDockCode, DOCK_CODE_TTL_MS, lookUpDockCode, pairDock, pairingLocked, reportDockStatus, resetPairingMisses, revokeDock } from "./docks";
 import { authenticateDevice } from "./device-auth";
 import { createPairingToken } from "./pairing";
@@ -106,12 +110,36 @@ describe("the status the Dock sends", () => {
     const full: Required<components["schemas"]["DockTablet"]> = {
       serial: "S1", adbSerial: "usb-1", state: "device", name: "Anna", model: "SM-X610", androidVersion: "16", batteryPercent: 87, charging: true,
       accounts: 1, accountTypes: ["com.google"], deviceOwner: "me.sandstorm.ruthless.guard/.GuardAdminReceiver", guardInstalled: true, guardVersion: 28, busy: "Installing the Guard",
+      notice: { driver: "allwinner-background", message: "Unlock the device." },
     };
     const r = dockStatusInput.safeParse({ version: 28, platform: "linux", tablets: [full] });
     expect(r.success).toBe(true);
     for (const state of ["device", "unauthorized", "offline", "no_debugging", "adb_blocked"] as const) {
       expect(dockStatusInput.safeParse({ version: 28, platform: "linux", tablets: [{ serial: "S", adbSerial: "S", state }] }).success).toBe(true);
     }
+  });
+});
+
+describe("what a Dock says a person has to do", () => {
+  it("is kept, shown on Home even for a paired device, alerted once, and gone with the report that leaves it out", () => {
+    const user = createUser(db, "Kid");
+    const dock = pairDock(db, createDockCode(db).code, info)!;
+    db.insert(devices).values({ id: "d1", userId: user.id, name: "Kid's device", platform: "android", version: 87, features: "[]", pairedAt: 1, serial: "S1" }).run();
+    const tablet = { serial: "S1", adbSerial: "usb-1", state: "device" as const, charging: true, deviceOwner: "me.sandstorm.ruthless.guard/.GuardAdminReceiver" };
+    const notice = { driver: "allwinner-background", message: "Unlock the device." };
+    const report = (t: components["schemas"]["DockTablet"]) => reportDockStatus(db, dock.dockId, { version: 88, platform: "linux", tablets: [t] });
+
+    report({ ...tablet, notice });
+    report({ ...tablet, notice });
+    expect(tabletCards(db)[0]).toMatchObject({ need: "set_up", notice: notice.message });
+    expect(showOnHome(tabletCards(db)[0])).toBe(true);
+    expect(deviceCards(db)[0].notice).toBe(notice.message);
+    expect(listAlerts(db).filter((a) => a.kind === "tablet_notice").map((a) => a.text)).toEqual(["Kid's device on Hall dock: Unlock the device."]);
+
+    report(tablet);
+    expect(tabletCards(db)[0].notice).toBeNull();
+    expect(showOnHome(tabletCards(db)[0])).toBe(false);
+    expect(deviceCards(db)[0].notice).toBeNull();
   });
 });
 

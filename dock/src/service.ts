@@ -1,6 +1,8 @@
 // The running Dock: keeps the Server told about the tablets, and runs the commands it sends.
 import { join } from "node:path";
 import { hostname } from "node:os";
+import { serverDrivers } from "./drivers";
+import { Keeper } from "./keeper";
 import { ServerApi, isRevoked, type Command, type CommandAck, type DockStatus, type DockTablet } from "./api";
 import type { DockConfig } from "./config";
 import { LiveChannel } from "./live";
@@ -64,6 +66,10 @@ export function runDock(opts: ServiceOptions): DockHandle {
   const api = new ServerApi(config.serverUrl, config.dockToken);
   const adb = opts.adb ?? new RealAdb(dataDir);
   const scanner = new TabletScanner(adb, Date.now, () => void report(true), opts.usb ?? probeUsb);
+  const keeper = new Keeper({
+    adb, source: serverDrivers(config.serverUrl, dataDir),
+    setBusy: (serial, text) => scanner.setBusy(serial, text), setNotice: (serial, notice) => scanner.setNotice(serial, notice),
+  });
   let adbInfo: DockStatus["adb"];
   let lastSent = "";
   let lastSentAt = 0;
@@ -94,7 +100,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
     for (const u of urls) if (u !== undefined && u !== config.serverUrl && !u.startsWith(`${config.serverUrl}/`)) throw new BadParams("The command points somewhere other than this Dock's Server.");
     if (!adbReady) throw new Error("adb is not ready on this Dock yet.");
   };
-  const deps = { adb, scanner, dataDir };
+  const deps = { adb, scanner, dataDir, keeper };
   /** Runs a command that can leave things unset, and hands those back beside the result, for the Server's log. */
   const withProblems = async (run: (d: ProvisionDeps) => Promise<string>) => {
     const problems: string[] = [];
@@ -280,9 +286,24 @@ export function runDock(opts: ServiceOptions): DockHandle {
     }
   };
 
+  /**
+   * A device whose maker stops the Guard in the background gets it allowed as soon as it is plugged in (keeper.ts). That
+   * takes a while on one screen, so the scans do not wait for it.
+   */
+  let keeping = false;
+  const keepAllowed = () => {
+    if (stopped || !adbReady || keeping) return;
+    keeping = true;
+    const p: Promise<void> = keeper.check(scanner.tablets)
+      .catch((e) => warn(`Could not check the devices: ${e instanceof Error ? e.message : e}`))
+      .finally(() => { keeping = false; scansRunning.delete(p); });
+    scansRunning.add(p); // So `stop` waits for it too.
+  };
+
   const loop = async () => {
     while (!stopped) {
       await rescan();
+      keepAllowed();
       await new Promise((r) => setTimeout(r, SCAN_MS));
     }
   };

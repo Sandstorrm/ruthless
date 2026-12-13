@@ -43,6 +43,8 @@ COPY --from=build --chown=node:node /repo/server/live-server.js ./live-server.js
 COPY --from=build --chown=node:node /repo/server/apk ./apk
 # The Dock bundle (served at /v1/dock/dock.mjs and checked by the run and install scripts).
 COPY --from=dock --chown=node:node /repo/dock/dist/dock.mjs ./dock/dock.mjs
+# The Dock's drivers, each downloaded on its own by a Dock that meets a device it is for.
+COPY --from=dock --chown=node:node /repo/dock/dist/drivers ./dock/drivers
 # The SQLite file lives here. Mount the persistent volume at /data.
 RUN mkdir /data && chown node:node /data
 VOLUME /data

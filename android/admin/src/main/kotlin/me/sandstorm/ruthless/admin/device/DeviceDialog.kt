@@ -178,6 +178,7 @@ internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: ()
                     DeviceChips(d, withBattery = true)
                 }
             }
+            d.notice?.let { NoteCard(Icons.Filled.Info, it, beforeLink = onClose) }
             ConnectedChoice(listOf("Live", "Settings"), tab, { tab = it })
             ViewSlide(tab) { shown ->
                 if (shown == 0) {

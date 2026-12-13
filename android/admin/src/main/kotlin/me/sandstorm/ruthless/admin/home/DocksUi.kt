@@ -110,9 +110,14 @@ fun TabletRow(
     modifier: Modifier = Modifier,
 ) {
     val need = tablet.needKind
-    val chip = if (tablet.unpaired) Triple("Not paired", ChipTone.Info, false) else Triple(need.label, need.tone, need.pulse)
+    val chip = when {
+        tablet.stuck -> Triple("Needs you", ChipTone.Warn, false)
+        tablet.unpaired -> Triple("Not paired", ChipTone.Info, false)
+        else -> Triple(need.label, need.tone, need.pulse)
+    }
     val meta = tabletMeta(tablet, dockName)
     val note = when {
+        tablet.stuck && tablet.known != null -> null // The notice says it all.
         need == TabletNeed.New -> null // A tablet that is simply ready needs no sentence: the badge says it is plugged in.
         need == TabletNeed.Busy -> tablet.busy
         tablet.unpaired -> "The Guard is installed, but this device is not paired with a User."
@@ -128,6 +133,7 @@ fun TabletRow(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(tablet.displayName, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold)
                     if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    tablet.notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                     if (!note.isNullOrEmpty()) Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

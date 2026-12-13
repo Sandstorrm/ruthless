@@ -4,6 +4,8 @@ import type { components } from "./generated/schema";
 type S = components["schemas"];
 export type DockStatus = S["DockStatus"];
 export type DockTablet = S["DockTablet"];
+export type DockNotice = S["DockNotice"];
+export type DockDriver = S["DockDriver"];
 export type Command = S["Command"];
 export type CommandAck = S["CommandAck"];
 export type SetupTabletParams = S["SetupTabletParams"];

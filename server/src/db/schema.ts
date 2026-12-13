@@ -87,6 +87,9 @@ export const dockTablets = sqliteTable(
     guardInstalled: integer("guard_installed", { mode: "boolean" }),
     guardVersion: integer("guard_version"),
     busy: text("busy"),
+    /** What a person still has to do on the device, as the Dock's driver words it (`DockNotice`), and which driver. */
+    notice: text("notice"),
+    noticeDriver: text("notice_driver"),
     firstSeenAt: integer("first_seen_at").notNull(),
     lastSeenAt: integer("last_seen_at").notNull(),
   },

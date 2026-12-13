@@ -17,6 +17,78 @@ export interface FakeTablet {
   refuse?: string[];
   /** `getprop ro.product.manufacturer`; Samsung unless a test says otherwise. */
   maker?: string;
+  /** The maker's allow list for background apps, with its screen. Left out: the device has none, as a Samsung. */
+  background?: FakeBackground;
+}
+
+/** A maker that stops apps in the background (Allwinner's "awbms"), as the KB1008 does it. */
+export interface FakeBackground {
+  /** The apps on the maker's screen, in its order: what each is called and its package. */
+  apps: [label: string, packageName: string][];
+  /** The packages allowed. The screen saves its switches a second after the last tap, open or not. */
+  allowed: string[];
+  /** Behind a PIN. */
+  locked?: boolean;
+  /** Switches that do not stay on. */
+  stuck?: boolean;
+  /** How many dumps of the screen come back empty before it is drawn. */
+  blank?: number;
+  /** How many taps a notification's banner takes, opening its app over the screen. */
+  banner?: number;
+  /** Half seconds left until the switches are saved. */
+  saveIn?: number;
+  /** How far the screen is scrolled, in rows; null while it is not open. */
+  at?: number | null;
+  /** The switches as they are on the open screen. */
+  on?: Set<string>;
+}
+
+const ROWS = 3;
+
+/** The maker's screen, `dumpsys` and the taps on it; undefined for any other command. */
+function makerScreen(b: FakeBackground, command: string): string | undefined {
+  if (command === "dumpsys background whitelist") return `System Whitelist:\n....[android, com.google]\nUser Whitelist:\n....[${b.allowed.join(", ")}]\n`;
+  if (command === "dumpsys trust") return `User "Owner" (current): trustState=UNTRUSTED, deviceLocked=${b.locked ? 1 : 0}`;
+  if (command === "am start -W -n com.softwinner.awmanager/.AwManager") {
+    b.at = 0;
+    b.on = new Set(b.allowed);
+    return "Status: ok";
+  }
+  const sleep = /^sleep ([\d.]+)$/.exec(command);
+  if (sleep) {
+    if (b.saveIn && (b.saveIn -= Math.min(b.saveIn, Number(sleep[1]) * 2)) === 0) b.allowed = [...b.on!];
+    return "";
+  }
+  if (b.at == null) return undefined;
+  if (command.startsWith("uiautomator dump")) {
+    if (b.blank && b.blank-- > 0) return "<hierarchy></hierarchy>";
+    const rows = b.apps.slice(b.at, b.at + ROWS).map(([label, pkg], i) => {
+      const y = 150 + i * 80;
+      return `<node text="${label}" resource-id="android:id/title" bounds="[100,${y}][200,${y + 20}]" /><node text="" resource-id="com.softwinner.awmanager:id/switchWidget" checked="${b.on!.has(pkg)}" bounds="[1190,${y}][1236,${y + 22}]" />`;
+    });
+    return `<hierarchy><node text="" resource-id="com.softwinner.awmanager:id/app_list" bounds="[20,150][1260,768]">${rows.join("")}</node></hierarchy>`;
+  }
+  const tap = /^input tap \d+ (\d+)$/.exec(command);
+  if (tap && b.banner) {
+    b.banner--;
+    b.at = null;
+    return "";
+  }
+  if (tap) {
+    const pkg = b.apps[b.at + Math.floor((Number(tap[1]) - 150) / 80)]?.[1];
+    if (pkg && !b.on!.delete(pkg) && !b.stuck) b.on!.add(pkg);
+    b.saveIn = 2;
+    return "";
+  }
+  if (command.startsWith("input swipe")) {
+    b.at = Math.min(b.at + ROWS - 1, Math.max(b.apps.length - ROWS, 0));
+    return "";
+  }
+  if (command === "input keyevent KEYCODE_HOME") {
+    b.at = null;
+    return "";
+  }
+  return undefined;
 }
 
 /** What a tablet answers for the display settings the Dock keeps (`DISPLAY_SETTINGS`) until a test says otherwise. */
@@ -43,10 +115,17 @@ export class FakeAdb implements Adb {
     const t = this.tablets.find((x) => x.adbSerial === serial);
     if (!t) return { code: 1, out: "error: device not found" };
     if (command.startsWith("echo '##serial'")) return { code: 0, out: t.facts ?? "" };
+    const screen = t.background && makerScreen(t.background, command);
+    if (screen !== undefined) return { code: 0, out: screen };
     const put = /^settings put secure (\S+) '?([^']*)'?$/.exec(command);
     if (put) {
       if (!t.refuse?.includes(put[1])) (t.secure ??= {})[put[1]] = put[2];
       return { code: 0, out: "" };
+    }
+    const drop = /^settings delete secure (\S+)$/.exec(command);
+    if (drop) {
+      delete t.secure?.[drop[1]];
+      return { code: 0, out: "Deleted 1 rows\n" };
     }
     const get = /^settings get secure (\S+)$/.exec(command);
     if (get) return { code: 0, out: `${t.secure?.[get[1]] ?? DISPLAY_SECURE[get[1]] ?? "null"}\n` };

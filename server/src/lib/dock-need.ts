@@ -41,7 +41,7 @@ export function tabletNeed(t: TabletFacts): TabletNeed {
  * device of a User: it stays until it is paired, and then it is on its User's card. Only a tablet whose Guard is set up
  * and paired is left to the User's card.
  */
-export const showOnHome = (t: { need: TabletNeed; known: unknown }) => !(t.need === "set_up" && t.known);
+export const showOnHome = (t: { need: TabletNeed; known: unknown; notice?: string | null }) => !(t.need === "set_up" && t.known) || !!t.notice;
 
 /** The needs that a setup can start from. */
 export const canSetUp = (need: TabletNeed) => need === "new" || need === "reprovision";

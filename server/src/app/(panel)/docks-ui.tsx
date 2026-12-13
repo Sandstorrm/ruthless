@@ -59,7 +59,9 @@ export const tabletName = (t: TabletCard) => t.name ?? t.model ?? t.serial;
 export function TabletRow({ tablet: t, dockName, dockOnline, onSetup, onRefreshed }: { tablet: TabletCard; dockName?: string; dockOnline: boolean; onSetup: (t: TabletCard) => void; onRefreshed?: () => void }) {
   // A Guard that is Device Owner but paired with nobody is not "set up" yet from the Server's side.
   const unpaired = t.need === "set_up" && !t.known;
-  const chip: { label: string; tone: string; pulse?: boolean } = unpaired ? { label: "Not paired", tone: "info" } : CHIP[t.need];
+  // What the Dock could not do itself (`DockNotice`): it outranks "Set up".
+  const stuck = t.notice !== null && t.need === "set_up";
+  const chip: { label: string; tone: string; pulse?: boolean } = stuck ? { label: "Needs you", tone: "warn" } : unpaired ? { label: "Not paired", tone: "info" } : CHIP[t.need];
   const meta = [
     t.androidVersion ? `Android ${t.androidVersion}` : undefined,
     t.batteryPercent !== null ? `${t.batteryPercent}%${t.charging ? " charging" : ""}` : undefined,
@@ -75,9 +77,10 @@ export function TabletRow({ tablet: t, dockName, dockOnline, onSetup, onRefreshe
       name={startable && dockOnline ? <button type="button" className="device-open" onClick={open}>{tabletName(t)}</button> : tabletName(t)}
       meta={meta}
       // A tablet that is simply ready needs no sentence: the badge says it is plugged in.
-      notes={(t.need !== "new" || (startable && !dockOnline)) && (
+      notes={(t.need !== "new" || t.notice !== null || (startable && !dockOnline)) && (
         <>
-          {t.need !== "new" && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this device is not paired with a User." : needText(t.need, t.accountTypes)}</span>}
+          {t.notice !== null && <span className="meta why">{t.notice}</span>}
+          {t.need !== "new" && !(stuck && t.known) && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this device is not paired with a User." : needText(t.need, t.accountTypes)}</span>}
           {startable && !dockOnline && <span className="meta why">This <DockLink /> is offline. Start the computer it runs on.</span>}
         </>
       )}

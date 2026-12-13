@@ -26,6 +26,8 @@ data class DeviceCard(
     val docked: Boolean = false,
     /** What the device still lacks that only a Dock can grant: it was set up or paired without one. */
     val needsDock: List<String> = emptyList(),
+    /** What a person has to do on the device, when a Dock that sees it says so. */
+    val notice: String? = null,
     /** The timeout that is on for it, if any. */
     val timeout: TimeoutState? = null,
     val outdated: Boolean = false,

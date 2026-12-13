@@ -117,6 +117,7 @@ export function DeviceDialog({ device: d, signIn, open, startTab, onClose }: { d
         {d.batteryPercent !== undefined && <span className="chip">{d.batteryPercent}%{d.charging ? " charging" : ""}</span>}
         {d.outdated && <span className="chip warn">Out of date</span>}
         {d.needsDock.length > 0 && <span className="chip warn">Needs a Dock</span>}
+        {d.notice && <span className="chip warn">Needs you</span>}
         {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}
       </div>
     </>
@@ -130,6 +131,7 @@ export function DeviceDialog({ device: d, signIn, open, startTab, onClose }: { d
             <Segmented name={`dd-tab-${d.id}`} label="Device view" value={shown} onChange={setTab} options={[{ value: "live", label: "Live" }, { value: "settings", label: "Settings" }]} />
           </div>
           <div className="dd-body scrolls" ref={body}>
+            {d.notice && <p className="pair-note" role="status">{d.notice}</p>}
             <div className="view dd-view" ref={view}>
               {shown === "live"
                 ? live ? <LiveSection deviceId={d.id} name={d.name} canScreenshot={d.features.includes("screenshot")} needsUsage={d.needsDock.includes("usage_access")} docked={d.docked} icon={d.icon} signIn={signIn} onClose={onClose} /> : <LiveOff why={noLive} short={noLiveShort} icon={d.icon} />

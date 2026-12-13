@@ -98,6 +98,25 @@ describe("render", () => {
   });
 });
 
+describe("a device that needs someone", () => {
+  const needs = tablet({ model: "KB1008", deviceOwner: "me.sandstorm.ruthless.guard/x.Y", notice: { driver: "allwinner-background", message: "This device's maker stops the Guard in the background. Unlock the device while it is on the Dock and the Dock will allow it. On the device, open Settings > System > Background Manage and switch Guard on." } });
+
+  it("shows the whole notice under it, wrapped to the screen", () => {
+    const screen = render(state({ tablets: [needs] }), lines(100), initialView(), { cols: 60, rows: 30 }).map(plain);
+    expect(screen).toHaveLength(30);
+    expect(screen.every((l) => l.length === 60)).toBe(true);
+    const all = screen.map((l) => l.trim().replace(/^! /, "")).join(" ").replace(/\s+/g, " ");
+    expect(all).toContain(needs.notice!.message);
+  });
+
+  it("never pushes the keys off a short screen", () => {
+    const out = render(state({ tablets: [needs, tablet({ serial: "S2", model: "Other" })] }), lines(100), initialView(), { cols: 70, rows: 12 }).map(plain);
+    expect(out).toHaveLength(12);
+    expect(out[11]).toContain("q quit");
+    expect(out.join("\n")).toContain("... and 1 more");
+  });
+});
+
 describe("describeTablet and fit", () => {
   it("says what each tablet needs, from what the Dock can see", () => {
     expect(describeTablet(tablet({ state: "unauthorized" }))).toMatch(/allow USB debugging/);

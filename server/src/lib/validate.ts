@@ -219,6 +219,7 @@ const dockTablet: z.ZodType<S["DockTablet"]> = z.strictObject({
   guardInstalled: z.boolean().optional(),
   guardVersion: z.int().min(0).optional(),
   busy: short(200).optional(),
+  notice: z.strictObject({ driver: short(64), message: short(600) }).optional(),
 });
 
 export const dockStatusInput: z.ZodType<S["DockStatus"]> = z.strictObject({

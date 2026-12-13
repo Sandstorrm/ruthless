@@ -316,6 +316,29 @@ paths:
       responses:
         "200": { description: The bundle (text/javascript). }
         "404": { description: "This Server was built without the Dock." }
+  /v1/dock/drivers:
+    get:
+      operationId: listDockDrivers
+      summary: The drivers a Dock can download.
+      description: Public, like the Dock program they belong to. A Dock only asks the Server it is paired with.
+      security: []
+      responses:
+        "200":
+          description: The list, empty when the Server was built without drivers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DockDriverList" }
+  /v1/dock/drivers/{id}:
+    get:
+      operationId: downloadDockDriver
+      summary: Download one driver.
+      description: One JavaScript file, built from `dock/drivers/<id>/`. The Dock checks it against the list's SHA-256.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The driver (text/javascript). }
+        "404": { description: "No such driver." }
   /v1/dock/run.sh:
     get:
       operationId: downloadDockRunScript
@@ -1013,6 +1036,41 @@ components:
         guardInstalled: { type: boolean }
         guardVersion: { type: integer }
         busy: { type: string, description: "What the Dock is doing to it right now, while a setup runs." }
+        notice: { $ref: "#/components/schemas/DockNotice" }
+    DockNotice:
+      type: object
+      description: |
+        Something on this device that a person has to do because the Dock could not: today, allowing the Guard where
+        the maker stops apps in the background (see `DockDriver`). The panel, the Admin app and the Dock's terminal show
+        `message` as it is, so they need to know nothing about any maker. Gone from the next report once it is done.
+      required: [driver, message]
+      properties:
+        driver: { type: string, description: The id of the driver that says so. }
+        message: { type: string, maxLength: 600 }
+    DockDriver:
+      type: object
+      description: |
+        One maker's handling, kept out of the Dock program (`dock/drivers/`). The Dock runs `detect.command` on a
+        plugged-in device with the Guard, and if the answer holds `detect.includes` it downloads the driver, checks
+        `sha256` and runs it. `manual` is what a person does when that does not work.
+      required: [id, sha256, detect, manual]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]*$" }
+        sha256: { type: string, description: "Hex SHA-256 of the driver file." }
+        detect:
+          type: object
+          required: [command, includes]
+          properties:
+            command: { type: string }
+            includes: { type: string }
+        manual: { type: string }
+    DockDriverList:
+      type: object
+      required: [drivers]
+      properties:
+        drivers:
+          type: array
+          items: { $ref: "#/components/schemas/DockDriver" }
     DockStatusReply:
       type: object
       required: [serverVersion]

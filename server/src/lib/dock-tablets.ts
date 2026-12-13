@@ -20,6 +20,8 @@ export interface TabletCard {
   accountTypes: string[] | null;
   guardVersion: number | null;
   busy: string | null;
+  /** What a person still has to do on the device because the Dock could not, in words. */
+  notice: string | null;
   need: TabletNeed;
   /** The device the Server pairs with this tablet, for "set up again". */
   known: { id: string; name: string; userId: string } | null;
@@ -34,7 +36,7 @@ export function tabletCards(db: Db, dockId?: string): TabletCard[] {
       .where(and(eq(devices.serial, r.serial), isNull(devices.removedAt))).get() ?? null;
     return {
       dockId: r.dockId, serial: r.serial, adbSerial: r.adbSerial, state: r.state, name: r.name, model: r.model, androidVersion: r.androidVersion,
-      batteryPercent: r.batteryPercent, charging: r.charging, accounts: r.accounts, accountTypes: r.accountTypes ? (JSON.parse(r.accountTypes) as string[]) : null, guardVersion: r.guardVersion, busy: r.busy, known: device, firstSeenAt: r.firstSeenAt,
+      batteryPercent: r.batteryPercent, charging: r.charging, accounts: r.accounts, accountTypes: r.accountTypes ? (JSON.parse(r.accountTypes) as string[]) : null, guardVersion: r.guardVersion, busy: r.busy, notice: r.notice, known: device, firstSeenAt: r.firstSeenAt,
       need: tabletNeed({ state: r.state, accounts: r.accounts, deviceOwner: r.deviceOwner, busy: r.busy, known: device }),
     };
   }).sort((a, b) => a.firstSeenAt - b.firstSeenAt || a.serial.localeCompare(b.serial));

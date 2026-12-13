@@ -8,9 +8,10 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "esModuleInterop": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "build.mjs", "vitest.config.ts"]
+  "include": ["src", "drivers", "build.mjs", "vitest.config.ts"]
 }

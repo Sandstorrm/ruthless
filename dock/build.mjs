@@ -1,7 +1,9 @@
-// Bundles the Dock into one JavaScript file, dist/dock.mjs. The Server's Docker build runs this and hosts the result.
+// Bundles the Dock into one JavaScript file, dist/dock.mjs, and each driver (drivers/) into its own, dist/drivers/.
+// The Server's Docker build runs this and hosts the results.
 // The repo version (schema/VERSION) is written into the bundle, so a Dock reports the version it was built from.
 import { build } from "esbuild";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -26,3 +28,20 @@ await build({
   legalComments: "none",
 });
 console.log(`Built dist/dock.mjs for version ${version}.`);
+
+// The drivers are no part of the program above: each is built by itself and listed with what a Dock needs to know before
+// it has it (drivers/types.ts).
+const out = `${here}dist/drivers`;
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+const drivers = [];
+for (const d of readdirSync(`${here}drivers`, { withFileTypes: true })) {
+  if (!d.isDirectory()) continue;
+  const manifest = JSON.parse(readFileSync(`${here}drivers/${d.name}/driver.json`, "utf8"));
+  if (manifest.id !== d.name) throw new Error(`drivers/${d.name}/driver.json says it is "${manifest.id}"`);
+  const outfile = `${out}/${manifest.id}.mjs`;
+  await build({ entryPoints: [`${here}drivers/${d.name}/index.ts`], outfile, bundle: true, platform: "node", target: "node22", format: "esm", legalComments: "none" });
+  drivers.push({ ...manifest, sha256: createHash("sha256").update(readFileSync(outfile)).digest("hex") });
+}
+writeFileSync(`${out}/index.json`, `${JSON.stringify({ drivers }, null, 2)}\n`);
+console.log(`Built ${drivers.length} driver${drivers.length === 1 ? "" : "s"}: ${drivers.map((d) => d.id).join(", ")}.`);

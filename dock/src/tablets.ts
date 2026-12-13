@@ -1,5 +1,5 @@
 // Finds the tablets attached to this computer and works out what to tell the Server about each.
-import type { DockTablet } from "./api";
+import type { DockNotice, DockTablet } from "./api";
 import { FACTS_SCRIPT, parseBattery, parseFacts, type TabletFacts } from "./adb/parse";
 import type { Adb } from "./adb/types";
 import type { UsbProbe } from "./usb";
@@ -15,6 +15,7 @@ interface Seen {
 export class TabletScanner {
   private seen = new Map<string, Seen>();
   private busy = new Map<string, string>();
+  private notices = new Map<string, DockNotice>();
   private latest: DockTablet[] = [];
 
   /**
@@ -43,6 +44,16 @@ export class TabletScanner {
     if (text === null) this.busy.delete(serial);
     else this.busy.set(serial, text);
     this.latest = this.latest.map((t) => (t.serial === serial ? withBusy(t, text) : t));
+    this.onBusyChange();
+  }
+
+  /** What a person still has to do on a device (keeper.ts), or nothing with null. Kept across scans, and reported like `busy`. */
+  setNotice(serial: string, notice: DockNotice | null): void {
+    const had = this.notices.get(serial);
+    if (had?.message === notice?.message && had?.driver === notice?.driver) return;
+    if (notice) this.notices.set(serial, notice);
+    else this.notices.delete(serial);
+    this.latest = this.latest.map((t) => (t.serial === serial ? withNotice(t, notice) : t));
     this.onBusyChange();
   }
 
@@ -111,7 +122,7 @@ export class TabletScanner {
         guardInstalled: f.guardVersion !== undefined,
         ...(f.guardVersion !== undefined && { guardVersion: f.guardVersion }),
       };
-      out.push(withBusy(tablet, this.busy.get(serial) ?? null));
+      out.push(withNotice(withBusy(tablet, this.busy.get(serial) ?? null), this.notices.get(serial) ?? null));
     }
     for (const k of this.seen.keys()) if (!live.has(k)) this.seen.delete(k);
     // A device adb already lists (by either serial) is not one it is missing.
@@ -127,4 +138,9 @@ export class TabletScanner {
 function withBusy(t: DockTablet, text: string | null): DockTablet {
   const { busy: _old, ...rest } = t;
   return text ? { ...rest, busy: text } : rest;
+}
+
+function withNotice(t: DockTablet, notice: DockNotice | null): DockTablet {
+  const { notice: _old, ...rest } = t;
+  return notice ? { ...rest, notice } : rest;
 }

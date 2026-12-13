@@ -25,6 +25,7 @@ export const ALERT_KINDS = {
   tablet_new: "setup",
   /** A tablet has accounts signed in, so provisioning stops until they are cleared. */
   tablet_accounts: "setup",
+  tablet_notice: "setup",
   /** A device has not been seen for a long time. */
   device_offline: "connection",
 } as const satisfies Record<string, AlertCategory>;
@@ -228,7 +229,7 @@ export function alertDockingMissed(
 /** What the Dock's tablets need, for the "Set up tablet" and "accounts" alerts. Called after every Dock report. */
 export function alertsForDockTablets(
   db: Db, dock: { id: string; name: string },
-  tablets: { serial: string; name: string | null; model: string | null; need: TabletNeed; accountTypes: string[] | null; known: { name: string; userId: string } | null }[],
+  tablets: { serial: string; name: string | null; model: string | null; need: TabletNeed; accountTypes: string[] | null; known: { name: string; userId: string } | null; notice?: string | null }[],
   now = Date.now(),
 ): Alert[] {
   const out: Alert[] = [];
@@ -250,6 +251,13 @@ export function alertsForDockTablets(
       }, now);
     }
     if (a) out.push(a);
+    // What the Dock could not do itself. Once per device and cause, however often the Dock reports it.
+    const b = t.notice ? raiseAlert(db, {
+      kind: "tablet_notice", title: "Device needs you", text: `${t.known?.name ?? who} on ${dock.name}: ${t.notice}`,
+      userId: t.known?.userId ?? null, dockId: dock.id, data: { serial: t.serial },
+      dedupeKey: `tablet_notice:${t.serial}`, windowMs: 12 * 60 * 60 * 1000,
+    }, now) : null;
+    if (b) out.push(b);
   }
   return out;
 }

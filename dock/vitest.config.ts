@@ -9,5 +9,5 @@ export default defineConfig({
     __DOCK_VERSION__: String(Number(readFileSync(new URL("../schema/VERSION", import.meta.url), "utf8").trim())),
     __DOCK_RELEASES__: JSON.stringify(releases),
   },
-  test: { include: ["src/**/*.test.ts"] },
+  test: { include: ["src/**/*.test.ts", "drivers/**/*.test.ts"] },
 });

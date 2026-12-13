@@ -120,4 +120,13 @@ class HomeModelsTest {
         assertEquals(1, AdminJson.decodeFromString(DismissResult.serializer(), """{"dismissed":1}""").dismissed)
         assertTrue(AdminJson.decodeFromString(RefreshResult.serializer(), """{"refreshed":true}""").refreshed)
     }
+
+    @Test
+    fun `a device the Dock needs a hand with stays on Home, paired or not`() {
+        val paired = TabletCard(dockId = "k1", serial = "S1", need = "set_up", known = KnownDevice(id = "d1", name = "Kid's device", userId = "u1"))
+        assertFalse(paired.showOnHome)
+        val stuck = paired.copy(notice = "Unlock the device.")
+        assertTrue(stuck.showOnHome)
+        assertTrue(stuck.stuck)
+    }
 }

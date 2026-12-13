@@ -8,6 +8,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { DockTablet, InstallGuardParams, PairTabletParams, RotateTokenParams, SetupTabletParams, TuneGuardParams, TypeEmailParams, TypePasswordParams, UninstallGuardParams, UpdateGuardAdbParams } from "./api";
 import { parseDeviceOwner } from "./adb/parse";
+import type { Keeper } from "./keeper";
 import type { Adb } from "./adb/types";
 import type { TabletScanner } from "./tablets";
 import { log } from "./log";
@@ -27,6 +28,8 @@ export interface ProvisionDeps {
   sleep?: (ms: number) => Promise<void>;
   /** When given, what a command could not set is added here, for the Server to log. */
   problems?: string[];
+  /** Lets the Guard run where the maker stops apps in the background. */
+  keeper?: Pick<Keeper, "run">;
 }
 
 /**
@@ -133,6 +136,16 @@ async function allowUsage(deps: ProvisionDeps, serial: string, step: Step): Prom
   return "Usage access is not granted, so time limits and usage history will not work.";
 }
 
+/** Lets the Guard run where the maker stops it (keeper.ts). Returns what a person still has to do; never fails the command. */
+async function allowWithMaker(deps: ProvisionDeps, tablet: DockTablet, step: Step): Promise<string | null> {
+  try {
+    return (await deps.keeper?.run(tablet, step))?.notice?.message ?? null;
+  } catch (e) {
+    log(`Device ${tablet.serial}: could not see whether the Guard may run: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
+}
+
 const SCREENSHOT_SERVICE = `${GUARD_PACKAGE}/${GUARD_PACKAGE}.ScreenshotService`;
 
 /**
@@ -233,7 +246,7 @@ async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): 
   const owner = await adb.shell(serial, `dpm set-device-owner ${ADMIN_COMPONENT}`);
   if (!/\bSuccess\b/.test(owner.out)) throw new SetupFailed(`Android would not make the Guard Device Owner: ${firstLine(owner.out) || "no answer"}`);
 
-  return [await allowUsage(deps, serial, step), await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step)];
+  return [await allowUsage(deps, serial, step), await exemptFromBattery(deps, serial, step), await allowWithMaker(deps, tablet, step), await allowScreenshots(deps, serial, step)];
 }
 
 /**
@@ -272,6 +285,8 @@ export function rotateToken(deps: ProvisionDeps, p: RotateTokenParams): Promise<
   return withProgress(deps, p.serial, async (step) => {
     const tablet = await freshTablet(deps, p.serial, step);
     if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this device.");
+    // Before the Guard is told anything: a maker that stops it would swallow its own signal to reconnect.
+    await allowWithMaker(deps, tablet, step);
     step("Giving the Guard a new token");
     const sent = await deps.adb.shell(tablet.adbSerial,
       `am broadcast -n ${GUARD_PACKAGE}/.ProvisionReceiver -a ${GUARD_PACKAGE}.ROTATE --es server ${q(p.serverUrl)} --es token ${q(p.deviceToken)}${identityExtras(p)}`,
@@ -299,7 +314,7 @@ export function updateGuard(deps: ProvisionDeps, p: UpdateGuardAdbParams): Promi
     const apk = await fetchApk(deps, p.apkUrl, p.apkSha256);
     step("Updating the Guard");
     await deps.adb.install(tablet.adbSerial, apk);
-    return withNotes(deps, `Guard updated to version ${p.version}.`, [await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)]);
+    return withNotes(deps, `Guard updated to version ${p.version}.`, [await allowWithMaker(deps, tablet, step), await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)]);
   });
 }
 
@@ -310,16 +325,21 @@ export function tuneGuard(deps: ProvisionDeps, p: TuneGuardParams): Promise<stri
     const tablet = await freshTablet(deps, p.serial, step);
     if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this device.");
     const serial = tablet.adbSerial;
-    return withNotes(deps, "The Guard has what it needs.", [await allowUsage(deps, serial, step), await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step), await setDisplayQuietly(deps, serial, step)]);
+    return withNotes(deps, "The Guard has what it needs.", [await allowUsage(deps, serial, step), await exemptFromBattery(deps, serial, step), await allowWithMaker(deps, tablet, step), await allowScreenshots(deps, serial, step), await setDisplayQuietly(deps, serial, step)]);
   });
 }
 
 export function pairTablet(deps: ProvisionDeps, p: PairTabletParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
-    const result = await pair(deps, p, step);
+    const checked = await freshTablet(deps, p.serial, step);
+    if (!isGuardOwner(checked)) throw new SetupFailed("The Guard is not Device Owner on this device yet. Install it first.");
+    // Before pairing: a Guard paired again tells its running service to move to the new Server, and a maker that stops
+    // the Guard swallows that, leaving the live connection on the old one.
+    const blocked = await allowWithMaker(deps, checked, step);
+    const result = await pair(deps, p, step, checked);
     // A Guard set up by hand, or by an older Dock, has no exemption yet; asking again is harmless.
     const tablet = deps.scanner.find(p.serial);
-    return withNotes(deps, result, tablet ? [await exemptFromBattery(deps, tablet.adbSerial, step), await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)] : []);
+    return withNotes(deps, result, tablet ? [await exemptFromBattery(deps, tablet.adbSerial, step), blocked, await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)] : []);
   });
 }
 

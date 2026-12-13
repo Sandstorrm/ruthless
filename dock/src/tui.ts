@@ -85,6 +85,19 @@ function tabletLine(t: DockTablet): string {
   return `  ${name}  ${t.serial === name ? "" : t.serial}  ${battery}  ${describeTablet(t)}`.replace(/\s{3,}/g, "  ");
 }
 
+/** `text` broken at spaces into lines of at most `cols` columns. */
+function wrap(text: string, cols: number): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    if (line && line.length + 1 + word.length > cols) {
+      out.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  return line ? [...out, line] : out;
+}
+
 /** The screen as exactly `rows` lines of exactly `cols` columns (colours do not count towards the width). */
 export function render(state: DockState, logs: readonly LogLine[], view: View, size: { cols: number; rows: number }, now = Date.now()): string[] {
   const { cols, rows } = size;
@@ -109,11 +122,20 @@ export function render(state: DockState, logs: readonly LogLine[], view: View, s
     line(` adb ${state.adbReady && state.adb ? `${state.adb.version} (${state.adb.source === "system" ? "this computer's" : "downloaded"})` : "starting..."}`
       + `  ·  ${state.reportError ? `Server not answering: ${state.reportError}` : state.lastReportAt ? `last report ${ago(state.lastReportAt, now)}` : "no report yet"}`, dim);
     out.push(fit("", cols));
-    const tabletRows = Math.max(1, Math.min(state.tablets.length || 1, Math.floor((rows - 8) / 2)));
     line(` Devices (${state.tablets.length})`, bold);
     if (state.tablets.length === 0) line("  None attached. Plug one in with a USB cable.", dim);
-    for (const t of state.tablets.slice(0, tabletRows)) line(tabletLine(t));
-    if (state.tablets.length > tabletRows) line(`  ... and ${state.tablets.length - tabletRows} more`, dim);
+    // Devices get half the screen, and never push the log's heading or the keys off it.
+    const room = Math.max(1, Math.min(Math.floor((rows - 8) / 2), rows - out.length - 4));
+    let used = 0, shown = 0;
+    for (const t of state.tablets) {
+      const warning = t.notice ? wrap(t.notice.message, Math.max(20, cols - 6)).map((l, i) => `    ${i === 0 ? "!" : " "} ${l}`) : [];
+      if (shown > 0 && used + 1 + warning.length > room) break;
+      line(tabletLine(t));
+      for (const w of warning.slice(0, room - used - 1)) line(w, yellow);
+      used += 1 + warning.length;
+      shown++;
+    }
+    if (state.tablets.length > shown) line(`  ... and ${state.tablets.length - shown} more`, dim);
     out.push(fit("", cols));
     line(" Log", bold);
     out.push(...logArea(Math.max(0, rows - out.length - 1)));

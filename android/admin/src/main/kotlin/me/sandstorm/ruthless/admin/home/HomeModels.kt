@@ -27,6 +27,8 @@ data class TabletCard(
     val guardVersion: Int? = null,
     /** What the Dock is doing to it right now, while a setup runs. */
     val busy: String? = null,
+    /** What a person still has to do on the device because the Dock could not, in words. */
+    val notice: String? = null,
     val need: String = "offline",
     val known: KnownDevice? = null,
     val firstSeenAt: Long = 0,
@@ -45,8 +47,11 @@ data class TabletCard(
     /** Docked: paired to a device, answering over ADB and charging (the same test as the Docked chip). */
     val docked: Boolean get() = state == "device" && charging == true && known != null
 
-    /** Home keeps showing a tablet until it is paired; only one that is set up and paired is left to its User's card. */
-    val showOnHome: Boolean get() = !(needKind == TabletNeed.SetUp && known != null)
+    /** The Guard is on it and the Dock needs a hand with it: that outranks "Set up". */
+    val stuck: Boolean get() = notice != null && needKind == TabletNeed.SetUp
+
+    /** Home keeps showing a tablet until it is paired; only one that is set up, paired and needs nothing is left to its User's card. */
+    val showOnHome: Boolean get() = !(needKind == TabletNeed.SetUp && known != null) || notice != null
 }
 
 /** A paired Dock (`DockCard` in `lib/panel.ts`). Times are epoch ms. */

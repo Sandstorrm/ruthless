@@ -55,6 +55,8 @@ export interface DeviceCard {
   docked: boolean;
   /** What the device still lacks that only a Dock can grant (`Heartbeat.missing`): it was set up or paired without one. */
   needsDock: Grant[];
+  /** What a person has to do on the device, when an online Dock that sees it says so (`DockNotice`). */
+  notice: string | null;
   /** The timeout that is on for it, if any (`lib/timeouts.ts`). */
   timeout: TimeoutState | null;
   /** The Guard on it is older than the APK the Server hosts. `latestVersion` is that APK's version. */
@@ -84,6 +86,13 @@ export function dockedTablets(db: Db, now = Date.now()): Map<string, string> {
   return new Map(db.select().from(dockTablets).all().filter((t) => online.has(t.dockId) && t.state === "device" && t.charging === true).map((t) => [t.serial, t.dockId]));
 }
 
+/** What online Docks say a person has to do, by serial. */
+function dockNotices(db: Db, now: number): Map<string, string> {
+  const online = onlineDockIds(db, now);
+  return new Map(db.select({ serial: dockTablets.serial, dockId: dockTablets.dockId, notice: dockTablets.notice }).from(dockTablets).all()
+    .flatMap((t) => (t.notice !== null && online.has(t.dockId) ? [[t.serial, t.notice] as const] : [])));
+}
+
 /** The serials of the docked tablets. */
 export function dockedSerials(db: Db, now = Date.now()): Set<string> {
   return new Set(dockedTablets(db, now).keys());
@@ -92,6 +101,7 @@ export function dockedSerials(db: Db, now = Date.now()): Set<string> {
 export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCard[] {
   forgetExpiredRemovals(db, now); // Also swept hourly; doing it here means the panel never shows one that is overdue.
   const docked = dockedSerials(db, now);
+  const notices = dockNotices(db, now);
   const latest = cachedGuard();
   const active = isNull(devices.removedAt);
   const rows = userId ? db.select().from(devices).where(and(eq(devices.userId, userId), active)).all() : db.select().from(devices).where(active).all();
@@ -106,6 +116,7 @@ export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCa
       dockingEnabled: d.dockingEnabled,
       docked: d.serial !== null && docked.has(d.serial),
       needsDock: missingFor(d.id),
+      notice: (d.serial !== null && notices.get(d.serial)) || null,
       timeout: timeoutOf(d, now),
       outdated: isOutdated(d.version, latest), latestVersion: latest?.version ?? null,
     };

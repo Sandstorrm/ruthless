@@ -162,6 +162,18 @@ describe("installGuard and pairTablet", () => {
     expect(c.map((x) => x.split(" ")[0])).toEqual(["install", "dpm", "appops", "appops", "cmd", "appops", "appops", "cmd", "pm", "settings", "settings", "settings", "settings"]);
   });
 
+  it("lets the Guard run before pairing it or changing its token, so its signal to reconnect is not swallowed", async () => {
+    adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device d9"', "cmd deviceidle whitelist": WHITELISTED } });
+    let sentBefore: boolean[] = [];
+    deps.keeper = { run: async () => { sentBefore.push(commands().some((c) => c.startsWith("am broadcast"))); return { notice: null, locked: false }; } };
+    await pairTablet(deps, { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", pairingToken: "tok" });
+    expect(sentBefore).toEqual([false]);
+    adb.calls.length = 0;
+    sentBefore = [];
+    await rotateToken(deps, { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", deviceToken: "tok2" });
+    expect(sentBefore).toEqual([false]);
+  });
+
   it("pairs a tablet that has the Guard, replacing an old pairing when asked", async () => {
     adb.tablets.push({ adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "am broadcast": 'Broadcast completed: result=0, data="OK: paired as device d9"', "cmd deviceidle whitelist": WHITELISTED } });
     const p = { serial: "RZ2Y700TEST", serverUrl: "http://s:3010", pairingToken: "tok" };
