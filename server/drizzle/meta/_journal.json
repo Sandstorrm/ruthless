@@ -127,6 +127,20 @@
       "when": 1795968909229,
       "tag": "0017_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797113540373,
+      "tag": "0018_app_installed_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797122898165,
+      "tag": "0019_device_timeout",
+      "breakpoints": true
     }
   ]
 }

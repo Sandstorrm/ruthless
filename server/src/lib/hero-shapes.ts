@@ -9,6 +9,8 @@ interface Shape {
   center: Pt;
   radius: Radial;
   holes: { center: Pt; radius: Radial }[];
+  /** Further solid outlines laid over the first, for what no single ray from one point can trace (a music note). */
+  parts?: { center: Pt; radius: Radial }[];
   motion: "spin" | "rock";
 }
 
@@ -17,6 +19,8 @@ export interface HeroBlob {
   /** Path data for each frame; the animation loops back to the first. */
   frames: string[];
   motion: "spin" | "rock";
+  /** `nonzero` for a shape made of overlapping parts; the rest use `evenodd`, which cuts their holes. */
+  fillRule?: "nonzero";
 }
 
 /** How far a ray from `c` at `angle` travels before it leaves the polygon (the polygon must be star-shaped about `c`). */
@@ -100,6 +104,50 @@ const SHAPES: Record<string, () => Shape> = {
   }),
 };
 
+/** A rectangle with round corners, as points going round from its top edge. */
+function rounded(x1: number, y1: number, x2: number, y2: number, r: number): Pt[] {
+  const corner = (cx: number, cy: number, from: number): Pt[] =>
+    Array.from({ length: 7 }, (_, i) => [cx + r * Math.cos(from + (i / 6) * (Math.PI / 2)), cy + r * Math.sin(from + (i / 6) * (Math.PI / 2))]);
+  return [...corner(x2 - r, y1 + r, -Math.PI / 2), ...corner(x2 - r, y2 - r, 0), ...corner(x1 + r, y2 - r, Math.PI / 2), ...corner(x1 + r, y1 + r, Math.PI)];
+}
+const dot = (x: number, y: number, r: number) => ({ center: [x, y] as Pt, radius: () => r });
+/** A tilted oval, seen from its own middle. */
+const oval = (center: Pt, rx: number, ry: number, tilt: number) => ({ center, radius: (a: number) => 1 / Math.hypot(Math.cos(a - tilt) / rx, Math.sin(a - tilt) / ry) });
+
+/** A rounded box with a tail put into its bottom edge, left of the middle (after the two right-hand corners of seven points). */
+const BUBBLE: Pt[] = (() => {
+  const box = rounded(5, 10, 95, 72, 24);
+  return [...box.slice(0, 14), [46, 72], [17, 93], [27, 72], ...box.slice(14)];
+})();
+
+/** What drifts in the device popup's empty live box: what a device is used for. */
+const LIVE: (() => Shape)[] = [
+  // A game controller: a d-pad and two buttons.
+  () => ({
+    center: [50, 45],
+    radius: polar([[22, 24], [40, 22], [60, 22], [78, 24], [88, 32], [93, 48], [96, 66], [93, 76], [86, 80], [78, 78], [70, 70], [62, 62], [38, 62], [30, 70], [22, 78], [14, 80], [7, 76], [4, 66], [7, 48], [12, 32]], [50, 45]),
+    holes: [hole([[25.5, 30], [34.5, 30], [34.5, 38.5], [43, 38.5], [43, 47.5], [34.5, 47.5], [34.5, 56], [25.5, 56], [25.5, 47.5], [17, 47.5], [17, 38.5], [25.5, 38.5]]), dot(65, 48, 6.5), dot(76, 36, 6.5)],
+    motion: "rock",
+  }),
+  // A video play badge.
+  () => ({ center: [50, 50], radius: polar(rounded(4, 17, 96, 83, 22)), holes: [hole([[39, 32], [70, 50], [39, 68]])], motion: "rock" }),
+  // A music note: stem and flag, and the head laid over the foot of the stem.
+  () => ({
+    center: [52, 19],
+    radius: polar([[44, 8], [60, 8], [77, 17], [87, 32], [86, 50], [78, 38], [70, 34], [60, 32], [60, 76], [44, 76]], [52, 19]),
+    parts: [oval([40, 76], 21, 16, -0.4)],
+    holes: [],
+    motion: "rock",
+  }),
+  // A chat bubble with its tail and three dots.
+  () => ({
+    center: [50, 42],
+    radius: polar(BUBBLE, [50, 42]),
+    holes: [dot(30, 41, 7), dot(50, 41, 7), dot(70, 41, 7)],
+    motion: "rock",
+  }),
+];
+
 const lobed = (name: string): Shape => {
   const { n, amp, base } = lobedFor(name);
   return { center: [50, 50], radius: (a) => 50 * base * (1 + amp * Math.cos(n * a)), holes: [], motion: "spin" };
@@ -145,7 +193,20 @@ function frames(shape: Shape, seed: number): string[] {
       });
       return `M${pts.join("L")}Z`;
     };
-    return [ring(shape.center, shape.radius, outlineMean, OUTLINE_POINTS, 1), ...shape.holes.map((h, i) => ring(h.center, h.radius, holeMeans[i], HOLE_POINTS, 0.8))].join("");
+    return [
+      ring(shape.center, shape.radius, outlineMean, OUTLINE_POINTS, 1),
+      // Parts wobble less, so they stay joined.
+      ...(shape.parts ?? []).map((p) => ring(p.center, p.radius, meanOf(p.radius), HOLE_POINTS, 0.5)),
+      ...shape.holes.map((h, i) => ring(h.center, h.radius, holeMeans[i], HOLE_POINTS, 0.8)),
+    ].join("");
+  });
+}
+
+/** The four in the empty live box, made the same way as the header shapes. */
+export function liveBlobs(): HeroBlob[] {
+  return LIVE.map((make, i) => {
+    const shape = make();
+    return { frames: frames(shape, 41 + i * 101), motion: shape.motion, fillRule: shape.parts && "nonzero" };
   });
 }
 

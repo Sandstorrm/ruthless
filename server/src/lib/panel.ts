@@ -7,6 +7,7 @@ import { getDb, type Db } from "@/db";
 import { devices, dockTablets, docks, users } from "@/db/schema";
 import type { DeviceIcon } from "./device-icons";
 import { isSetUp, SESSION_COOKIE, validSession } from "./admin-auth";
+import { missingFor, type Grant } from "./dock-tune";
 import { getHeartbeatMs, onlineWithinMs } from "./heartbeat";
 import { isDockLive } from "./dock-live";
 import { tabletCards, type TabletCard } from "./dock-tablets";
@@ -16,6 +17,7 @@ import { forgetExpiredDockRemovals } from "./dock-removal";
 import { forgetExpiredRemovals } from "./remove-device";
 import { countFlagsByUser, listLogs } from "./logs";
 import { parsePrefs, PREFS_COOKIE, type Prefs } from "./prefs";
+import { timeoutOf, type TimeoutState } from "./timeouts";
 
 /** Sends the visitor to setup or login when they cannot see the panel. Call it at the top of every panel page. */
 export async function requirePanel(): Promise<Db> {
@@ -51,6 +53,10 @@ export interface DeviceCard {
   dockingEnabled: boolean;
   /** Plugged into a Dock that is online and charging (spec: Docking). Needs the device to have been set up or paired by a Dock. */
   docked: boolean;
+  /** What the device still lacks that only a Dock can grant (`Heartbeat.missing`): it was set up or paired without one. */
+  needsDock: Grant[];
+  /** The timeout that is on for it, if any (`lib/timeouts.ts`). */
+  timeout: TimeoutState | null;
   /** The Guard on it is older than the APK the Server hosts. `latestVersion` is that APK's version. */
   outdated: boolean;
   latestVersion: number | null;
@@ -99,6 +105,8 @@ export function deviceCards(db: Db, userId?: string, now = Date.now()): DeviceCa
       charging: d.charging ?? (typeof beat?.charging === "boolean" ? beat.charging : undefined),
       dockingEnabled: d.dockingEnabled,
       docked: d.serial !== null && docked.has(d.serial),
+      needsDock: missingFor(d.id),
+      timeout: timeoutOf(d, now),
       outdated: isOutdated(d.version, latest), latestVersion: latest?.version ?? null,
     };
   });

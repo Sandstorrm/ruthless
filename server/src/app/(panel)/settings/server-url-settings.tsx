@@ -112,6 +112,7 @@ export function ServerUrlSettings({ saved }: { saved: string[] }) {
       <div className="card-actions">
         {saved.length > 0 && <button type="button" className="danger" onClick={() => void save([], "Server addresses cleared.")} disabled={busy}>Clear</button>}
         <button type="button" className="secondary" onClick={() => setRows([...rows, ""])} disabled={busy || rows.length >= MAX_SERVER_URLS}><Icon name="plus" />Add address</button>
+        {rows.length >= MAX_SERVER_URLS && <small className="why">{MAX_SERVER_URLS} addresses is the most.</small>}
         <span className="grow" />
         <button disabled={busy || !changed}>{busy && <span className="loader" />}Save</button>
       </div>

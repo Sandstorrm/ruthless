@@ -401,7 +401,7 @@ components:
             Capability ids. Free strings, so a new Guard can report new ones without a schema change.
             Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
             offline_pin, logging, rules_engine, volume_caps, docking, screenshot, find_it,
-            current_app, app_inventory, block_installs, block_user_switching, timed_grants, new_apps.
+            current_app, app_inventory, block_installs, block_user_switching, timed_grants, new_apps, timeout.
     LiveMessage:
       type: object
       description: |
@@ -448,6 +448,13 @@ components:
         system:
           type: boolean
           description: Part of the system image (including updated system apps).
+        installedAt:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Unix time in milliseconds when the app was first installed on the device; an update does not change it. Absent
+            for system apps, which came with the device, and from Guards before build 85.
 
     # ---- policy ----
     PolicyBundle:
@@ -501,6 +508,8 @@ components:
           description: |
             Penalties the Server gave this device for missing a docking deadline. The Guard applies the ones whose `day` is
             the counting day it is in (RULES.md, "Penalties"). Only this device's, and only recent days.
+        timeout:
+          $ref: "#/components/schemas/Timeout"
         pinHash:
           description: Hash of the effective PIN (User override, else shared). The tablet never gets the PIN itself.
           oneOf:
@@ -524,6 +533,8 @@ components:
           type: boolean
           x-capability: show_system_apps
           description: Also manage system apps that have no launcher icon. Default false.
+        timeout:
+          $ref: "#/components/schemas/TimeoutSettings"
         alwaysOnApps:
           type: array
           uniqueItems: true
@@ -552,6 +563,38 @@ components:
           description: |
             Server side only. The plain PIN so the admin can view it. Removed before a policy is sent to a device;
             the device receives `pinHash` in the bundle instead.
+    TimeoutSettings:
+      type: object
+      description: |
+        What a timeout does on a device. Each field is merged on its own, the User's over the shared one (MERGE.md).
+        Starting a timeout is not part of the policy: see `Timeout`.
+      x-capability: timeout
+      properties:
+        allow:
+          type: string
+          enum: [none, emergency, phone, always]
+          description: |
+            What stays usable. none: nothing. emergency: an emergency call button. phone: emergency calls and the Phone
+            app. always: those and the "Always" apps. Default none. A call that comes in can always be answered.
+        message:
+          type: string
+          maxLength: 200
+          description: Shown on the locked screen. Absent or empty means the Guard's own words.
+        warnMinutes:
+          type: integer
+          minimum: 0
+          maximum: 30
+          description: How long the device warns before it locks. Default 0, it locks at once.
+    Timeout:
+      type: object
+      description: |
+        A timeout that is on for a device: the whole device is locked. In the bundle from when it is started until it is
+        over. The Guard follows it offline: it locks from `startsAt` until `endsAt`, or until it is ended.
+      required: [id, startsAt]
+      properties:
+        id: { type: string, description: Stays the same while the timeout is made longer. }
+        startsAt: { type: integer, format: int64, description: Epoch ms. Before it the device only warns. }
+        endsAt: { type: integer, format: int64, description: "Epoch ms. Absent means until an admin ends it or the PIN is entered on the device." }
     SharedPolicy:
       description: The general policy. Adds the settings that only exist here.
       allOf:
@@ -784,6 +827,10 @@ components:
           type: array
           items: { type: string, enum: [usage_access, screenshots, battery] }
           description: What this Guard still lacks that only a Dock can grant (see `tune_guard`). Empty when it lacks nothing; left out by older Guards.
+        timeoutDismissed:
+          type: string
+          maxLength: 64
+          description: The `id` of a timeout ended on the device with the PIN. The Server then ends it too.
 
     # ---- timers ----
     GrantState:
@@ -889,6 +936,13 @@ components:
         commandId: { type: string }
         status: { type: string, enum: [done, failed, rejected, expired] }
         detail: { type: string }
+        problems:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 300 }
+          description: |
+            What a Dock could not set while doing the command, one sentence each, though the command itself is `done`.
+            The Server writes them to the device's log as `dock_problem`.
         ackedAt: { type: integer, format: int64 }
 
     # ---- docks ----

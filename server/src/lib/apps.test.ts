@@ -32,6 +32,13 @@ describe("app inventory", () => {
     ]);
   });
 
+  it("keeps the latest install date across devices, and none where no device sent one", () => {
+    const app = (id: string, installedAt?: number) => ({ id, label: id, launchable: true, system: false, ...(installedAt !== undefined && { installedAt }) });
+    replaceDeviceApps(db, adaTablet, [app("a", 1000), app("b", 3000), app("c")]);
+    replaceDeviceApps(db, adaPhone, [app("a", 2000), app("b"), app("c")]);
+    expect(listApps(db, ada)).toEqual([app("a", 2000), app("b", 3000), app("c")]);
+  });
+
   it("copes with duplicates, empty labels and big lists", () => {
     const many = Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, label: i === 0 ? "" : `P${i}`, launchable: true, system: false }));
     replaceDeviceApps(db, adaTablet, [...many, many[1]]);

@@ -65,9 +65,16 @@ const appSettings: z.ZodType<S["AppSettings"]> = z.strictObject({
   quickGrantMinutes: z.array(z.int().min(1)).optional(),
 });
 
+const timeoutSettings: z.ZodType<S["TimeoutSettings"]> = z.strictObject({
+  allow: z.enum(["none", "emergency", "phone", "always"]).optional(),
+  message: z.string().max(200).optional(),
+  warnMinutes: z.int().min(0).max(30).optional(),
+});
+
 // `version` is assigned by the server on every write, so edit requests never carry it.
 const commonShape = {
   showSystemApps: z.boolean().optional(),
+  timeout: timeoutSettings.optional(),
   alwaysOnApps: appIds.optional(),
   appSettings: z.record(z.string(), appSettings).optional(),
   dailyResetTime: time.optional(),
@@ -124,6 +131,7 @@ export const appInventoryInput: z.ZodType<S["AppInventory"]> = z.strictObject({
     label: z.string().max(255),
     launchable: z.boolean(),
     system: z.boolean(),
+    installedAt: z.number().int().nonnegative().optional(),
   })).max(5000),
 });
 
@@ -149,6 +157,7 @@ export const commandAckInput: z.ZodType<S["CommandAck"]> = z.strictObject({
   status: z.enum(["done", "failed", "rejected", "expired"]),
   ackedAt: z.int(),
   detail: z.string().max(500).optional(),
+  problems: z.array(z.string().max(300)).max(10).optional(),
 });
 
 export const commandAcksInput: z.ZodType<S["CommandAcks"]> = z.strictObject({ acks: z.array(commandAckInput).max(100) });
@@ -160,6 +169,7 @@ export const heartbeatInput: z.ZodType<S["Heartbeat"]> = z.strictObject({
   charging: z.boolean(),
   serial: z.string().min(1).max(128).optional(),
   missing: z.array(z.enum(["usage_access", "screenshots", "battery"])).max(10).optional(),
+  timeoutDismissed: z.string().min(1).max(64).optional(),
 });
 
 export const timersReportInput: z.ZodType<S["TimersReport"]> = z.strictObject({

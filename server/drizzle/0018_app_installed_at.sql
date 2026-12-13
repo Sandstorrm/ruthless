@@ -1,0 +1,1 @@
+ALTER TABLE `device_apps` ADD `installed_at` integer;

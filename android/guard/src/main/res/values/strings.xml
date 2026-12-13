@@ -3,5 +3,8 @@
     <string name="app_name">Guard</string>
     <string name="service_channel">Guard</string>
     <string name="service_text">Running</string>
+    <string name="timeout_channel">Timeout</string>
+    <string name="timeout_soon">This device locks in %1$d min</string>
+    <string name="timeout_message">This device is in a timeout.</string>
     <string name="screenshot_service_description">Lets the Ruthless Guard take a screenshot when an administrator asks for one.</string>
 </resources>

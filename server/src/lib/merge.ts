@@ -19,6 +19,8 @@ export interface EffectivePolicy {
   whitelist: string[];
   blacklist: string[];
   showSystemApps: boolean;
+  /** What a timeout does (not whether one is on). */
+  timeout: Required<S["TimeoutSettings"]>;
   alwaysOnApps: string[];
   appSettings: Record<string, AppSettings>;
   dailyResetTime: string;
@@ -49,6 +51,8 @@ function mergeRules(shared: Rule[] = [], user: Rule[] = []): Rule[] {
   return merged.filter((r) => r.enabled !== false);
 }
 
+export const TIMEOUT_DEFAULTS: Required<S["TimeoutSettings"]> = { allow: "none", message: "", warnMinutes: 0 };
+
 export function mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePolicy {
   return {
     mode: shared.mode ?? "whitelist",
@@ -59,6 +63,7 @@ export function mergePolicy(shared: SharedPolicy, user: UserPolicy): EffectivePo
     whitelist: user.whitelist ?? [],
     blacklist: user.blacklist ?? [],
     showSystemApps: user.showSystemApps ?? shared.showSystemApps ?? false,
+    timeout: { ...TIMEOUT_DEFAULTS, ...shared.timeout, ...user.timeout },
     alwaysOnApps: user.alwaysOnApps ?? shared.alwaysOnApps ?? [],
     appSettings: { ...shared.appSettings, ...user.appSettings },
     dailyResetTime: user.dailyResetTime ?? shared.dailyResetTime ?? "04:00",

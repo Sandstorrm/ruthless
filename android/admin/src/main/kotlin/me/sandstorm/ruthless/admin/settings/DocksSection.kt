@@ -12,15 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import me.sandstorm.ruthless.admin.versionLabel
@@ -39,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -64,6 +60,9 @@ import me.sandstorm.ruthless.admin.ui.LocalSnackbar
 import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.rememberClient
+import me.sandstorm.ruthless.admin.ui.DockCommands
+import me.sandstorm.ruthless.admin.ui.DockTexts
+import me.sandstorm.ruthless.admin.ui.rememberDockChoice
 
 /**
  * Settings > Docks: the paired Docks and how to add one. Their tablets are on Home. Each Dock is a card of its own:
@@ -245,12 +244,7 @@ private suspend fun removeDock(client: AdminClient, d: DockDto): String {
     return if (c.status == "done") "${d.name} is removing itself from its computer." else c.detail ?: "${d.name} could not remove itself."
 }
 
-private enum class DockMode(val label: String, val text: String) {
-    Run("Try it", "Runs the Dock from a folder called ruthless-dock in the current directory. Nothing is installed; stop it with Ctrl+C and delete the folder to remove it."),
-    Install("Install", "Keeps the Dock in ~/.local/share/ruthless-dock and starts it on boot as a systemd service (asks for sudo). Linux with systemd only."),
-}
-
-/** Makes a one-time code and the two commands that carry it. The Dock that uses one shows up in the list and the sheet says so. */
+/** Makes a one-time code and the commands that carry it. The Dock that uses one shows up in the list and the sheet says so. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AddDockSheet(known: Set<String>, nav: AdminNav, onDismiss: () -> Unit, onPaired: () -> Unit) {
@@ -260,7 +254,7 @@ private fun AddDockSheet(known: Set<String>, nav: AdminNav, onDismiss: () -> Uni
     var code by remember { mutableStateOf<DockCodeDto?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var paired by remember { mutableStateOf(false) }
-    var mode by remember { mutableStateOf(DockMode.Run) }
+    val choice = rememberDockChoice()
     var note by remember { mutableStateOf<String?>(null) }
     val before = remember { known }
 
@@ -292,18 +286,19 @@ private fun AddDockSheet(known: Set<String>, nav: AdminNav, onDismiss: () -> Uni
     }
 
     val current = code
+    val texts = current?.let { DockTexts(it.run, it.install, it.macRun, it.link) }
     SettingsSheet(
         title = "Add a Dock",
         icon = Icons.Filled.Computer,
         onDismiss = onDismiss,
-        actions = {
+        actions = { close ->
             when {
                 paired -> ExButton(onClick = { onDismiss(); nav.tab(Route.Home) }, modifier = Modifier.fillMaxWidth()) { Text("Go to Home") }
                 current != null -> ExButton(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         scope.launch {
-                            val text = if (mode == DockMode.Run) current.run else current.install
+                            val text = texts?.let(choice::command).orEmpty()
                             val copied = try {
                                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Dock command", text)))
                                 true
@@ -318,7 +313,7 @@ private fun AddDockSheet(known: Set<String>, nav: AdminNav, onDismiss: () -> Uni
                     Text("Copy", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMediumEmphasized)
                 }
             }
-            ExTonalButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(if (paired) "Stay here" else if (current != null) "Done" else "Close") }
+            ExTonalButton(onClick = close, modifier = Modifier.fillMaxWidth()) { Text(if (paired) "Stay here" else if (current != null) "Done" else "Close") }
         },
     ) {
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -336,16 +331,10 @@ private fun AddDockSheet(known: Set<String>, nav: AdminNav, onDismiss: () -> Uni
             }
             else -> {
                 Text(
-                    "Paste one command into a terminal on the computer that will hold the devices' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
+                    "Run one command in a terminal on the computer that will hold the devices' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
                     style = MaterialTheme.typography.bodyLarge, color = muted,
                 )
-                Choice(DockMode.entries, mode, { it.label }, { mode = it }, icon = { if (it == DockMode.Run) Icons.Filled.PlayArrow else Icons.Filled.SaveAlt })
-                Text(mode.text, style = MaterialTheme.typography.bodyMedium, color = muted)
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                    SelectionContainer {
-                        Text(if (mode == DockMode.Run) current.run else current.install, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
-                    }
-                }
+                DockCommands(texts!!, choice)
                 Text(
                     "One use. The code expires ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(current.expiresAt))}. It will not be shown again.",
                     style = MaterialTheme.typography.bodyMedium, color = muted,

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Modal } from "@/app/confirm-dialog";
 import { Dropdown } from "@/app/dropdown";
 import { Segmented } from "@/app/controls";
+import { DockLink } from "@/app/dock-link";
 import { Icon } from "@/app/icons";
 import { useToast } from "@/app/toast";
 import { canSetUp, needText, type TabletNeed } from "@/lib/dock-need";
@@ -74,7 +75,12 @@ export function TabletRow({ tablet: t, dockName, dockOnline, onSetup, onRefreshe
       name={startable && dockOnline ? <button type="button" className="device-open" onClick={open}>{tabletName(t)}</button> : tabletName(t)}
       meta={meta}
       // A tablet that is simply ready needs no sentence: the badge says it is plugged in.
-      notes={t.need !== "new" && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this device is not paired with a User." : needText(t.need, t.accountTypes)}</span>}
+      notes={(t.need !== "new" || (startable && !dockOnline)) && (
+        <>
+          {t.need !== "new" && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this device is not paired with a User." : needText(t.need, t.accountTypes)}</span>}
+          {startable && !dockOnline && <span className="meta why">This <DockLink /> is offline. Start the computer it runs on.</span>}
+        </>
+      )}
       chips={<span className={`chip ${chip.tone}`}>{t.need === "busy" && <span className="loader" />}{chip.pulse && <span className="dot" />}{chip.label}</span>}
       actions={
         <>

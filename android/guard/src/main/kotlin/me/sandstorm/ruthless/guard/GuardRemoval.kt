@@ -56,6 +56,7 @@ object GuardRemoval {
         // Stop everything that could hide an app again, and make a late pass find nothing to enforce.
         context.getSystemService(JobScheduler::class.java).cancelAll()
         context.stopService(Intent(context, GuardService::class.java))
+        TimeoutLock(context, store).release()
         store.forgetEverything()
         Thread.sleep(800)
 

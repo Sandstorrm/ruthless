@@ -607,6 +607,30 @@
    }
   },
   {
+   "type": "dock_problem",
+   "data": {
+    "command": "tune_guard",
+    "problems": [
+     "The device would not set: dark mode.",
+     "Screenshots are not switched on."
+    ]
+   },
+   "expected": {
+    "label": "Dock could not set",
+    "summary": "The device would not set: dark mode. Screenshots are not switched on.",
+    "tone": "bad"
+   }
+  },
+  {
+   "type": "dock_problem",
+   "data": {},
+   "expected": {
+    "label": "Dock could not set",
+    "summary": "The Dock could not set something on this device.",
+    "tone": "bad"
+   }
+  },
+  {
    "type": "docking_checked",
    "data": {
     "result": "docked"
@@ -1868,6 +1892,72 @@
     "label": "Some other event",
     "summary": "",
     "tone": "quiet"
+   }
+  },
+  {
+   "type": "timeout_started",
+   "data": {
+    "minutes": 30,
+    "warnMinutes": 5
+   },
+   "expected": {
+    "label": "Timeout started",
+    "summary": "Locked for 30 min, after a 5 min warning",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "timeout_started",
+   "data": {},
+   "expected": {
+    "label": "Timeout started",
+    "summary": "Locked until it is ended",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "timeout_started",
+   "data": {
+    "minutes": 15,
+    "extended": true
+   },
+   "expected": {
+    "label": "Timeout started",
+    "summary": "Made 15 min longer",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "timeout_ended",
+   "data": {
+    "by": "admin"
+   },
+   "expected": {
+    "label": "Timeout ended",
+    "summary": "Ended by an admin",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "timeout_ended",
+   "data": {
+    "by": "pin"
+   },
+   "expected": {
+    "label": "Timeout ended",
+    "summary": "Ended on the device with the PIN",
+    "tone": "info"
+   }
+  },
+  {
+   "type": "timeout_ended",
+   "data": {
+    "by": "time"
+   },
+   "expected": {
+    "label": "Timeout ended",
+    "summary": "Its time ran out",
+    "tone": "info"
    }
   }
  ]

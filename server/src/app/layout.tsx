@@ -6,7 +6,11 @@ import { parseTheme, themeCss, THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
 /** Each page names itself (`title` in its own metadata); the tab then reads "Logs · Ruthless". */
-export const metadata: Metadata = { title: { default: "Ruthless", template: "%s · Ruthless" } };
+export const metadata: Metadata = {
+  title: { default: "Ruthless", template: "%s · Ruthless" },
+  // The name iOS suggests for the home screen, rather than the title of whichever page was added. The icon is apple-icon.png.
+  other: { "apple-mobile-web-app-title": "Ruthless" },
+};
 export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fefbff" }, { media: "(prefers-color-scheme: dark)", color: "#1b1b1f" }] };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

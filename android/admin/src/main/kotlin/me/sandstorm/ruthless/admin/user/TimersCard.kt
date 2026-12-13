@@ -27,15 +27,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -99,13 +96,13 @@ import me.sandstorm.ruthless.admin.ui.Loader
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
 import me.sandstorm.ruthless.admin.ui.ShapeBadge
 import me.sandstorm.ruthless.admin.ui.Tone
-import me.sandstorm.ruthless.admin.ui.connectedButtonShapes
 import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.rememberClient
 import me.sandstorm.ruthless.admin.ui.rememberLoader
 import me.sandstorm.ruthless.admin.ui.springIn
 import me.sandstorm.ruthless.admin.ui.toneAt
+import me.sandstorm.ruthless.admin.ui.UsageNote
 
 /** How often the numbers are fetched, as the panel does. The Guard reports usage about every 30 seconds while it changes. */
 private const val POLL_MS = 5_000L
@@ -114,7 +111,7 @@ private const val PREFS = "admin_ui"
 private const val MINUTES_KEY = "ruthless.grantMinutes"
 
 /** The lengths offered as one tap; any other can be typed or stepped to. */
-private val PRESETS = listOf(5, 15, 30, 60)
+internal val PRESETS = listOf(5, 15, 30, 60)
 private const val STEP = 5
 
 /** The sentence for a failed call: the Server's own `message` when it sent one. */
@@ -153,12 +150,12 @@ internal fun LoadingBox() {
 }
 
 /**
- * What is running for a User now: timed grants (with extend and end), time used today against each daily limit, and
- * a way to grant an app for a while. A grant goes to all of the User's devices, as their limits are shared.
+ * A User's timers: [timeout] (locking their devices), timed grants (give, extend, end) and their usage, today's against
+ * each daily limit and past days'. A grant goes to all of the User's devices, as their limits are shared.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun TimersCard(userId: String) {
+fun TimersCard(userId: String, noUsage: List<String> = emptyList(), timeout: @Composable () -> Unit) {
     val timers = rememberLoader(userId) { getAs<UserTimers>("/api/admin/users/$userId/timers") }
     val context = rememberLoader(userId) { getAs<TimerContext>("/api/admin/users/$userId/timer-context") }
     LaunchedEffect(userId) {
@@ -171,17 +168,28 @@ fun TimersCard(userId: String) {
     val c = context.state.value
     Column(Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         when {
-            t is LoadState.Ready && c is LoadState.Ready -> TimersBody(userId, t.value, c.value, onSent = timers.reload)
+            t is LoadState.Ready && c is LoadState.Ready -> TimersBody(userId, t.value, c.value, noUsage, onSent = timers.reload, timeout = timeout)
             t is LoadState.Failed -> InlineLoaded(timers) {}
             c is LoadState.Failed -> InlineLoaded(context) {}
             else -> ExpressiveCard(Modifier.fillMaxWidth()) { LoadingBox() }
         }
+        // Locking does not wait for the usage numbers.
+        if (t !is LoadState.Ready || c !is LoadState.Ready) TimeoutSection(timeout)
+    }
+}
+
+/** The timeout, as a part of Timers. */
+@Composable
+private fun TimeoutSection(timeout: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SubTitle("Timeout")
+        timeout()
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TimersBody(userId: String, timers: UserTimers, ctx: TimerContext, onSent: () -> Unit) {
+private fun TimersBody(userId: String, timers: UserTimers, ctx: TimerContext, noUsage: List<String>, onSent: () -> Unit, timeout: @Composable () -> Unit) {
     val client = rememberClient()
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
@@ -236,35 +244,27 @@ private fun TimersBody(userId: String, timers: UserTimers, ctx: TimerContext, on
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Running grants: a solid card per app with a huge countdown, and +5 / +15 / End now as a connected group.
-        if (running.isEmpty()) {
-            ExpressiveCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ShapeBadge("no-grant", Tone.Secondary, size = 56.dp) { Icon(Icons.Filled.HourglassTop, null, tint = Tone.Secondary.onContainer()) }
-                    Text("No app has extra time right now.", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                }
+        SubTitle("Give extra time")
+        running.forEachIndexed { i, g ->
+            key(g.app) {
+                RunningBlock(
+                    "${label(g.app)} allowed · ${span(g.endsAt - now)} left", detail = null, enabled = !busy, Modifier.springIn(i),
+                    onExtend = { send("extend", g.app, it) }, onEnd = { send("revoke", g.app) },
+                )
             }
         }
-        running.forEachIndexed { i, g ->
-            key(g.app) { GrantCard(label(g.app), span(g.endsAt - now), !busy, Modifier.springIn(i), onExtend = { send("extend", g.app, it) }, onEnd = { send("revoke", g.app) }) }
-        }
-
-        SubTitle("Give extra time")
         GiveForm(ctx, ::label, !busy) { app, minutes -> send("start", app, minutes) }
 
-        SubTitle("Used today")
-        when {
-            timers.devices.isEmpty() -> ExpressiveCard(Modifier.fillMaxWidth()) { Text("No device has reported usage yet.", style = MaterialTheme.typography.bodyLarge) }
-            rows.isEmpty() -> ExpressiveCard(Modifier.fillMaxWidth()) { Text("Nothing used yet today.", style = MaterialTheme.typography.bodyLarge) }
-            else -> Column(Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()), verticalArrangement = Arrangement.spacedBy(GroupGap)) {
-                rows.forEachIndexed { i, r ->
-                    key(r.app) { GroupItem(i, rows.size, Modifier.springIn(i)) { UsageItem(label(r.app), r) } }
-                }
-            }
+        TimeoutSection(timeout)
+
+        SubTitle("Usage")
+        UsageNote(noUsage, Modifier.padding(horizontal = 8.dp))
+        ExpressiveCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+            UsageChart(userId, timers.day, timers.usageMs, labels, ctx.limits, rows)
         }
         if (timers.devices.isNotEmpty()) {
             val n = timers.devices.size
-            Note("Counted across $n ${if (n == 1) "device" else "devices"}, as the devices last reported.")
+            Note("Counted across $n ${if (n == 1) "device" else "devices"}. Hours and past days come from the logs, a few minutes behind.")
         }
     }
 }
@@ -282,28 +282,25 @@ private fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
 }
 
+/**
+ * Something running now (a lock, an app's extra time), as in the panel: what and for how long, and its buttons at their own
+ * size. [onExtend] is null when there is no end to move.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun GrantCard(name: String, left: String, enabled: Boolean, modifier: Modifier, onExtend: (Int) -> Unit, onEnd: () -> Unit) {
+internal fun RunningBlock(
+    line: String, detail: String?, enabled: Boolean, modifier: Modifier = Modifier, onExtend: ((Int) -> Unit)?, onEnd: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
-    ColorCard(scheme.primary, scheme.onPrimary, modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.padding(horizontal = 8.dp)) {
-                Text(name, style = MaterialTheme.typography.titleLargeEmphasized)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(left, style = MaterialTheme.typography.displayMediumEmphasized, modifier = Modifier.alignByBaseline())
-                    Text("left", style = MaterialTheme.typography.titleLarge, modifier = Modifier.alignByBaseline())
+    ColorCard(scheme.tertiaryContainer, scheme.onTertiaryContainer, modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(line, style = MaterialTheme.typography.titleLarge)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onExtend != null) {
+                    for (m in listOf(5, 15)) ExTonalButton(onClick = { onExtend(m) }, enabled = enabled) { Text("+$m min", maxLines = 1) }
                 }
-            }
-            val quiet = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer)
-            val danger = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.errorContainer, contentColor = scheme.onErrorContainer)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                listOf(Triple("+5 min", quiet) { onExtend(5) }, Triple("+15 min", quiet) { onExtend(15) }, Triple("End now", danger, onEnd)).forEachIndexed { i, (text, colors, action) ->
-                    FilledTonalButton(
-                        onClick = action, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        shapes = connectedButtonShapes(i, 3), contentPadding = PaddingValues(horizontal = 8.dp), colors = colors,
-                    ) { Text(text, style = MaterialTheme.typography.labelLargeEmphasized, maxLines = 1) }
-                }
+                ExButton(onClick = onEnd, enabled = enabled) { Text("End", maxLines = 1) }
             }
         }
     }
@@ -338,7 +335,7 @@ private fun GiveForm(ctx: TimerContext, label: (String) -> String, enabled: Bool
                 if (digits.isNotEmpty()) prefs.edit().putString(MINUTES_KEY, digits).apply()
             }
 
-            AppField(label(app)) { picking = true }
+            PickField("App to grant", label(app), "Choose another app") { picking = true }
             val focus = LocalFocusManager.current
             val lengthAndGive = remember { BringIntoViewRequester() }
             var typing by remember { mutableStateOf(false) }
@@ -368,6 +365,7 @@ private fun GiveForm(ctx: TimerContext, label: (String) -> String, enabled: Bool
                 ExButton(onClick = { focus.clearFocus(); if (minutes != null) give(app, minutes) }, enabled = enabled && valid, modifier = Modifier.fillMaxWidth()) {
                     Text(if (valid) "Give ${span(minutes!! * MINUTE_MS)}" else "Give", style = MaterialTheme.typography.titleMediumEmphasized)
                 }
+                if (!valid) Text("Enter 1 to $MAX_MINUTES minutes.", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
             }
             Text(
                 "The app works for that long whatever blocks it, then closes at once. It goes to all of this User's devices.",
@@ -378,19 +376,19 @@ private fun GiveForm(ctx: TimerContext, label: (String) -> String, enabled: Bool
     }
 }
 
-/** The app to grant, as a tall filled field that opens the picker sheet. */
+/** What a form is for (the app to grant, the device to lock), as a tall filled field that opens the picker. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AppField(name: String, onClick: () -> Unit) {
+internal fun PickField(title: String, name: String, change: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     ColorCard(scheme.surface, scheme.onSurface, Modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             LetterBadge(name)
             Column(Modifier.weight(1f)) {
-                Text("App to grant", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 Text(name, style = MaterialTheme.typography.titleLargeEmphasized)
             }
-            Icon(Icons.Filled.UnfoldMore, contentDescription = "Choose another app", tint = scheme.onSurfaceVariant)
+            Icon(Icons.Filled.UnfoldMore, contentDescription = change, tint = scheme.onSurfaceVariant)
         }
     }
 }
@@ -405,7 +403,7 @@ private fun LetterBadge(name: String, tone: Tone = toneAt(name.hashCode() and 0x
 /** A big editable number of minutes between a minus and a plus button. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MinutesStepper(text: String, onChange: (String) -> Unit) {
+internal fun MinutesStepper(text: String, onChange: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     val value = text.toIntOrNull() ?: 0
@@ -449,8 +447,10 @@ private fun AppSheet(apps: List<GrantApp>, selected: String, onPick: (String) ->
     var query by remember { mutableStateOf("") }
     val shown = apps.filter { it.label.contains(query.trim(), ignoreCase = true) }
     val scheme = MaterialTheme.colorScheme
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
     ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = onDismiss, sheetState = sheet,
         containerColor = scheme.surfaceContainer,
     ) {
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -471,7 +471,7 @@ private fun AppSheet(apps: List<GrantApp>, selected: String, onPick: (String) ->
                 itemsIndexed(shown, key = { _, a -> a.id }) { i, a ->
                     val on = a.id == selected
                     GroupItem(
-                        i, shown.size, Modifier.animateItem(), onClick = { onPick(a.id) },
+                        i, shown.size, Modifier.animateItem(), onClick = { scope.launch { sheet.hide() }.invokeOnCompletion { onPick(a.id) } },
                         color = if (on) scheme.primaryContainer else scheme.surfaceContainerHighest,
                         contentColor = if (on) scheme.onPrimaryContainer else scheme.onSurface,
                         contentPadding = PaddingValues(12.dp),
@@ -488,10 +488,10 @@ private fun AppSheet(apps: List<GrantApp>, selected: String, onPick: (String) ->
     }
 }
 
-/** One app's line in Used today: name and time used large, and against a limit a wavy bar. */
+/** One app's line under Usage: name and time used large, and against a limit a wavy bar. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun UsageItem(name: String, r: UsageRow) {
+internal fun UsageItem(name: String, r: UsageRow) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

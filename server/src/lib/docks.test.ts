@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, sqliteOf, type Db } from "@/db";
 import { dockTablets, docks } from "@/db/schema";
-import { authenticateDock, createDockCode, DOCK_CODE_TTL_MS, pairDock, pairingLocked, reportDockStatus, resetPairingMisses, revokeDock } from "./docks";
+import { authenticateDock, createDockCode, DOCK_CODE_TTL_MS, lookUpDockCode, pairDock, pairingLocked, reportDockStatus, resetPairingMisses, revokeDock } from "./docks";
 import { authenticateDevice } from "./device-auth";
 import { createPairingToken } from "./pairing";
 import { createUser, ensureSharedPolicy } from "./policies";
@@ -112,5 +112,28 @@ describe("the status the Dock sends", () => {
     for (const state of ["device", "unauthorized", "offline", "no_debugging", "adb_blocked"] as const) {
       expect(dockStatusInput.safeParse({ version: 28, platform: "linux", tablets: [{ serial: "S", adbSerial: "S", state }] }).success).toBe(true);
     }
+  });
+});
+
+describe("looking up a setup link's code", () => {
+  it("finds a live code however it is typed, without using it up", () => {
+    const { code, expiresAt } = createDockCode(db);
+    expect(lookUpDockCode(db, code.toLowerCase().replaceAll("-", ""))).toEqual({ state: "ok", code, expiresAt });
+    expect(pairDock(db, code, info)).not.toBeNull();
+  });
+
+  it("is dead once used or expired, and that is not counted as guessing", () => {
+    const used = createDockCode(db, 1000).code;
+    pairDock(db, used, info, 2000);
+    const old = createDockCode(db, 1000).code;
+    for (let i = 0; i < 20; i++) expect(lookUpDockCode(db, used, 3000)).toEqual({ state: "dead" });
+    expect(lookUpDockCode(db, old, 1000 + DOCK_CODE_TTL_MS)).toEqual({ state: "dead" });
+    expect(pairingLocked(3000)).toBe(false);
+  });
+
+  it("counts codes that were never issued, and then makes everyone wait", () => {
+    const { code } = createDockCode(db);
+    for (let i = 0; i < 10; i++) expect(lookUpDockCode(db, "AAAA-AAAA-AAAA")).toEqual({ state: "dead" });
+    expect(lookUpDockCode(db, code)).toEqual({ state: "locked" });
   });
 });

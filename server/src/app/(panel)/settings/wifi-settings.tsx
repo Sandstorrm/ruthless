@@ -18,9 +18,9 @@ const PROBLEMS: Record<string, string> = {
 /**
  * The Wi-Fi the setup wizard QR code joins before it downloads the Guard. Optional: without it the wizard asks for a
  * network by hand. The password is part of the QR code, so it is kept as it is (like the Quick sign in password) and
- * never shown again after saving. The pairing dialog's Factory setup tab opens this in a dialog of its own, with [onClose].
+ * never shown again after saving. The pairing dialog's Factory setup tab links here (`#setup-wifi`).
  */
-export function WifiSettings({ saved, onClose, onSaved }: { saved: WifiState; onClose?: () => void; onSaved?: () => void }) {
+export function WifiSettings({ saved }: { saved: WifiState }) {
   const router = useRouter();
   const toast = useToast();
   const [ssid, setSsid] = useState(saved.ssid ?? "");
@@ -54,7 +54,6 @@ export function WifiSettings({ saved, onClose, onSaved }: { saved: WifiState; on
     setMessage("");
     toast("Wi-Fi saved.");
     router.refresh();
-    onSaved?.();
   }
 
   async function clear() {
@@ -105,7 +104,6 @@ export function WifiSettings({ saved, onClose, onSaved }: { saved: WifiState; on
       </small>
       {message && <small className="error" role="alert">{message}</small>}
       <div className="card-actions">
-        {onClose && <button type="button" className="link" onClick={onClose}>Cancel</button>}
         <span className="grow" />
         {has && <button type="button" className="secondary" disabled={busy} onClick={clear}>Clear</button>}
         <button type="submit" disabled={busy || !changed}>{busy && <span className="loader" />}Save</button>

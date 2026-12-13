@@ -110,8 +110,13 @@ class GuardStore(context: Context) {
     /** Forgets the pairing, the policy and the hidden-app list, for removal. After this the Guard enforces nothing. */
     fun forgetEverything() {
         prefs.edit().remove("server_url").remove("server_urls").remove("server_key").remove("device_id").remove("user_id").remove("device_token").remove("bundle").remove("touched")
-            .remove("usage").remove("grants").remove("grant_windows").remove("others_usage").remove("trusted_clock").apply()
+            .remove("usage").remove("grants").remove("grant_windows").remove("others_usage").remove("trusted_clock").remove("timeout_dismissed").apply()
     }
+
+    /** The id of the timeout the PIN ended here. The bundle may still carry it until the Server hears. */
+    var timeoutDismissed: String?
+        get() = prefs.getString("timeout_dismissed", null)
+        set(v) { prefs.edit().apply { if (v == null) remove("timeout_dismissed") else putString("timeout_dismissed", v) }.apply() }
 
     /** Packages the Enforcer has hidden or suspended, so it can undo them when the policy no longer blocks them. */
     var touchedPackages: Set<String>

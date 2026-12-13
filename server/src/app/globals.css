@@ -34,12 +34,19 @@ small { font-size: 0.8125rem; }
 .grow { flex: 1; }
 .lead { color: var(--md-on-surface-variant); font-size: 1.0625rem; margin: 0 0 1.5rem; max-width: 40rem; }
 
+/* Every :hover rule sits under `(hover: hover)`: a touch screen keeps the last touched thing "hovered" after the finger has
+   lifted, scrolled or not, and it stayed raised and tinted. */
+/* A tap or a long press on something you press selects no text and leaves no grey flash. What you might copy stays selectable. */
+html { -webkit-tap-highlight-color: transparent; }
+button, a.btn, a.secondary, [role=button], summary, label, .nav-item, .chip, .segmented, .device, .cards .card, .stat, .swatch, .dd-option, .dd-head, .snackbar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+code, pre, input, textarea { -webkit-user-select: text; user-select: text; }
+
 /* State layer shared by everything pressable. */
 button, a.secondary, a.btn, .nav-item, .row-link, .chip.pick { position: relative; }
 button::before, a.secondary::before, a.btn::before, .nav-item::before, .row-link::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; pointer-events: none; transition: opacity var(--t-effects);
 }
-button:hover:not(:disabled)::before, a.secondary:hover::before, a.btn:hover::before, .nav-item:hover::before, .row-link:hover::before { opacity: 0.08; }
+@media (hover: hover) { button:hover:not(:disabled)::before, a.secondary:hover::before, a.btn:hover::before, .nav-item:hover::before, .row-link:hover::before { opacity: 0.08; } }
 button:active:not(:disabled)::before, a.secondary:active::before, a.btn:active::before, .row-link:active::before { opacity: 0.12; }
 
 /* Buttons: fully round, and the shape morphs square while pressed. */
@@ -50,7 +57,7 @@ button, a.secondary, a.btn {
   font: 700 1rem/1 var(--font); letter-spacing: 0.01em; text-decoration: none; white-space: nowrap;
   transition: border-radius var(--t-spatial), transform var(--t-spatial), background-color var(--t-effects);
 }
-button:hover:not(:disabled), a.secondary:hover { border-radius: 1.1rem; }
+@media (hover: hover) { button:hover:not(:disabled), a.secondary:hover { border-radius: 1.1rem; } }
 button:active:not(:disabled), a.secondary:active, a.btn:active { border-radius: 0.6rem; transform: scale(0.95); }
 button.secondary, a.secondary { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 button.danger { background: var(--deny-container); color: var(--on-deny-container); }
@@ -65,7 +72,7 @@ input:not([type=checkbox]):not([type=radio]) {
   border: 1px solid var(--md-outline); border-radius: var(--shape-lg); background: transparent;
   transition: border-color var(--t-effects), box-shadow var(--t-effects);
 }
-input:not([type=checkbox]):not([type=radio]):hover { border-color: var(--md-on-surface); }
+@media (hover: hover) { input:not([type=checkbox]):not([type=radio]):hover { border-color: var(--md-on-surface); } }
 input:not([type=checkbox]):not([type=radio]):focus { outline: 0; border-color: var(--md-primary); box-shadow: 0 0 0 1px var(--md-primary); }
 .field { position: relative; display: block; min-width: 0; }
 /* Needs the same :not() chain as the generic input rule, or that rule wins and the value runs into the label. */
@@ -133,7 +140,7 @@ main.narrow { min-height: 100dvh; display: grid; align-content: center; gap: 1.5
 .auth-card form { gap: 1rem; }
 .auth-card h1 { margin: 0; font-size: clamp(2.75rem, 12vw, 4rem); font-weight: 850; font-stretch: 135%; letter-spacing: -0.035em; }
 .brand-mark { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 42% 58% 36% 64% / 56% 40% 60% 44%; background: var(--md-primary); color: var(--md-on-primary); transition: border-radius 700ms var(--spring-spatial), transform 700ms var(--spring-spatial); }
-.brand-mark:hover { border-radius: 50%; transform: rotate(12deg) scale(1.05); }
+@media (hover: hover) { .brand-mark:hover { border-radius: 50%; transform: rotate(12deg) scale(1.05); } }
 .brand-mark .icon { width: 2rem; height: 2rem; }
 form { display: grid; gap: 0.75rem; }
 
@@ -145,7 +152,7 @@ form { display: grid; gap: 0.75rem; }
 .nav-item::before { display: none; }
 .nav-pill { display: grid; place-items: center; width: 3.5rem; height: 2.25rem; border-radius: 1.125rem; transition: background-color var(--t-effects), border-radius var(--t-spatial), width var(--t-spatial); }
 .nav-item .nav-pill { background: color-mix(in srgb, var(--tone) 12%, transparent); color: var(--tone); }
-.nav-item:hover .nav-pill { background: color-mix(in srgb, var(--tone) 24%, transparent); }
+@media (hover: hover) { .nav-item:hover .nav-pill { background: color-mix(in srgb, var(--tone) 24%, transparent); } }
 .nav-item[aria-current=page] { color: var(--on-tone-container); }
 .nav-item[aria-current=page] .nav-pill { background: var(--tone-container); color: var(--on-tone-container); width: 4.5rem; box-shadow: inset 0 0 0 2px var(--tone); }
 .nav-item:active .nav-pill { border-radius: 0.5rem; }
@@ -157,6 +164,9 @@ form { display: grid; gap: 0.75rem; }
 .panel > :nth-child(2) { animation-delay: 60ms; }
 .panel > :nth-child(3) { animation-delay: 120ms; }
 .panel > :nth-child(n+4) { animation-delay: 180ms; }
+/* A popup placed straight in the page is not part of that entrance. With its delay, it showed at full size and then played its
+   opening again. */
+.panel > dialog:nth-child(n) { animation-delay: 0s; }
 @keyframes enter { from { opacity: 0; transform: translateY(1.25rem); } }
 .crumb { display: inline-flex; align-items: center; gap: 0.25rem; margin-bottom: 0.75rem; text-decoration: none; font-weight: 600; font-size: 0.9375rem; }
 
@@ -173,7 +183,7 @@ form { display: grid; gap: 0.75rem; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
 .card { display: grid; align-content: start; gap: 0.75rem; padding: 1.5rem; border-radius: var(--shape-xxl); background: var(--md-surface-container); transition: border-radius var(--t-spatial), background-color var(--t-effects); }
 .cards:has(> .card:only-child) { grid-template-columns: minmax(0, 36rem); } /* One User: a roomy card, not a narrow one in an empty row. */
-.cards .card:hover:not(:has(.device:hover, dialog:hover)) { border-radius: var(--shape-xxxl) var(--shape-xxl) var(--shape-xxxl) var(--shape-xxl); }
+@media (hover: hover) { .cards .card:hover:not(:has(.device:hover, dialog:hover)) { border-radius: var(--shape-xxxl) var(--shape-xxl) var(--shape-xxxl) var(--shape-xxl); } }
 .card h2 { margin: 0; }
 /* Cards that follow each other in one section (not the Home grid, which has its own gap) keep a gap. */
 :not(.cards) > .card + .card { margin-top: 1rem; }
@@ -181,7 +191,7 @@ form { display: grid; gap: 0.75rem; }
 .card[data-tone="1"] { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); --avatar-bg: var(--md-tertiary); --avatar-fg: var(--md-on-tertiary); }
 .card[data-tone="2"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); --avatar-bg: var(--md-secondary); --avatar-fg: var(--md-on-secondary); }
 .card[data-tone] .chip:not(.ok):not(.bad):not(.warn) { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
-.card[data-tone] button.secondary, .card[data-tone] a.secondary { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
+.card[data-tone] button.secondary:not(:disabled), .card[data-tone] a.secondary { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
 .card[data-tone] .device .meta { color: var(--md-on-surface-variant); }
 .card-head { display: flex; align-items: center; gap: 0.875rem; }
 .card-head a { text-decoration: none; color: inherit; }
@@ -189,9 +199,9 @@ form { display: grid; gap: 0.75rem; }
 .avatar { position: relative; display: grid; place-items: center; flex: none; width: 4rem; height: 4rem; color: var(--avatar-fg, var(--md-on-primary)); }
 .avatar svg { position: absolute; inset: 0; fill: var(--avatar-bg, var(--md-primary)); transition: rotate 900ms var(--spring-spatial); }
 .avatar span { position: relative; font-weight: 800; font-stretch: 125%; font-size: 1.625rem; }
-.card:hover:not(:has(.device:hover, dialog:hover)) .avatar svg, .hero:hover .avatar svg { rotate: 40deg; }
+@media (hover: hover) { .card:hover:not(:has(.device:hover, dialog:hover)) .avatar svg, .hero:hover .avatar svg { rotate: 40deg; } }
 .app-icon { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; clip-path: polygon(100.0% 50.0%,99.6% 56.5%,98.3% 62.9%,96.2% 69.1%,93.3% 75.0%,89.7% 80.4%,85.4% 85.4%,80.4% 89.7%,75.0% 93.3%,69.1% 96.2%,62.9% 98.3%,56.5% 99.6%,50.0% 100.0%,43.5% 99.6%,37.1% 98.3%,30.9% 96.2%,25.0% 93.3%,19.6% 89.7%,14.6% 85.4%,10.3% 80.4%,6.7% 75.0%,3.8% 69.1%,1.7% 62.9%,0.4% 56.5%,0.0% 50.0%,0.4% 43.5%,1.7% 37.1%,3.8% 30.9%,6.7% 25.0%,10.3% 19.6%,14.6% 14.6%,19.6% 10.3%,25.0% 6.7%,30.9% 3.8%,37.1% 1.7%,43.5% 0.4%,50.0% 0.0%,56.5% 0.4%,62.9% 1.7%,69.1% 3.8%,75.0% 6.7%,80.4% 10.3%,85.4% 14.6%,89.7% 19.6%,93.3% 25.0%,96.2% 30.9%,98.3% 37.1%,99.6% 43.5%); background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); font-weight: 800; transition: clip-path 600ms var(--spring-spatial), rotate 600ms var(--spring-spatial); }
-tr:hover .app-icon, .app-icon:hover { clip-path: var(--shape); rotate: var(--tilt); }
+@media (hover: hover) { tr:hover .app-icon, .app-icon:hover { clip-path: var(--shape); rotate: var(--tilt); } }
 .devices { display: grid; gap: 0.5rem; }
 .device { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem 1rem; border-radius: var(--shape-xl); background: color-mix(in srgb, var(--md-surface) 72%, transparent); color: var(--md-on-surface); }
 .device .icon { color: var(--md-on-surface-variant); }
@@ -199,15 +209,16 @@ tr:hover .app-icon, .app-icon:hover { clip-path: var(--shape); rotate: var(--til
 /* A card that opens something: the name is a real button, and its click area is stretched over the whole card. Buttons in .device-side sit above it. */
 .device.clickable { transition: background-color var(--t-effects), color var(--t-effects), border-radius var(--t-spatial), transform var(--t-spatial), box-shadow var(--t-effects); }
 /* Hover is expressive: the card lifts and its corners morph unevenly, it fills with the primary colour, and the icon bubble inverts, tips and grows. */
-.device.clickable:hover, .card[data-tone] .device.clickable:hover { background: var(--md-primary); color: var(--md-on-primary); border-radius: var(--shape-xxl) var(--shape-lg) var(--shape-xxl) var(--shape-lg); transform: translateY(-2px) scale(1.012); box-shadow: 0 8px 20px rgb(0 0 0 / 0.28); }
-.device.clickable:hover .meta, .card[data-tone] .device.clickable:hover .meta { color: color-mix(in srgb, var(--md-on-primary) 80%, transparent); }
+@media (hover: hover) { .device.clickable:hover, .card[data-tone] .device.clickable:hover { background: var(--md-primary); color: var(--md-on-primary); border-radius: var(--shape-xxl) var(--shape-lg) var(--shape-xxl) var(--shape-lg); transform: translateY(-2px) scale(1.012); box-shadow: 0 8px 20px rgb(0 0 0 / 0.28); } }
+@media (hover: hover) { .device.clickable:hover .meta, .card[data-tone] .device.clickable:hover .meta { color: color-mix(in srgb, var(--md-on-primary) 80%, transparent); } }
 .device.clickable .device-icon { transition: background-color var(--t-effects), color var(--t-effects), border-radius var(--t-spatial), rotate var(--t-spatial), scale var(--t-spatial); }
-.device.clickable:hover .device-icon { background: var(--md-on-primary); color: var(--md-primary); border-radius: var(--shape-md); rotate: -10deg; scale: 1.14; }
-.device.clickable:hover .device-icon .icon { color: inherit; }
+@media (hover: hover) { .device.clickable:hover .device-icon { background: var(--md-on-primary); color: var(--md-primary); border-radius: var(--shape-md); rotate: -10deg; scale: 1.14; } }
+@media (hover: hover) { .device.clickable:hover .device-icon .icon { color: inherit; } }
 .device.clickable:active { transform: scale(0.985); box-shadow: none; }
 button.device-open { position: static; display: inline; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-weight: 700; letter-spacing: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; transform: none; transition: none; }
 /* The global button press (scale, round corners) must not reach this one: its ::after is the click area of the whole card, and shrinking it under the cursor would turn the click into a miss. */
-button.device-open:hover:not(:disabled), button.device-open:active:not(:disabled) { transform: none; border-radius: 0; }
+@media (hover: hover) { button.device-open:hover:not(:disabled) { transform: none; border-radius: 0; } }
+button.device-open:active:not(:disabled) { transform: none; border-radius: 0; }
 button.device-open::before { display: none; }
 button.device-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--shape-xl); cursor: pointer; }
 button.device-open:focus-visible { outline: none; }
@@ -230,7 +241,7 @@ button.device-open:focus-visible::after { outline: 3px solid var(--md-primary); 
 .alert a { color: inherit; }
 .alert .card-actions { justify-content: flex-end; margin-top: 0.75rem; }
 a.chip { text-decoration: none; transition: filter var(--t-effects); }
-a.chip:hover { filter: brightness(0.94); }
+@media (hover: hover) { a.chip:hover { filter: brightness(0.94); } }
 a.chip.flagged { position: relative; z-index: 1; }
 .token { display: grid; gap: 0.5rem; padding: 1rem 1.25rem; border-radius: var(--shape-xl); background: var(--md-primary-container); color: var(--md-on-primary-container); animation: enter 600ms var(--spring-spatial); }
 .token code { font-size: 1.5rem; font-weight: 600; letter-spacing: 0.04em; }
@@ -264,8 +275,6 @@ a.chip.flagged { position: relative; z-index: 1; }
 .qr-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.5rem; }
 .qr-step { display: grid; grid-template-rows: auto 1fr; justify-items: center; align-items: end; gap: 0.75rem; margin: 0; padding: 1rem 0.75rem; border-radius: var(--shape-xl); background: var(--md-surface-container-highest); text-align: center; }
 .qr-step figcaption small { display: block; }
-/* A card that is the whole content of a dialog (Setup Wi-Fi on top of the pairing dialog) brings no surface of its own. */
-dialog > form.card { margin: 0; padding: 0; background: none; box-shadow: none; }
 .empty { display: grid; justify-items: center; gap: 0.5rem; padding: 3rem 1rem; text-align: center; color: var(--md-on-surface-variant); border-radius: var(--shape-xxl); background: var(--md-surface-container); margin-bottom: 1.5rem; }
 .empty .brand-mark { width: 5rem; height: 5rem; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .empty strong { color: var(--md-on-surface); font-size: 1.25rem; }
@@ -299,7 +308,7 @@ table { border-collapse: collapse; width: 100%; }
 th { text-align: left; padding: 0.875rem 1rem; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.02em; color: var(--md-on-surface-variant); background: var(--md-surface-container-high); white-space: nowrap; }
 td { padding: 0.75rem 1rem; border-top: 1px solid var(--md-outline-variant); vertical-align: middle; }
 tbody tr { transition: background-color var(--t-effects); }
-tbody tr:hover { background: color-mix(in srgb, var(--md-on-surface) 5%, transparent); }
+@media (hover: hover) { tbody tr:hover { background: color-mix(in srgb, var(--md-on-surface) 5%, transparent); } }
 tr.tamper td { background: var(--deny-container); color: var(--on-deny-container); border-top-color: transparent; }
 td .app { display: flex; align-items: center; gap: 0.75rem; }
 td .app > span:last-child { display: grid; min-width: 0; }
@@ -320,7 +329,8 @@ td .app > span:last-child { display: grid; min-width: 0; }
 .col-grip { position: absolute; top: 0; right: -0.5rem; z-index: 1; width: 1rem; height: 100%; display: flex; align-items: center; justify-content: center; cursor: col-resize; touch-action: none; outline: 0; }
 /* The tick is a border, not a filled box: a box 3 px wide on a fractional position snaps to 2, 3 or 4 device pixels, a border does not, so every handle is the same size. It does not grow on hover either; only its colour changes. */
 .col-grip::before { content: ""; box-sizing: border-box; width: 0; height: 20px; border-left: 3px solid var(--md-outline); opacity: 0.6; transition: opacity var(--t-effects), border-color var(--t-effects); }
-.col-grip:hover::before, .col-grip:focus-visible::before, .col-grip:active::before { border-left-color: var(--md-primary); opacity: 1; }
+@media (hover: hover) { .col-grip:hover::before { border-left-color: var(--md-primary); opacity: 1; } }
+.col-grip:focus-visible::before, .col-grip:active::before { border-left-color: var(--md-primary); opacity: 1; }
 .log-details { color: var(--md-on-surface-variant); }
 tr.tamper .log-details { color: inherit; }
 @media (max-width: 40rem) {
@@ -356,8 +366,14 @@ tr.tamper .log-details { color: inherit; }
 .snack.leaving { pointer-events: none; animation: snack-shrink 450ms var(--spring-effects) forwards; }
 .snackbar { min-height: 0; width: fit-content; max-width: 100%; margin-top: 0.5rem; display: flex; align-items: center; gap: 1rem; padding: 0.875rem 1.5rem; border-radius: 1.5rem; background: var(--toast-bg); color: var(--toast-fg); box-shadow: 0 0 0 1px var(--toast-edge), 0 6px 24px rgb(0 0 0 / 0.3); animation: snack-in 500ms cubic-bezier(0.05, 0.7, 0.1, 1) backwards; font-size: 0.9375rem; pointer-events: auto; }
 .snack.leaving > .snackbar { animation: snack-out 450ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+/* A finger on a toast drags it, not the page. One already thrown out stays out while its room closes. */
+.snackbar.swipes { touch-action: none; }
+.snack > .snackbar[data-swiped] { animation: none; }
 .snackbar.sticky { width: 100%; padding: 0.5rem 0.5rem 0.5rem 1.5rem; gap: 0.75rem; }
 .snackbar.sticky .grow { flex: 1; }
+.snackbar.sticky button.jump-close { color: var(--toast-fg); flex: none; }
+.snackbar.sticky.jump { gap: 0.5rem; padding-left: 1.25rem; }
+.snackbar.sticky.jump button:not(.icon-btn) { flex: none; height: 2.5rem; padding: 0 1rem; }
 .snackbar.sticky button.link { color: var(--toast-fg); text-decoration: underline; }
 .snackbar.sticky .error { color: var(--deny); font-weight: 600; }
 @keyframes snack-grow { from { grid-template-rows: 0fr; } }
@@ -367,21 +383,51 @@ tr.tamper .log-details { color: inherit; }
 
 /* Dialog. */
 dialog { width: min(28rem, calc(100% - 2rem)); padding: 1.5rem; border: 0; border-radius: var(--shape-xxl); background: var(--md-surface-container-high); color: var(--md-on-surface); box-shadow: 0 12px 40px rgb(0 0 0 / 0.35); }
-dialog[open] { animation: pop 450ms var(--spring-spatial); }
+dialog[open] { display: flex; flex-direction: column; animation: pop 450ms var(--spring-spatial); }
+/* On the way out (Modal) it shrinks back and fades, its dim with it. A save bar on it goes at once: while the popup is
+   scaled, "fixed" inside it would mean fixed to it. */
+dialog[open][data-closing] { animation: pop-out 450ms cubic-bezier(0.4, 0, 0.2, 1) forwards; pointer-events: none; }
+dialog[data-closing]::backdrop { animation: fade-out 450ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+dialog[data-closing] .dock { display: none; }
+@keyframes pop-out { to { opacity: 0; transform: scale(0.85); } }
+@keyframes fade-out { to { opacity: 0; } }
+/* A popup taller than the screen keeps its heading and scrolls what is under it. The body reaches the popup's edges, so
+   nothing is clipped short of them. */
+.modal-body { min-height: 0; overflow: hidden auto; margin: 0 -1.5rem -1.5rem; padding: 0.25rem 1.5rem 1.5rem; }
+/* More to scroll to: that edge fades out, never a hard slice through a card or a line of text. */
+.scrolls { --fade-top: 0px; --fade-bottom: 0px; -webkit-mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); mask-image: linear-gradient(transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent); }
+/* What a row of tabs shows (view-slide.ts): its own margins stay inside it, so it measures the same while it grows. */
+.view:not(.dd-view) { display: flow-root; }
+.scrolls[data-above] { --fade-top: 2.5rem; }
+.scrolls[data-below] { --fade-bottom: 2.5rem; }
 dialog::backdrop { background: rgb(0 0 0 / 0.4); animation: fade 250ms var(--spring-effects); }
+/* The popup itself takes the focus when it opens (see Modal), and wears no ring for it. */
+dialog:focus, dialog:focus-visible { outline: none; }
 /* `.card dialog h2` too: dialogs are rendered inside cards, and `.card h2 { margin: 0 }` would otherwise win. */
-dialog h2, .card dialog h2 { margin: 0 0 1.25rem; }
+dialog h2, .card dialog h2 { margin: 0 0 1rem; }
 dialog.wide { width: min(40rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); }
 dialog .card-actions { justify-content: flex-end; margin-top: 1.5rem; }
-/* The row a link such as /settings#id points at, flashed for a second (see FlashTarget). The shadow pads it without moving anything. */
-.flash { border-radius: var(--shape-md); animation: flash 1.2s ease-out; }
-@keyframes flash {
-  0%, 55% { background-color: color-mix(in srgb, var(--md-primary) 24%, transparent); box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--md-primary) 24%, transparent); }
-  100% { background-color: transparent; box-shadow: 0 0 0 0.5rem transparent; }
-}
+/* Why a control is greyed out, or what a device is missing: in words, since a phone has no hover. */
+.why, .setting small .why { display: block; color: var(--warn); font-weight: 500; }
+.grant-form .why { flex-basis: 100%; }
+/* The page behind a popup stays where it is: nothing scrolls it while a modal is open. The gutter is always kept, so where
+   scrollbars take room the page does not jump sideways when a popup opens. */
+html { scrollbar-gutter: stable; }
+html:has(dialog:modal) { overflow: hidden; }
+dialog, dialog *, .dd-menu { overscroll-behavior: contain; }
+/* iPhone: nothing fixed stands over the page, or Safari paints the status bar solid. The popup and its dim are part of the
+   page, where it is scrolled to (see in-page-popup.ts). */
+dialog[data-in-page]:modal { position: absolute; top: var(--page-y); bottom: calc(-1 * var(--page-y)); }
+dialog[data-in-page]::backdrop { position: absolute; top: 0; bottom: auto; height: var(--page-height); }
+/* With the on-screen keyboard up, a popup and its save bar keep to the part of the screen still in sight (see still-page.ts). */
+html[data-keyboard] dialog:modal { top: var(--vv-top); bottom: var(--vv-bottom); max-height: calc(var(--vv-height) - 1rem); }
+html[data-keyboard] dialog[data-in-page]:modal { top: var(--vv-page-top); bottom: calc(100% - var(--vv-page-top) - var(--vv-height)); }
+html[data-keyboard] dialog:modal .dock { bottom: calc(var(--vv-bottom) + 0.5rem); }
+/* The bar then sits on the popup: its last rows can still be scrolled up clear of it. */
+html[data-keyboard] dialog:modal:has(.dock-sticky:not(:empty)) .dd-body { padding-bottom: 5.5rem; }
 @keyframes pop { from { opacity: 0; transform: scale(0.85); } }
 @keyframes fade { from { opacity: 0; } }
-button.danger.solid { background: var(--deny); color: var(--md-surface); }
+button.danger.solid:not(:disabled) { background: var(--deny); color: var(--md-surface); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
@@ -411,7 +457,7 @@ button.danger.solid { background: var(--deny); color: var(--md-surface); }
 .stat { display: grid; gap: 0.25rem; padding: 1.25rem 1.5rem; border-radius: var(--shape-xxl); background: var(--md-secondary-container); color: var(--md-on-secondary-container); transition: border-radius var(--t-spatial), transform var(--t-spatial); }
 .stat:nth-child(2) { background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); border-radius: var(--shape-xxl) var(--shape-xxxl) var(--shape-xxl) var(--shape-xxl); }
 .stat:nth-child(3) { background: var(--md-primary-container); color: var(--md-on-primary-container); border-radius: var(--shape-xxxl) var(--shape-xxl) var(--shape-xxl) var(--shape-xxl); }
-.stat:hover { transform: translateY(-4px) rotate(-1deg); border-radius: var(--shape-xxxl); }
+@media (hover: hover) { .stat:hover { transform: translateY(-4px) rotate(-1deg); border-radius: var(--shape-xxxl); } }
 .stat b { font-size: 3.5rem; font-weight: 850; font-stretch: 135%; line-height: 1; letter-spacing: -0.03em; }
 .stat b small { font-size: 1.5rem; opacity: 0.6; }
 .stat span { font-weight: 600; }
@@ -426,7 +472,7 @@ button.danger.solid { background: var(--deny); color: var(--md-surface); }
 .tile i:nth-child(2) { background: var(--s); border-radius: 0.4rem 1rem 0.4rem 0.4rem; }
 .tile i:nth-child(3) { background: var(--t); border-radius: 0.4rem 0.4rem 1rem 0.4rem; }
 .tile .icon { position: absolute; inset: 0; margin: auto; width: 1.75rem; height: 1.75rem; padding: 0.25rem; border-radius: 50%; background: var(--md-surface); color: var(--md-on-surface); opacity: 0; transform: scale(0.4); transition: opacity var(--t-effects), transform var(--t-spatial); }
-.swatch:hover .tile { transform: scale(1.06) rotate(-4deg); border-radius: 1.1rem; }
+@media (hover: hover) { .swatch:hover .tile { transform: scale(1.06) rotate(-4deg); border-radius: 1.1rem; } }
 .tile[data-selected=true] { border-radius: 1.1rem; box-shadow: 0 0 0 3px var(--md-surface), 0 0 0 6px var(--md-primary); }
 .tile[data-selected=true] .icon { opacity: 1; transform: none; }
 .tile.rainbow { background: conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935); }
@@ -446,7 +492,7 @@ button.danger.solid { background: var(--deny); color: var(--md-surface); }
 .device-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--md-surface-container-high); color: var(--md-on-surface); }
 .device-icon .icon { color: inherit; }
 .device .device-icon { transition: border-radius var(--t-spatial); }
-.device:hover .device-icon { border-radius: var(--shape-md); }
+@media (hover: hover) { .device:hover .device-icon { border-radius: var(--shape-md); } }
 .device-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 0.5rem; }
 .device-kind { position: relative; display: grid; }
 .device-kind input { position: absolute; z-index: 1; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
@@ -501,8 +547,8 @@ tr.tamper details.raw summary { color: inherit; }
 .card:has(.card-head h2 a:focus-visible) { outline: 3px solid var(--md-primary); outline-offset: 3px; }
 .cards .card .card-actions { position: relative; z-index: 1; cursor: auto; }
 .card-head h2 { flex: 1; min-width: 0; }
-.open-hint { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: color-mix(in srgb, currentColor 14%, transparent); transition: transform var(--t-spatial), border-radius var(--t-spatial), background-color var(--t-effects); }
-.card:hover:not(:has(.device:hover, dialog:hover)) .open-hint { transform: translateX(4px) rotate(-8deg); border-radius: var(--shape-md); background: color-mix(in srgb, currentColor 24%, transparent); }
+.open-hint { pointer-events: none; /* It lies over the card's link, and moves on hover: the click must reach the link. */ display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: color-mix(in srgb, currentColor 14%, transparent); transition: transform var(--t-spatial), border-radius var(--t-spatial), background-color var(--t-effects); }
+@media (hover: hover) { .card:hover:not(:has(.device:hover, dialog:hover)) .open-hint { transform: translateX(4px) rotate(-8deg); border-radius: var(--shape-md); background: color-mix(in srgb, currentColor 24%, transparent); } }
 
 .device-kind input:disabled, .swatch input:disabled { opacity: 0; }
 
@@ -540,7 +586,7 @@ input, textarea { caret-color: var(--md-primary); }
 .m3-active::before { left: 0.375rem; background: var(--md-on-primary); }
 .m3-inactive::after { right: 0.375rem; background: var(--md-primary); }
 .m3-handle { position: relative; flex: none; width: 0.25rem; height: 2.75rem; border-radius: 0.125rem; background: var(--md-primary); transition: width var(--t-spatial), border-radius var(--t-spatial); }
-.m3-slider:hover .m3-handle { width: 0.3125rem; }
+@media (hover: hover) { .m3-slider:hover .m3-handle { width: 0.3125rem; } }
 .m3-slider[data-held] .m3-handle { width: 0.125rem; }
 .m3-bubble { position: absolute; bottom: calc(100% + 0.25rem); left: 50%; translate: -50% 0.5rem; min-width: 2.75rem; padding: 0.375rem 0.75rem; border-radius: 1.25rem; background: var(--md-primary); color: var(--md-on-primary); font-size: 0.8125rem; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; opacity: 0; scale: 0.8; transition: opacity var(--t-effects), translate var(--t-spatial), scale var(--t-spatial); }
 .m3-slider[data-held] .m3-bubble, .m3-slider:has(input:focus-visible) .m3-bubble { opacity: 1; translate: -50% 0; scale: 1; }
@@ -562,10 +608,46 @@ input, textarea { caret-color: var(--md-primary); }
 .meter .fill:first-child { border-radius: 0.25rem 0 0 0.25rem; }
 .meter .fill.granted { background: var(--md-secondary); }
 .meter .fill.avail { background: color-mix(in srgb, var(--md-secondary) 35%, transparent); border-radius: 0 0.25rem 0.25rem 0; }
-.usage-value { display: flex; align-items: center; gap: 0.5rem; }
+/* The Usage chart (usage-chart.tsx): a bar per day or hour, cut into apps. The eight colours were checked against the card in
+   both themes (colour-blind separation included); past eight an app is grey. The list under the chart names every one. */
+:root { --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17; --viz-7: #6a4ce2; --viz-8: #ec4647; --viz-other: color-mix(in srgb, var(--md-on-surface-variant) 45%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23; --viz-7: #9887ef; --viz-8: #eb6263; } }
+:root[data-theme=dark] { --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23; --viz-7: #9887ef; --viz-8: #eb6263; }
+.usage-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.usage-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2rem; }
+.usage-head button.link { height: 2rem; padding: 0 0.5rem; font-size: 0.875rem; }
+.usage-plot { display: flex; gap: 0.375rem; padding-top: 0.5rem; }
+/* The two gridlines' numbers, level with the top and the middle of the 9rem columns. */
+.usage-axis { position: relative; flex: none; width: 2rem; height: 9rem; font-size: 0.6875rem; color: var(--md-on-surface-variant); }
+.usage-axis span { position: absolute; right: 0; top: 0; translate: 0 -50%; }
+.usage-axis span + span { top: 50%; }
+/* Gridlines at the top, the middle and the baseline of the columns. */
+.usage-scroll { flex: 1; min-width: 0; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: thin; background-image: linear-gradient(var(--md-outline-variant), var(--md-outline-variant)), linear-gradient(var(--md-outline-variant), var(--md-outline-variant)), linear-gradient(var(--md-outline-variant), var(--md-outline-variant)); background-repeat: no-repeat; background-position: 0 0, 0 4.5rem, 0 9rem; background-size: 100% 1px; }
+.usage-loading { display: flex; align-items: center; justify-content: center; min-height: 11rem; }
+.usage-bars { display: flex; width: max-content; min-width: 100%; justify-content: flex-end; }
+.usage-bars.hours { width: 100%; }
+button.usage-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; flex: 0 0 2.5rem; min-width: 0; height: auto; gap: 0.25rem; padding: 0 0 0.25rem; border-radius: var(--shape-md); background: none; color: var(--md-on-surface-variant); font: 500 0.6875rem/1.2 var(--font); letter-spacing: normal; white-space: nowrap; }
+.usage-bars.hours button.usage-bar { flex: 1 1 0; border-radius: var(--shape-sm); }
+button.usage-bar:active:not(:disabled) { border-radius: var(--shape-md); transform: none; }
+@media (hover: hover) { button.usage-bar:hover:not(:disabled) { border-radius: var(--shape-md); } }
+button.usage-bar[aria-pressed=true] { background: var(--md-surface-container-highest); color: var(--md-on-surface); }
+.usage-bar small { font-size: inherit; min-height: 2.4em; }
+.usage-col { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 9rem; }
+/* 4px round at the data end, square on the baseline, a 2px gap between apps. */
+.usage-stack { display: flex; flex-direction: column-reverse; gap: 2px; width: min(1.5rem, calc(100% - 2px)); min-height: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
+.usage-stack i { flex-basis: 0; min-height: 0; }
+.usage-list { max-height: 15rem; overflow-y: auto; }
+.usage-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 0.625rem; row-gap: 0.375rem; padding: 0.5rem 0.25rem 0.5rem 0; }
+.usage-row strong { overflow-wrap: anywhere; }
+.usage-swatch { width: 0.875rem; height: 0.875rem; border-radius: 4px; }
+.usage-value { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.375rem; text-align: right; }
+.usage-extra { grid-column: 2 / -1; display: flex; }
+.scrolls-across { --fade-left: 0px; --fade-right: 0px; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent); }
+.scrolls-across[data-left] { --fade-left: 1.5rem; }
+.scrolls-across[data-right] { --fade-right: 1.5rem; }
 .grant-form { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.token .waiting, dialog > .waiting { display: flex; align-items: center; gap: 0.5rem; }
-.token .waiting .loader, dialog > .waiting .loader { width: 0.875rem; height: 0.875rem; }
+.token .waiting, .modal-body .waiting { display: flex; align-items: center; gap: 0.5rem; }
+.token .waiting .loader, .modal-body .waiting .loader { width: 0.875rem; height: 0.875rem; }
 .field.narrow { width: 9rem; }
 
 /* Docks: the Settings section, and the notice on Home for tablets a Dock has found. */
@@ -577,7 +659,25 @@ input, textarea { caret-color: var(--md-primary); }
 .dock-entry { display: grid; gap: 0.5rem; }
 .dock-entry .device { background: var(--md-surface-container); }
 .devices.nested { padding-left: 1rem; }
-.token code.command { display: block; font-size: 0.875rem; font-weight: 500; letter-spacing: 0; overflow-wrap: anywhere; user-select: all; }
+.token code.command { display: block; font-size: 0.875rem; font-weight: 500; letter-spacing: 0; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+/* The short way onto another computer, above the long command (Add a Dock). */
+.setup-link { display: grid; gap: 0.375rem; margin-bottom: 1rem; padding: 1rem 1.25rem; border-radius: var(--shape-xl); background: var(--md-surface-container-highest); }
+.setup-link > code { display: block; font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+.setup-link > span, .setup-link small { color: var(--md-on-surface-variant); }
+.message-input { width: min(22rem, 100%); }
+/* Locking devices (the User page). */
+.timeout-controls { display: grid; gap: 0.5rem; }
+/* What is running now, locks and extra time alike: one block each (devices locked together share one), with what, for how
+   long, and buttons at their own size. */
+.running-block { display: grid; gap: 0.25rem; padding: 0.875rem 1rem; border-radius: var(--shape-xl); background: var(--md-surface-container-highest); }
+.running-block small { color: var(--md-on-surface-variant); }
+.running-block .card-actions { justify-content: flex-start; margin-top: 0.375rem; }
+.running-block .card-actions button { height: 2.5rem; padding: 0 1.125rem; font-size: 0.9375rem; }
+/* The setup page a one-time Dock link opens, outside the panel. */
+main.setup-dock { display: grid; gap: 1rem; width: min(36rem, 100% - 2rem); margin: 0 auto; padding: 2rem 0 6rem; }
+main.setup-dock h1 { margin: 0; font-size: clamp(2.25rem, 9vw, 3.25rem); font-weight: 800; letter-spacing: -0.02em; }
+main.setup-dock p { margin: 0; }
+main.setup-dock .pair-tabs { margin: 0; }
 .setup-replace { display: grid; gap: 0.5rem; }
 @media (max-width: 40rem) {
   .notice { padding: 0.75rem; gap: 0.5rem; }
@@ -594,8 +694,6 @@ input, textarea { caret-color: var(--md-primary); }
 dialog.live { width: min(34rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); overflow-y: auto; }
 .live-app { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 1rem; min-height: 1.75rem; }
 .live-app strong { overflow-wrap: anywhere; }
-.live-shot { display: grid; place-items: center; min-height: 8rem; border-radius: var(--shape-xl); background: var(--md-surface-container); color: var(--md-on-surface-variant); overflow: hidden; text-align: center; padding: 0.5rem; }
-.live-shot img { display: block; max-width: 100%; max-height: 55vh; border-radius: var(--shape-l, 0.75rem); }
 .live-error { margin: 0.75rem 0 0; color: var(--deny); }
 button.secondary.on, .card[data-tone] dialog button.secondary.on { background: var(--md-primary); color: var(--md-on-primary); }
 .live-signin { display: grid; gap: 0.35rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--md-outline-variant); }
@@ -604,8 +702,7 @@ button.secondary.on, .card[data-tone] dialog button.secondary.on { background: v
 .live-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 
 /* The device dialog: a header with the device and its state, tabs for Live and Settings, rows in the settings. */
-dialog.device-dialog { width: min(36rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); padding: 0; flex-direction: column; overflow: hidden; }
-dialog.device-dialog[open] { display: flex; }
+dialog.device-dialog { width: min(36rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); padding: 0; overflow: hidden; }
 .dd-head { display: flex; align-items: center; gap: 0.875rem; padding: 1.25rem 1rem 0.75rem 1.5rem; }
 .dd-title { flex: 1; min-width: 0; display: grid; }
 dialog .dd-title h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
@@ -615,9 +712,30 @@ dialog .dd-title h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
 .dd-tabs .segmented { display: flex; width: 100%; }
 .dd-tabs .segmented label { flex: 1; }
 .dd-tabs .segmented span { width: 100%; justify-content: center; }
-.dd-body { flex: 1; overflow-y: auto; padding: 1rem 1.5rem 1.5rem; display: grid; align-content: start; gap: 1rem; }
+.dd-body { flex: 0 1 auto; min-height: 0; overflow: hidden auto; padding: 1rem 1.5rem 1.5rem; }
+.dd-view { display: grid; grid-auto-rows: max-content; align-content: start; gap: 1rem; }
 .dd-front { overflow-wrap: anywhere; }
-.dd-body .live-shot { min-height: 0; padding: 0; }
+/* The screen's place in Live. The whole box is the Watch control: no button in it, just a line of small text. */
+.dd-body button.live-frame { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; height: auto; aspect-ratio: 16 / 10; padding: 0.75rem; border-radius: var(--shape-xl); background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); font-size: 0.875rem; font-weight: 500; position: relative; isolation: isolate; overflow: hidden; }
+.dd-body button.live-frame.phone { width: auto; height: 40vh; aspect-ratio: 9 / 18; min-width: 11rem; justify-self: center; }
+.dd-body button.live-frame.shot { aspect-ratio: auto; }
+/* Before there is a picture, the header's kind of blobs (hero-blobs.tsx) in the shapes of what a device is used for, rocking
+   here and there behind the line of text. Still and grey while it cannot be used. */
+.live-blobs { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.live-blob { position: absolute; aspect-ratio: 1; height: auto; fill: var(--tone, var(--md-primary)); opacity: 0.4; animation: blob-in 900ms var(--spring-spatial) backwards, rock 9s ease-in-out infinite; }
+.live-blob:nth-child(1) { width: 40%; top: 2%; left: -1%; }
+.live-blob:nth-child(2) { width: 25%; top: -1%; right: 18%; opacity: 0.3; animation-duration: 900ms, 7s; animation-direction: normal, reverse; }
+.live-blob:nth-child(3) { width: 24%; bottom: 1%; left: 22%; opacity: 0.3; animation-duration: 900ms, 8s; animation-direction: normal, reverse; }
+.live-blob:nth-child(4) { width: 36%; right: -2%; bottom: 9%; animation-duration: 900ms, 10s; }
+/* A phone's screen is tall and narrow, where four in the corners made a stiff grid: there they zigzag down it, in uneven
+   sizes, out to the sides. */
+.live-frame.phone .live-blob:nth-child(1) { width: 70%; top: 4%; left: -3%; }
+.live-frame.phone .live-blob:nth-child(2) { width: 46%; top: 25%; right: -1%; }
+.live-frame.phone .live-blob:nth-child(3) { width: 43%; bottom: 23%; left: 3%; }
+.live-frame.phone .live-blob:nth-child(4) { width: 66%; right: -3%; bottom: 0; }
+.live-frame:disabled .live-blob { animation: none; fill: var(--md-on-surface); opacity: 0.08; }
+.live-frame .loader { width: 3rem; height: 3rem; margin-bottom: 0.25rem; color: var(--md-primary); }
+.live-frame img { display: block; max-width: 100%; max-height: 55vh; border-radius: var(--shape-md); }
 .dd-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .dd-toolbar > * { flex: 1 1 auto; }
 .dd-toolbar button, .dd-toolbar a.secondary { height: 2.5rem; padding: 0 1rem; font-size: 0.9375rem; }
@@ -632,13 +750,15 @@ dialog .dd-title h2 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
 .dd-name .field input:not([type=checkbox]):not([type=radio]) { background: var(--md-surface-container-highest); }
 /* The dropdowns of the device dialog (Dropdown in dropdown.tsx): a button, and a menu the page draws as a popover so it looks the same in every browser. */
 button.dd-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 0.5rem; height: 2.5rem; min-width: 7rem; max-width: 100%; padding: 0 0.625rem 0 1rem; border-radius: 1.25rem; background: var(--md-surface-container-highest); color: var(--md-on-surface); font: 600 0.9375rem/1 var(--font); letter-spacing: normal; }
-button.dd-trigger:hover:not(:disabled), button.dd-trigger:active:not(:disabled) { border-radius: 1.25rem; transform: none; }
+@media (hover: hover) { button.dd-trigger:hover:not(:disabled) { border-radius: 1.25rem; transform: none; } }
+button.dd-trigger:active:not(:disabled) { border-radius: 1.25rem; transform: none; }
 button.dd-trigger .icon { flex: none; width: 1.25rem; height: 1.25rem; color: var(--md-on-surface-variant); transition: rotate var(--t-spatial); }
 button.dd-trigger[aria-expanded=true] .icon { rotate: 180deg; }
 button.dd-trigger:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
 /* Outlined: the box of a text field. Field: the same, taller, with its label above the value like a text field's. */
 button.dd-trigger.dd-outlined, button.dd-trigger.dd-box { height: 3rem; min-width: 12rem; padding: 0 0.75rem 0 1rem; border: 1px solid var(--md-outline); border-radius: var(--shape-lg); background: transparent; font-weight: 400; font-size: 1rem; text-align: left; transition: border-color var(--t-effects), box-shadow var(--t-effects); }
-button.dd-trigger.dd-outlined:hover:not(:disabled), button.dd-trigger.dd-box:hover:not(:disabled), button.dd-trigger.dd-outlined:active:not(:disabled), button.dd-trigger.dd-box:active:not(:disabled) { border-radius: var(--shape-lg); border-color: var(--md-on-surface); }
+@media (hover: hover) { button.dd-trigger.dd-outlined:hover:not(:disabled), button.dd-trigger.dd-box:hover:not(:disabled) { border-radius: var(--shape-lg); border-color: var(--md-on-surface); } }
+button.dd-trigger.dd-outlined:active:not(:disabled), button.dd-trigger.dd-box:active:not(:disabled) { border-radius: var(--shape-lg); border-color: var(--md-on-surface); }
 button.dd-trigger.dd-outlined[aria-expanded=true], button.dd-trigger.dd-box[aria-expanded=true] { border-color: var(--md-primary); box-shadow: 0 0 0 1px var(--md-primary); }
 button.dd-trigger.dd-outlined:focus-visible, button.dd-trigger.dd-box:focus-visible { outline: 0; border-color: var(--md-primary); box-shadow: 0 0 0 1px var(--md-primary); }
 .dd-field { position: relative; display: block; min-width: 0; }
@@ -652,7 +772,8 @@ button.dd-trigger.dd-outlined:focus-visible, button.dd-trigger.dd-box:focus-visi
 @starting-style { .dd-menu:popover-open { opacity: 0; transform: translateY(-0.5rem) scale(0.96); } }
 .dd-option { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 0.625rem 0.75rem; border-radius: var(--shape-md); cursor: pointer; font-weight: 600; font-size: 0.9375rem; white-space: nowrap; outline: none; transition: background-color var(--t-effects); }
 .dd-option .icon { width: 1.125rem; height: 1.125rem; visibility: hidden; }
-.dd-option:hover, .dd-option:focus { background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); }
+@media (hover: hover) { .dd-option:hover { background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); } }
+.dd-option:focus { background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); }
 .dd-option[aria-selected=true] { background: var(--md-primary); color: var(--md-on-primary); }
 .dd-option[aria-selected=true] .icon { visibility: visible; }
 .dd-note { padding: 0 1rem 0.75rem; margin: 0; font-size: 0.8125rem; color: var(--md-on-surface-variant); }
@@ -664,7 +785,7 @@ button.dd-trigger.dd-outlined:focus-visible, button.dd-trigger.dd-box:focus-visi
    User cards behind it whatever their tone. It sits inside a tone card, so the card's chip and button washes are put back to the
    standard ones here (the card rules win on specificity, not order). */
 .card[data-tone] .device-dialog .chip:not(.ok):not(.bad):not(.warn) { background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); }
-.card[data-tone] .device-dialog button.secondary:not(.on), .card[data-tone] .device-dialog a.secondary { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.card[data-tone] .device-dialog button.secondary:not(.on):not(:disabled), .card[data-tone] .device-dialog a.secondary { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .device-dialog .dd-name .field input:not([type=checkbox]):not([type=radio]) { background: var(--md-surface-container-highest); }
 
 /* A device moved to another User flies between their cards (view transition named per device, see DeviceTile). The rest of the page only cross-fades. */
@@ -681,17 +802,17 @@ button.dd-trigger.dd-outlined:focus-visible, button.dd-trigger.dd-box:focus-visi
 @keyframes subsection-in { from { opacity: 0; transform: translateY(-0.75rem) scale(0.97); } }
 .subsection .docking-card { display: contents; }
 .subsection > .setting, .subsection .docking-card > .timer-row, .subsection .docking-card > p, .docking-item { padding: 0.875rem 1.25rem; border-radius: var(--shape-sm); background: var(--md-surface-container-high); transition: background-color var(--t-effects), border-radius var(--t-spatial); }
-.subsection > .setting:hover { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-high)); border-radius: var(--shape-md); }
+@media (hover: hover) { .subsection > .setting:hover { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-high)); border-radius: var(--shape-md); } }
 /* A device in the list: the usual device card, and its docking choice beside it, in one item. */
 .docking-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.625rem 0.75rem; }
 .docking-item > .device { flex: 1 1 20rem; min-width: 0; }
 .subsection .docking-card > p, .subsection .docking-card > .timer-row { margin: 0; }
 /* The first row of the app list sets every app that is shown. */
 .app-table tr.bulk-row td { transition: background-color var(--t-effects); }
-.app-table tr.bulk-row:hover td { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-high)); }
+@media (hover: hover) { .app-table tr.bulk-row:hover td { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-high)); } }
 .app-table tr.bulk-row td:first-child { border-radius: var(--shape-lg) 0 0 var(--shape-lg); }
 .app-table tr.bulk-row td:last-child { border-radius: 0 var(--shape-lg) var(--shape-lg) 0; }
 .app-table tr.bulk-row .bulk-icon { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
-@media (max-width: 52rem) { .app-table tr.bulk-row { border-radius: var(--shape-lg); transition: background-color var(--t-effects); } .app-table tr.bulk-row:hover { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-high)); } .app-table tr.bulk-row td, .app-table tr.bulk-row:hover td { background: none; border-radius: 0; } }
+@media (max-width: 52rem) { .app-table tr.bulk-row { border-radius: var(--shape-lg); transition: background-color var(--t-effects); } @media (hover: hover) { .app-table tr.bulk-row:hover { background: color-mix(in srgb, var(--md-primary) 8%, var(--md-surface-container-high)); } } .app-table tr.bulk-row td { background: none; border-radius: 0; } @media (hover: hover) { .app-table tr.bulk-row:hover td { background: none; border-radius: 0; } } }
 .docking-choice { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.5rem; }
 .docking-choice small { color: var(--md-on-surface-variant); font-weight: 600; font-size: 0.8125rem; }

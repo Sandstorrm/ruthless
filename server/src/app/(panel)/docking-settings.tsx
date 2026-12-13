@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { Segmented, SwitchRow } from "@/app/controls";
+import { DockLink } from "@/app/dock-link";
 import { describeDocking, FIRST_DOCKING, type DockingConfig, type UserDocking } from "@/lib/docking-rules";
 
 function Fields({ config, disabled, onChange }: { config: DockingConfig; disabled?: boolean; onChange: (c: DockingConfig) => void }) {
@@ -33,10 +34,10 @@ function Fields({ config, disabled, onChange }: { config: DockingConfig; disable
 }
 
 /** The shared policy's docking rule: a switch, and its settings while it is on. */
-export function SharedDocking({ value, disabled, title, onChange }: { value: DockingConfig | undefined; disabled?: boolean; title?: string; onChange: (c: DockingConfig | undefined) => void }) {
+export function SharedDocking({ value, disabled, why, onChange }: { value: DockingConfig | undefined; disabled?: boolean; why?: ReactNode; onChange: (c: DockingConfig | undefined) => void }) {
   return (
     <>
-      <SwitchRow label="Docking rule" hint="Checked by the Server with a Dock, at the deadline. A device that was not docked gets a penalty for the next day. A device can be left out on its User's page." title={title} checked={value !== undefined} disabled={disabled} onChange={(on) => onChange(on ? FIRST_DOCKING : undefined)} />
+      <SwitchRow label="Docking rule" hint={<><DockLink>Needs a Dock.</DockLink> Checked by the Server at the deadline. A device that was not docked gets a penalty for the next day. A device can be left out on its User's page.{why}</>} checked={value !== undefined} disabled={disabled} onChange={(on) => onChange(on ? FIRST_DOCKING : undefined)} />
       {value && <div className="subsection"><Fields config={value} disabled={disabled} onChange={onChange} /></div>}
     </>
   );
@@ -47,12 +48,12 @@ export function SharedDocking({ value, disabled, title, onChange }: { value: Doc
  * as the shared ones) or Off. While the rule is on for them, a subsection under it holds its settings (when they are their own)
  * and `children`: where their devices stand with it. Off, there is none.
  */
-export function UserDockingSetting({ value, shared, disabled, title, onChange, children }: { value: UserDocking; shared: DockingConfig | undefined; disabled?: boolean; title?: string; onChange: (v: UserDocking) => void; children?: ReactNode }) {
+export function UserDockingSetting({ value, shared, disabled, why, onChange, children }: { value: UserDocking; shared: DockingConfig | undefined; disabled?: boolean; why?: ReactNode; onChange: (v: UserDocking) => void; children?: ReactNode }) {
   const on = value.kind === "set" || (value.kind === "default" && shared !== undefined);
   return (
     <>
-      <div className="setting" title={title}>
-        <div><strong>Docking rule</strong><small>Default follows the shared policy ({describeDocking(shared).toLowerCase()}).</small></div>
+      <div className="setting">
+        <div><strong>Docking rule</strong><small><DockLink>Needs a Dock.</DockLink> Default follows the shared policy ({describeDocking(shared).toLowerCase()}).{why}</small></div>
         <Segmented name="user-docking" label="Docking rule" value={value.kind} onChange={(kind) => onChange(kind === "set" ? { kind, config: shared ?? FIRST_DOCKING } : { kind })} options={[
           { value: "default", label: `Default ${shared ? "On" : "Off"}`, disabled },
           { value: "set", label: "On", disabled },

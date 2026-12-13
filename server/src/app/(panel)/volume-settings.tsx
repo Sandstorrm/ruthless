@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { Segmented, SwitchRow } from "@/app/controls";
 import { Slider } from "@/app/slider";
 import { describeVolume, type UserVolume, type VolumeCap } from "@/lib/volume-rules";
@@ -31,21 +32,21 @@ function Sliders({ cap, disabled, onChange }: { cap: VolumeCap; disabled?: boole
 }
 
 /** The shared policy's volume cap: a switch, and the two sliders while it is on. */
-export function SharedVolume({ value, disabled, title, onChange }: { value: VolumeCap | undefined; disabled?: boolean; title?: string; onChange: (cap: VolumeCap | undefined) => void }) {
+export function SharedVolume({ value, disabled, why, onChange }: { value: VolumeCap | undefined; disabled?: boolean; why?: ReactNode; onChange: (cap: VolumeCap | undefined) => void }) {
   return (
     <>
-      <SwitchRow label="Volume cap" hint="The device lowers the media volume again if it goes over." title={title} checked={value !== undefined} disabled={disabled} onChange={(on) => onChange(on ? { maxPercent: FIRST_CAP } : undefined)} />
+      <SwitchRow label="Volume cap" hint={<>The device lowers the media volume again if it goes over.{why}</>} checked={value !== undefined} disabled={disabled} onChange={(on) => onChange(on ? { maxPercent: FIRST_CAP } : undefined)} />
       {value && <div className="subsection"><Sliders cap={value} disabled={disabled} onChange={onChange} /></div>}
     </>
   );
 }
 
 /** A User's volume cap, worded like the other overrides: Default (follows the shared policy), On (their own sliders, starting as the shared ones) or Off. The sliders sit in a subsection while it is On. */
-export function UserVolumeSetting({ value, shared, disabled, title, onChange }: { value: UserVolume; shared: VolumeCap | undefined; disabled?: boolean; title?: string; onChange: (v: UserVolume) => void }) {
+export function UserVolumeSetting({ value, shared, disabled, why, onChange }: { value: UserVolume; shared: VolumeCap | undefined; disabled?: boolean; why?: ReactNode; onChange: (v: UserVolume) => void }) {
   return (
     <>
-      <div className="setting" title={title}>
-        <div><strong>Volume cap</strong><small>The device lowers the media volume again if it goes over. Default follows the shared policy ({describeVolume(shared).toLowerCase()}).</small></div>
+      <div className="setting">
+        <div><strong>Volume cap</strong><small>The device lowers the media volume again if it goes over. Default follows the shared policy ({describeVolume(shared).toLowerCase()}).{why}</small></div>
         <Segmented name="user-volume" label="Volume cap" value={value.kind} onChange={(kind) => onChange(kind === "set" ? { kind, cap: shared ?? { maxPercent: FIRST_CAP } } : { kind })} options={[
           { value: "default", label: `Default ${shared ? "On" : "Off"}`, disabled },
           { value: "set", label: "On", disabled },

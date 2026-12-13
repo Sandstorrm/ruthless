@@ -30,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -76,6 +77,8 @@ import me.sandstorm.ruthless.admin.ui.toneAt
 import me.sandstorm.ruthless.admin.ui.rememberClient
 import me.sandstorm.ruthless.admin.ui.rememberLoader
 import me.sandstorm.ruthless.admin.ui.springIn
+import me.sandstorm.ruthless.admin.device.noUsage
+import me.sandstorm.ruthless.admin.ui.OnReopen
 
 /**
  * One User: their devices (pair another, open their logs), Timers, the policy editor with its docking status, and Delete.
@@ -120,7 +123,7 @@ private fun UserPage(user: UserCard, nav: AdminNav, back: () -> Unit, reload: ()
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     SectionTitle("Timers")
-                                    TimersCard(user.id)
+                                    TimersCard(user.id, noUsage(user.devices)) { UserTimeout(user, reload) }
                                 }
                             }
                         }
@@ -129,7 +132,7 @@ private fun UserPage(user: UserCard, nav: AdminNav, back: () -> Unit, reload: ()
                         item(key = "devices-title") { SectionTitle("Devices") }
                         item(key = "devices") { DevicesSection(user, nav, reload) }
                         item(key = "timers-title") { SectionTitle("Timers") }
-                        item(key = "timers") { TimersCard(user.id) }
+                        item(key = "timers") { TimersCard(user.id, noUsage(user.devices)) { UserTimeout(user, reload) } }
                     }
                     item(key = "policy-title") { SectionTitle("Policy") }
                     userPolicySection(user.id)
@@ -140,6 +143,17 @@ private fun UserPage(user: UserCard, nav: AdminNav, back: () -> Unit, reload: ()
             }
         }
     }
+}
+
+/** Locks the User's devices, and unlocks them. */
+@Composable
+private fun UserTimeout(user: UserCard, reload: () -> Unit) {
+    val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
+    TimeoutCard(
+        "/api/admin/users/${user.id}/timeout", user.devices,
+        say = { scope.toast(snackbar, it) }, onChanged = reload,
+    )
 }
 
 /**
@@ -200,6 +214,8 @@ private fun CountBlock(value: String, label: String, container: Color, content: 
 @Composable
 private fun DevicesSection(user: UserCard, nav: AdminNav, reload: () -> Unit) {
     var pairing by remember { mutableStateOf(false) }
+    var pairingStart by remember { mutableStateOf(emptyMap<String, String>()) }
+    OnReopen("pair:${user.id}") { was -> pairingStart = was; pairing = true }
     Column(Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (user.devices.isEmpty()) {
             ExpressiveCard(Modifier.fillMaxWidth().springIn(1)) {
@@ -218,7 +234,7 @@ private fun DevicesSection(user: UserCard, nav: AdminNav, reload: () -> Unit) {
             }
         }
     }
-    if (pairing) PairingDialog(user.id, user.name, onDismiss = { pairing = false }, onPaired = reload)
+    if (pairing) PairingDialog(user.id, user.name, start = pairingStart, onDismiss = { pairing = false; pairingStart = emptyMap() }, onPaired = reload)
 }
 
 /**

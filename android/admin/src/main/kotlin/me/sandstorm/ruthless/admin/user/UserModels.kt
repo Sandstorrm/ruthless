@@ -28,6 +28,18 @@ data class UserTimers(
     val devices: List<DeviceTimers> = emptyList(),
 )
 
+/** One counting day's time per app. */
+@Serializable
+data class UsageDay(val day: String, val apps: Map<String, Long> = emptyMap())
+
+/** `GET /api/admin/users/:id/usage`: every day there is, today last. [reset] is when a day starts ("04:00"). */
+@Serializable
+data class UsageHistory(val today: String, val reset: String = "04:00", val days: List<UsageDay> = emptyList())
+
+/** The same with `?day=`: that day hour by hour, from its reset. */
+@Serializable
+data class DayHours(val day: String, val hours: List<Map<String, Long>> = emptyList())
+
 @Serializable
 data class GrantApp(val id: String, val label: String)
 
@@ -124,13 +136,13 @@ fun reportedCaughtUp(devices: List<DeviceTimers>, app: String, askedEnd: Long): 
     return if (askedEnd == 0L) got == 0L else got >= askedEnd - 5000
 }
 
-/** One app's line in Used today. */
+/** One app's line for today under Usage. */
 data class UsageRow(val app: String, val totalMs: Long, val grantedMs: Long, val limitMin: Int?, val out: Boolean, val extraMs: Long) {
     val normalMs: Long get() = totalMs - grantedMs
 }
 
 /**
- * The apps to list in Used today: those the page knows with at least a second used, and any with a limit; most used first.
+ * The apps to list for today under Usage: those the page knows with at least a second used, and any with a limit; most used first.
  * Time used under a grant is split off only when grants count towards limits. [out] is true at or over the limit, unless a grant
  * is running for the app. [extraMs] is what a running grant still has left (the meter grows by it).
  */

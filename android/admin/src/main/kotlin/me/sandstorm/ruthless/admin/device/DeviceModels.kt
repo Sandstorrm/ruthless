@@ -111,9 +111,10 @@ fun deviceDialogFacts(d: DeviceCard, now: Long = System.currentTimeMillis()): St
 ).joinToString(" · ")
 
 /** What the Live tab says is in front: nothing while unknown, "Screen off", "Home screen", else the app's label or package. */
-internal fun frontText(c: CurrentApp?): String? = when {
+internal fun frontText(c: CurrentApp?, needsUsage: Boolean = false): String? = when {
     c == null -> null
     c.screenOn == false -> "Screen off"
+    needsUsage -> null // Without usage access it would say Home screen whatever is open.
     c.app == null -> "Home screen"
     else -> c.label ?: c.app
 }

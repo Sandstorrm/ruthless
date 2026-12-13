@@ -128,6 +128,7 @@ class LogFormatTest {
         assertEquals(EventTone.Bad, d("removal_started", """{"version":50}""").tone)
         assertEquals("Not docked in time (docked at the deadline)", summary("docking_checked", """{"result":"missed"}"""))
         assertEquals("Docked in time (docked at the deadline and for 30 min after it)", summary("docking_checked", """{"result":"docked","stayMinutes":30}"""))
+        assertEquals("The device would not set: dark mode.", summary("dock_problem", """{"command":"tune_guard","problems":["The device would not set: dark mode."]}"""))
         assertEquals("Restricted day for 2026-11-15: only always-on apps work", summary("penalty_given", """{"type":"restricted_day","day":"2026-11-15"}"""))
         assertEquals("20 min taken off every daily limit on 2026-11-15", summary("penalty_given", """{"type":"time","minutes":20,"day":"2026-11-15"}"""))
         assertEquals(

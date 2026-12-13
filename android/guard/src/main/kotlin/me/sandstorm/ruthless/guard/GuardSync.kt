@@ -40,7 +40,7 @@ sealed interface SyncOutcome {
 }
 
 /** What this Guard can enforce. Only list what is implemented: the panel greys out the rest. */
-val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "block_user_switching", "offline_pin", "rules_engine", "timed_grants", "volume_caps", "docking", "find_it", "current_app", "new_apps")
+val GUARD_FEATURES = setOf("app_block", "app_hide", "app_suspend", "always_on_apps", "show_system_apps", "logging", "app_inventory", "block_installs", "block_user_switching", "offline_pin", "rules_engine", "timed_grants", "volume_caps", "docking", "find_it", "current_app", "new_apps", "timeout")
 
 /**
  * Pairing, policy sync and enforcement. The server wins: whatever bundle it sends replaces the cached one.
@@ -148,7 +148,7 @@ class GuardSync(private val context: Context) {
             val current = installedApps.list()
             val fingerprint = current.map { Triple(it.packageName, it.hasLauncherIcon, it.isSystem) }.sortedBy { it.first }.hashCode()
             if (!force && fingerprint == store.reportedAppsHash) return
-            val apps = installedApps.list(withLabels = true).map { InstalledApp(it.packageName, it.label, it.hasLauncherIcon, it.isSystem) }
+            val apps = installedApps.list(withLabels = true).map { InstalledApp(it.packageName, it.label, it.hasLauncherIcon, it.isSystem, it.installedAt) }
             api.reportApps(AppInventory(apps))
             store.reportedAppsHash = fingerprint
         } catch (e: IOException) {
@@ -179,7 +179,9 @@ class GuardSync(private val context: Context) {
     fun sendHeartbeat(battery: Pair<Int, Boolean>) {
         val p = store.pairing ?: return
         try {
-            val heartbeat = Heartbeat(battery.first, battery.second, serial = hardwareSerial(), missing = missingGrants())
+            // A timeout the PIN ended is said again with each heartbeat for as long as the bundle still carries it.
+            val dismissed = store.loadBundle()?.timeout?.id?.takeIf { it == store.timeoutDismissed }
+            val heartbeat = Heartbeat(battery.first, battery.second, serial = hardwareSerial(), missing = missingGrants(), timeoutDismissed = dismissed)
             GuardServers.of(context)?.call(p.deviceToken) { it.sendHeartbeat(heartbeat) }
         } catch (e: IOException) {
             Log.d(TAG, "Heartbeat not sent: ${e.message}")
@@ -266,6 +268,7 @@ class GuardSync(private val context: Context) {
         enforcer.enforce(effectivePolicy(bundle), view, docked, screenOn())
         volume.enforce()
         noteDocked(docked)
+        TimeoutLock(context, store).apply()
         lastEnforced = view?.signature
         enforcedAt = System.currentTimeMillis()
     }
@@ -367,6 +370,7 @@ class GuardSync(private val context: Context) {
         if (!owner.isOwner) return
         grant("android.permission.PACKAGE_USAGE_STATS") // Read app usage for the log.
         grant("android.permission.ACCESS_LOCAL_NETWORK")
+        grant("android.permission.POST_NOTIFICATIONS") // The warning before a timeout.
         grant("android.permission.READ_PHONE_STATE") // The hardware serial in the heartbeat (see [hardwareSerial]).
         grant("android.permission.CAMERA") // The pairing scanner. Android may refuse this and ask on screen instead.
         grant("android.permission.WRITE_SECURE_SETTINGS") // Lets the Guard switch on its screenshot service (spec: Live tools).

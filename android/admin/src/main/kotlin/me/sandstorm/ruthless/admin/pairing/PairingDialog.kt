@@ -60,10 +60,14 @@ import me.sandstorm.ruthless.admin.ui.PairedCelebration
 import me.sandstorm.ruthless.admin.ui.SoftTextField
 import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.accent
+import me.sandstorm.ruthless.admin.ui.fadingEdges
 import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.rememberClient
 import me.sandstorm.ruthless.admin.ui.rememberToast
+import androidx.compose.runtime.CompositionLocalProvider
+import me.sandstorm.ruthless.admin.ui.LocalReturnHere
+import me.sandstorm.ruthless.admin.ui.Reopen
 
 private enum class Stage { Form, Dock, Token }
 
@@ -95,7 +99,7 @@ private val SETUP_ERRORS = mapOf(
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPaired: () -> Unit) {
+fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPaired: () -> Unit, start: Map<String, String> = emptyMap()) {
     val app = LocalAdmin.current
     val client = rememberClient()
     val outer = LocalSnackbar.current
@@ -103,15 +107,17 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
     val host = remember { SnackbarHostState() }
     val toast = rememberToast(host)
 
-    var stage by remember { mutableStateOf(Stage.Form) }
-    var name by remember { mutableStateOf("") }
-    var icon by remember { mutableStateOf("phone") }
+    // [start] is where Return found the dialog; empty for a new one.
+    // The token step is reached again below, with a new token.
+    var stage by remember { mutableStateOf(Stage.entries.firstOrNull { it.name == start["stage"] && it != Stage.Token } ?: Stage.Form) }
+    var name by remember { mutableStateOf(start["name"].orEmpty()) }
+    var icon by remember { mutableStateOf(start["icon"] ?: "phone") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var token by remember { mutableStateOf<PairingToken?>(null) }
     // The devices this User had when the token was made. A device that shows up after that is the one that paired.
     var before by remember { mutableStateOf<Set<String>?>(null) }
-    var view by remember { mutableIntStateOf(0) }
+    var view by remember { mutableIntStateOf(start["view"]?.toIntOrNull() ?: 0) }
     var setup by remember { mutableStateOf<SetupCode?>(null) }
     var serverUrl by remember { mutableStateOf<String?>(null) }
     var serverUrlKnown by remember { mutableStateOf(false) }
@@ -260,6 +266,7 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
         name = n
         if (wantsQr && dockOnline) stage = Stage.Dock else issue(n)
     }
+    LaunchedEffect(Unit) { if (start["stage"] == Stage.Token.name) issue(name) }
 
     /** Asks the Dock to install the Guard on, or pair, a tablet it found. */
     fun ask(kind: String, t: Tablet) {
@@ -298,9 +305,13 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
         Stage.Token -> steps
     }
 
-    DialogFrame(onDismiss = onDismiss, snackbar = host) {
+    // A jump from in here comes back to the same step.
+    val here = Reopen("pair:$userId", "pairing", mapOf("stage" to stage.name, "name" to name, "icon" to icon, "view" to view.toString()))
+    CompositionLocalProvider(LocalReturnHere provides here) {
+    DialogFrame(onDismiss = onDismiss, snackbar = host) { close ->
+        val scroll = rememberScrollState()
         Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            Modifier.weight(1f, fill = false).fadingEdges(scroll).verticalScroll(scroll).padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val done = paired
@@ -317,13 +328,13 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
                     tablets = unpairedTablets(docks), working = working, failure = failure, busy = busy, error = error,
                     onAsk = { k, t -> ask(k, t) },
                     onRefreshed = { scope.launch { readDocks() } },
-                    onCancel = onDismiss,
+                    onCancel = close,
                     onManual = { issue(name) },
                     toast = toast,
                 )
                 stage == Stage.Token && token != null -> TokenStage(
                     token = token!!, wantsQr = wantsQr, serverUrl = serverUrl, serverUrls = serverUrls, serverKey = serverKey, serverUrlKnown = serverUrlKnown,
-                    view = view, onView = { view = it }, setup = setup, toast = toast, onDone = onDismiss,
+                    view = view, onView = { view = it }, setup = setup, toast = toast, onDone = close,
                 )
                 else -> {
                     val focus = remember { FocusRequester() }
@@ -352,7 +363,7 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
                 Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                ExTextButton(onClick = onDismiss) { Text("Cancel") }
+                ExTextButton(onClick = close) { Text("Cancel") }
                 ExButton(onClick = { next() }, enabled = !busy && name.isNotBlank(), modifier = Modifier.weight(1f)) {
                     if (busy) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -362,6 +373,7 @@ fun PairingDialog(userId: String, userName: String, onDismiss: () -> Unit, onPai
                 }
             }
         }
+    }
     }
 }
 

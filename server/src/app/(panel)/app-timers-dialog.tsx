@@ -3,6 +3,8 @@ import { useState, type ReactNode } from "react";
 import { Segmented, SwitchRow } from "@/app/controls";
 import { Modal } from "@/app/confirm-dialog";
 import { describeTimers, describeWindow, newWindowId, type AppTimers, type UserAppTimers, type Window, type WindowMode } from "@/lib/timer-rules";
+import { UsageNote } from "@/app/usage-note";
+import { ReturnHere } from "@/app/jump";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -40,7 +42,7 @@ const newWindow = (app: string): Window => ({ id: newWindowId(app), mode: "allow
  * list). It replaces what they had, so a template with no limit and no windows clears them.
  */
 type Bulk = { count: number; onApply: () => void };
-type Common = { open: boolean; app: string; label: string; disabled?: boolean; onClose: () => void; bulk?: Bulk; /** Shown above the settings, outside what `disabled` switches off. */ header?: ReactNode };
+type Common = { open: boolean; app: string; label: string; disabled?: boolean; /** Said at the top while everything is greyed out. */ why?: ReactNode; /** Devices a daily limit cannot work on until they have been on a Dock. */ noUsage?: string[]; onClose: () => void; bulk?: Bulk; /** Shown above the settings, outside what `disabled` switches off. */ header?: ReactNode };
 type SharedProps = Common & { scope: "shared"; value: AppTimers; onChange: (v: AppTimers) => void };
 type UserProps = Common & {
   scope: "user";
@@ -55,7 +57,10 @@ export function AppTimersDialog(props: SharedProps | UserProps) {
   const { open, app, label, onClose } = props;
   return (
     <Modal open={open} title={label} onClose={onClose} wide>
+      {/* A jump from in here comes back to these timers. */}
+      <ReturnHere value={{ key: "timers", label: app === "new" || app === "bulk" ? label : `${label} timers`, data: { app } }}>
       {open && props.header}
+      {open && props.disabled && props.why && <p>{props.why}</p>}
       {open && props.bulk && <p className="summary">This replaces the timers of the {props.bulk.count} {props.bulk.count === 1 ? "app" : "apps"} shown in the list. With no limit and no windows set here, it clears them.</p>}
       {open && (props.scope === "shared" ? <SharedBody key={app} {...props} /> : <UserBody key={app} {...props} />)}
       {props.bulk ? (
@@ -66,15 +71,16 @@ export function AppTimersDialog(props: SharedProps | UserProps) {
       ) : (
         <div className="card-actions"><button type="button" onClick={onClose}>Done</button></div>
       )}
+      </ReturnHere>
     </Modal>
   );
 }
 
-function SharedBody({ app, value, onChange, disabled }: SharedProps) {
+function SharedBody({ app, value, onChange, disabled, noUsage = [], onClose }: SharedProps) {
   const limited = value.limit !== undefined;
   return (
     <div className="timers-body">
-      <SwitchRow label="Daily limit" hint="Total time in the app per day, shared across the User's devices. The app is suspended when it runs out, and counting starts again at the daily reset." checked={limited} disabled={disabled}
+      <SwitchRow label="Daily limit" hint={<>Total time in the app per day, shared across the User&apos;s devices. The app is suspended when it runs out, and counting starts again at the daily reset. <UsageNote missing={noUsage} onLink={onClose} /></>} checked={limited} disabled={disabled}
         onChange={(on) => onChange({ ...value, limit: on ? 30 : undefined })} />
       {limited && (
         <div className="setting">
@@ -93,13 +99,13 @@ function SharedBody({ app, value, onChange, disabled }: SharedProps) {
   );
 }
 
-function UserBody({ app, value, shared, onChange, disabled, bulk }: UserProps) {
+function UserBody({ app, value, shared, onChange, disabled, bulk, noUsage = [], onClose }: UserProps) {
   const sharedLimit = shared.limit;
   const kind = value.limit.kind;
   return (
     <div className="timers-body">
       <div className="setting">
-        <div><strong>Daily limit</strong><small>Total time in the app per day. Default follows the shared policy.</small></div>
+        <div><strong>Daily limit</strong><small>Total time in the app per day. Default follows the shared policy. <UsageNote missing={noUsage} onLink={onClose} />{sharedLimit === undefined && !bulk && <span className="why">No limit has nothing to lift: the shared policy sets none.</span>}</small></div>
         <Segmented compact name={`limit-${app}`} label="Daily limit" value={kind} onChange={(k) => onChange({ ...value, limit: k === "default" ? { kind: "default" } : k === "none" ? { kind: "none" } : { kind: "set", minutes: sharedLimit ?? 30 } })} options={[
           { value: "default", label: bulk ? "Default" : `Default ${sharedLimit === undefined ? "none" : `${sharedLimit} min`}`, disabled },
           { value: "none", label: "No limit", disabled: disabled || (sharedLimit === undefined && !bulk) },

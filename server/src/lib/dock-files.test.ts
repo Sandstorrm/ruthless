@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { dockBundleInfo, dockCommand, dockScript, fileInfo, sha256Hex, shellQuote } from "./dock-files";
+import { dockCommands } from "./dock-commands";
+import { dockBundleInfo, dockCommand, dockDeadLinkScript, dockScript, dockShortScript, fileInfo, sha256Hex, shellQuote } from "./dock-files";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -150,5 +151,44 @@ describe("file info", () => {
     expect((await dockBundleInfo())?.path).toBe(file);
     process.env.RUTHLESS_DOCK_PATH = join(dir, "none.mjs");
     expect(await dockBundleInfo()).toBeNull();
+  });
+});
+
+describe("commands per system", () => {
+  const made = dockCommands("http://192.168.1.5:3010", "f".repeat(64), "ABCD-EFGH-JKMN");
+
+  it("check the script with each system's own tool", () => {
+    expect(made.linux.run).toContain("| sha256sum -c - &&");
+    expect(made.macos.run).toContain("| shasum -a 256 -c - &&");
+    expect(made.macos.run).toBe(made.linux.run.replace("sha256sum -c -", "shasum -a 256 -c -"));
+    expect(made.linux.install).toContain("/v1/dock/install.sh");
+  });
+
+  it("give a setup link without http://, which browsers and curl assume, and keep https://", () => {
+    expect(made.link).toBe("192.168.1.5:3010/d/ABCD-EFGH-JKMN");
+    expect(dockCommands("https://dock.example.test", "f".repeat(64), "ABCD-EFGH-JKMN").link).toBe("https://dock.example.test/d/ABCD-EFGH-JKMN");
+  });
+});
+
+describe("what a setup link gives curl", () => {
+  /** Runs the script piped, as `curl ... | sh` does, with a fake curl that serves a script printing how it was started. */
+  const piped = (script: string, args: string[] = []) => {
+    const dir = tmp();
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "curl"), '#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -o) out="$2" ;; http*) url="$1" ;; esac; shift; done\necho "echo ran $url with \\$1" > "$out"\n', { mode: 0o755 });
+    return spawnSync("sh", ["-s", ...args], { input: script, cwd: dir, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: dir }, encoding: "utf8" });
+  };
+
+  it("runs the Dock with the code, or installs it when asked", () => {
+    const script = dockShortScript("http://s:1", "ABCD-EFGH-JKMN");
+    expect(piped(script).stdout.trim()).toBe("ran http://s:1/v1/dock/run.sh with ABCD-EFGH-JKMN");
+    expect(piped(script, ["install"]).stdout.trim()).toBe("ran http://s:1/v1/dock/install.sh with ABCD-EFGH-JKMN");
+  });
+
+  it("says why when the link is dead, and fails", () => {
+    const r = piped(dockDeadLinkScript("this setup link was used or has expired."));
+    expect(r.status).toBe(1);
+    expect(r.stderr.trim()).toBe("Ruthless Dock: this setup link was used or has expired.");
   });
 });

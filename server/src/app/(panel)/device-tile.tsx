@@ -30,9 +30,10 @@ export function DeviceTile({ deviceId, icon, name, meta, notes, chips, actions, 
           <div className="device-text">
             <strong>{name}</strong>
             {meta && (
-              <span className="meta" suppressHydrationWarning>
-                {/* The facts are joined with " · " by every caller. Each stays whole when the line wraps ("Guard v66" never splits). */}
-                {meta.split(" · ").map((fact, i) => <Fragment key={i}>{i > 0 && " · "}<span className="nowrap">{fact}</span></Fragment>)}
+              <span className="meta">
+                {/* The facts are joined with " · " by every caller. Each stays whole when the line wraps ("Guard v66" never splits).
+                    "Seen just now" can be a minute older by the time the browser draws it: the span with the text is the one to say so on. */}
+                {meta.split(" · ").map((fact, i) => <Fragment key={i}>{i > 0 && " · "}<span className="nowrap" suppressHydrationWarning>{fact}</span></Fragment>)}
               </span>
             )}
             {notes}

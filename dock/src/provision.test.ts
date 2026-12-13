@@ -24,7 +24,7 @@ beforeEach(() => {
   adb = new FakeAdb();
   downloads = 0;
   deps = {
-    adb, scanner: new TabletScanner(adb), dataDir: dir,
+    adb, scanner: new TabletScanner(adb), dataDir: dir, sleep: async () => {},
     fetchFile: (async () => { downloads++; return new Response(APK); }) as typeof fetch,
   };
 });
@@ -48,20 +48,21 @@ describe("setupTablet", () => {
     expect(c[0]).toMatch(/^install usb-1 .*ruthless-guard-.*\.apk$/);
     expect(c[1]).toBe("dpm set-device-owner me.sandstorm.ruthless.guard/.GuardAdminReceiver");
     expect(c[2]).toBe("appops set me.sandstorm.ruthless.guard GET_USAGE_STATS allow");
-    expect(c.slice(3, 7)).toEqual([
+    expect(c[3]).toBe("appops get me.sandstorm.ruthless.guard GET_USAGE_STATS");
+    expect(c.slice(4, 8)).toEqual([
       "cmd deviceidle whitelist +me.sandstorm.ruthless.guard",
       "appops set me.sandstorm.ruthless.guard RUN_ANY_IN_BACKGROUND allow",
       "appops set me.sandstorm.ruthless.guard RUN_IN_BACKGROUND allow",
       "cmd deviceidle whitelist",
     ]);
-    expect(c.slice(7, 12)).toEqual([
+    expect(c.slice(8, 13)).toEqual([
       "pm grant me.sandstorm.ruthless.guard android.permission.WRITE_SECURE_SETTINGS",
       "settings get secure enabled_accessibility_services",
       `settings put secure enabled_accessibility_services '${SERVICE}'`,
       "settings put secure accessibility_enabled 1",
       "settings get secure enabled_accessibility_services",
     ]);
-    expect(c[12]).toBe("am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver -a me.sandstorm.ruthless.guard.PROVISION --es server 'http://s:3010' --es token 'tok-en_123'");
+    expect(c[13]).toBe("am broadcast -n me.sandstorm.ruthless.guard/.ProvisionReceiver -a me.sandstorm.ruthless.guard.PROVISION --es server 'http://s:3010' --es token 'tok-en_123'");
   });
 
   it("carries on, and says so, when the tablet does not put the Guard on the Doze whitelist", async () => {
@@ -158,7 +159,7 @@ describe("installGuard and pairTablet", () => {
     cleanTablet();
     expect(await installGuard(deps, { serial: "RZ2Y700FRESH", apkUrl: "http://s/apk", apkSha256: sha(APK) })).toBe("Guard installed and Device Owner.");
     const c = commands().filter((x) => !x.includes("##serial"));
-    expect(c.map((x) => x.split(" ")[0])).toEqual(["install", "dpm", "appops", "cmd", "appops", "appops", "cmd", "pm", "settings", "settings", "settings", "settings"]);
+    expect(c.map((x) => x.split(" ")[0])).toEqual(["install", "dpm", "appops", "appops", "cmd", "appops", "appops", "cmd", "pm", "settings", "settings", "settings", "settings"]);
   });
 
   it("pairs a tablet that has the Guard, replacing an old pairing when asked", async () => {
@@ -282,6 +283,38 @@ describe("tuneGuard", () => {
   it("refuses a device where the Guard is not Device Owner", async () => {
     cleanTablet();
     await expect(tuneGuard(deps, { serial: "RZ2Y700FRESH" })).rejects.toThrow(/not Device Owner/);
+  });
+});
+
+describe("what a device will not take", () => {
+  const device = (over: Partial<Parameters<typeof adb.tablets.push>[0]> = {}) => adb.tablets.push({
+    adbSerial: "usb-1", state: "device", facts: fixture("tablet-with-guard.txt"), replies: { "cmd deviceidle whitelist": WHITELISTED }, ...over,
+  });
+  const tune = async () => {
+    const problems: string[] = [];
+    await tuneGuard({ ...deps, problems }, { serial: "RZ2Y700TEST" });
+    return problems;
+  };
+
+  it("is kept apart from the result, usage access included", async () => {
+    device({ night: "no", refuse: ["night", "usage"] });
+    expect(await tune()).toEqual(["Usage access is not granted, so time limits and usage history will not work.", "The device would not set: dark mode."]);
+  });
+
+  it("is nothing when everything takes", async () => {
+    device({ night: "no", secure: { navigation_mode: "0" } });
+    expect(await tune()).toEqual([]);
+  });
+
+  it("leaves the Samsung settings alone on another maker's device, and says nothing about them", async () => {
+    device({ maker: "Google", secure: { navigation_mode: "2", edge_enable: "null" }, global: { task_bar: "null" }, refuse: ["edge_enable", "task_bar"] });
+    expect(await tune()).toEqual([]);
+    expect(commands().filter((c) => /^settings put (secure edge_enable|global task_bar)/.test(c))).toEqual([]);
+  });
+
+  it("says so when a Samsung will not take them", async () => {
+    device({ global: { task_bar: "1" }, refuse: ["task_bar"] });
+    expect(await tune()).toEqual(["The device would not set: taskbar off."]);
   });
 });
 

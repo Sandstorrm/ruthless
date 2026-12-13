@@ -1,6 +1,5 @@
 package me.sandstorm.ruthless.admin.home
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Terminal
@@ -29,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.io.IOException
@@ -41,8 +38,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import me.sandstorm.ruthless.admin.net.AdminApiException
 import me.sandstorm.ruthless.admin.net.AdminJson
+import me.sandstorm.ruthless.admin.ui.DockCommands
+import me.sandstorm.ruthless.admin.ui.DockTexts
 import me.sandstorm.ruthless.admin.ui.ExButton
-import me.sandstorm.ruthless.admin.ui.ExChoiceRow
 import me.sandstorm.ruthless.admin.ui.ExSheet
 import me.sandstorm.ruthless.admin.ui.ExSheetTitle
 import me.sandstorm.ruthless.admin.ui.ExTonalButton
@@ -50,6 +48,7 @@ import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.container
 import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.rememberClient
+import me.sandstorm.ruthless.admin.ui.rememberDockChoice
 
 /** The words for a failed `POST /api/admin/docks/codes`. */
 fun dockCodeError(e: Throwable): String = when ((e as? AdminApiException)?.error) {
@@ -71,7 +70,7 @@ fun AddDockDialog(known: Set<String>, onDismiss: () -> Unit, onPaired: () -> Uni
     val scope = rememberCoroutineScope()
     val before = remember { known }
     var code by remember { mutableStateOf<DockCode?>(null) }
-    var mode by remember { mutableStateOf("run") }
+    val choice = rememberDockChoice()
     var error by remember { mutableStateOf("") }
     var paired by remember { mutableStateOf(false) }
 
@@ -130,24 +129,12 @@ fun AddDockDialog(known: Set<String>, onDismiss: () -> Unit, onPaired: () -> Uni
                 ExTonalButton(onClick = close, Modifier.fillMaxWidth()) { Text("Close") }
             }
             else -> {
+                val texts = DockTexts(current.run, current.install, current.macRun, current.link)
                 Text(
-                    "Paste one command into a terminal on the computer that will hold the devices' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
+                    "Run one command in a terminal on the computer that will hold the devices' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code.",
                     style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ExChoiceRow(listOf("Try it", "Install"), if (mode == "run") 0 else 1, onSelect = { mode = if (it == 0) "run" else "install" })
-                Text(
-                    if (mode == "run") "Runs the Dock from a folder called ruthless-dock in the current directory. Nothing is installed; stop it with Ctrl+C and delete the folder to remove it."
-                    else "Keeps the Dock in ~/.local/share/ruthless-dock and starts it on boot as a systemd service (asks for sudo). Linux with systemd only.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.animateContentSize(),
-                )
-                SelectionContainer {
-                    Text(
-                        if (mode == "run") current.run else current.install,
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(20.dp),
-                        style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace,
-                    )
-                }
+                DockCommands(texts, choice)
                 Text(
                     "One use. The code expires at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(current.expiresAt))}. It will not be shown again.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -161,7 +148,7 @@ fun AddDockDialog(known: Set<String>, onDismiss: () -> Unit, onPaired: () -> Uni
                 }
                 ExButton(onClick = {
                     scope.launch {
-                        clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText("Dock command", if (mode == "run") current.run else current.install)))
+                        clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText("Dock command", choice.command(texts))))
                     }
                     toast("Command copied.")
                 }, Modifier.fillMaxWidth()) {

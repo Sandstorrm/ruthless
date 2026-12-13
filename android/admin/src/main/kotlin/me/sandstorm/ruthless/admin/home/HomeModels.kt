@@ -82,9 +82,9 @@ data class DockCommands(val commands: List<DockCommand> = emptyList())
 @Serializable
 data class RefreshResult(val refreshed: Boolean = false)
 
-/** `POST /api/admin/docks/codes`: the one-time code and the two commands that carry it. */
+/** `POST /api/admin/docks/codes`: the one-time code, the commands that carry it and the setup link (`DockCodeDto` has the same shape). */
 @Serializable
-data class DockCode(val code: String, val expiresAt: Long, val run: String, val install: String)
+data class DockCode(val code: String, val expiresAt: Long, val run: String, val install: String, val macRun: String? = null, val link: String? = null)
 
 /** `POST /api/admin/logs/flags/dismiss`. */
 @Serializable

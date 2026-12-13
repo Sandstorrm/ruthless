@@ -2,11 +2,9 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/app/confirm-dialog";
-import { Segmented } from "@/app/controls";
+import { DockCommands } from "@/app/dock-commands";
 import { Icon } from "@/app/icons";
-import { LocalTime } from "@/app/local-time";
-import { useToast } from "@/app/toast";
-import { copyText } from "@/lib/clipboard";
+import type { DockCommands as Commands } from "@/lib/dock-commands";
 import type { DocksPayload } from "./docks-ui";
 
 interface Code {
@@ -14,26 +12,23 @@ interface Code {
   expiresAt: number;
   run: string;
   install: string;
+  macRun: string;
+  link: string;
 }
 
-/** Makes a one-time code and the two commands that carry it. The Dock that uses one shows up in the list and closes the dialog. */
-export function AddDock({ known, serverUrlSet, className = "secondary", label = "Add a Dock", hideButton, onPaired }: {
+const commandsOf = (c: Code): Commands => ({ linux: { run: c.run, install: c.install }, macos: { run: c.macRun }, link: c.link });
+
+/** Makes a one-time code and the commands that carry it. The Dock that uses one shows up in the list and closes the dialog. */
+export function AddDock({ known, serverUrlSet, className = "secondary", label = "Add a Dock" }: {
   known: string[];
   serverUrlSet: boolean;
   className?: string;
   label?: string;
-  /** Keeps the dialog mounted, and open if it is, without the button. */
-  hideButton?: boolean;
-  /** For use on top of another dialog: once the Dock has paired this one closes by itself, instead of offering to go Home. */
-  onPaired?: () => void;
 }) {
-  const toast = useToast();
   const router = useRouter();
   const onHome = usePathname() === "/";
-  const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState<Code | null>(null);
-  const [mode, setMode] = useState<"run" | "install">("run");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [paired, setPaired] = useState(false);
@@ -73,25 +68,16 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
       if (!added) return;
       clearInterval(timer);
       setCode(null);
-      if (onPaired) {
-        setOpen(false);
-        toast("Dock paired.");
-        onPaired();
-      } else setPaired(true);
+      setPaired(true);
       router.refresh();
     }, 2000);
     return () => { stopped = true; clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
-  const command = code ? code[mode] : "";
-  async function copy() {
-    toast(await copyText(command, box.current?.closest("dialog")) ? "Command copied." : "Could not copy. Select the command and copy it by hand.");
-  }
-
   return (
     <>
-      {!hideButton && <button type="button" className={className} disabled={!serverUrlSet} title={serverUrlSet ? undefined : "Set the Server URL first"} onClick={start}><Icon name="plus" />{label}</button>}
+      <button type="button" className={className} disabled={!serverUrlSet} title={serverUrlSet ? undefined : "Set the Server URL first"} onClick={start}><Icon name="plus" />{label}</button>
       <Modal open={open} title="Add a Dock" onClose={close} wide>
         {paired && (
           <>
@@ -107,23 +93,18 @@ export function AddDock({ known, serverUrlSet, className = "secondary", label = 
         {error && <p className="error" role="alert">{error}</p>}
         {code && (
           <>
-            <p className="muted">Paste one command into a terminal on the computer that will hold the devices' USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code. Without Node.js 22 or newer it downloads its own copy next to the Dock; nothing else is installed. It also adds a dock command (dock help, dock status, dock logs).</p>
-            <Segmented name="dock-mode" label="How to start the Dock" value={mode} onChange={setMode} options={[
-              { value: "run", label: "Try it" },
-              { value: "install", label: "Install" },
-            ]} />
-            <p className="muted">{mode === "run"
-              ? "Runs the Dock from a folder called ruthless-dock in the current directory. Stop it with Ctrl+C; dock uninstall removes it."
-              : "Keeps the Dock in ~/.local/share/ruthless-dock and starts it on boot as a systemd service (asks for sudo). Linux with systemd only."}</p>
-            <div className="token" ref={box}>
-              <code className="command">{command}</code>
-              <small>One use. The code expires <LocalTime ts={code.expiresAt} />. It will not be shown again.</small>
+            <p className="muted">Run one command in a terminal on the computer that will hold the devices&apos; USB cables. It downloads the Dock from this Server, checks it, and pairs with this one-time code. Without Node.js 22 or newer it downloads its own copy next to the Dock; nothing else is installed. It also adds a dock command (dock help, dock status, dock logs).</p>
+            <div className="setup-link">
+              <strong>Setting up another computer?</strong>
+              <span>Nothing to type out: open this on it and press Copy,</span>
+              <code>{code.link}</code>
+              <span>or run this in its terminal:</span>
+              <code>curl -sL {code.link} | sh</code>
+              <small>Works once, until the code expires. On Linux, end it with <code>sh -s install</code> to start the Dock on boot.</small>
+            </div>
+            <DockCommands commands={commandsOf(code)} expiresAt={code.expiresAt} actions={<button type="button" className="link" onClick={close}>Done</button>}>
               <small className="waiting"><span className="loader" />Waiting for the Dock to pair. This closes when it does.</small>
-            </div>
-            <div className="card-actions">
-              <button type="button" className="link" onClick={close}>Done</button>
-              <button type="button" onClick={copy}><Icon name="copy" />Copy</button>
-            </div>
+            </DockCommands>
           </>
         )}
         {!code && !busy && !paired && <div className="card-actions"><button type="button" className="link" onClick={close}>Close</button></div>}

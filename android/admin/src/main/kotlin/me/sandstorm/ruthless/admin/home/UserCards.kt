@@ -76,6 +76,7 @@ import me.sandstorm.ruthless.admin.ui.rememberTurn
 import me.sandstorm.ruthless.admin.ui.shapeFor
 import me.sandstorm.ruthless.admin.ui.springPress
 import me.sandstorm.ruthless.admin.ui.toneAt
+import me.sandstorm.ruthless.admin.ui.OnReopen
 
 /** The words for a dismissal: "Dismissed 1 problem." / "Dismissed 3 problems.". */
 fun dismissedText(n: Int): String = if (n == 1) "Dismissed 1 problem." else "Dismissed $n problems."
@@ -89,6 +90,8 @@ fun dismissedText(n: Int): String = if (n == 1) "Dismissed 1 problem." else "Dis
 @Composable
 fun UserSection(user: UserCard, nav: AdminNav, onChanged: () -> Unit, modifier: Modifier = Modifier, index: Int = 0) {
     var pairing by remember { mutableStateOf(false) }
+    var pairingStart by remember { mutableStateOf(emptyMap<String, String>()) }
+    OnReopen("pair:${user.id}") { was -> pairingStart = was; pairing = true }
     val tone = toneAt(index)
     val block = tone.container()
     val ink = tone.onContainer()
@@ -125,7 +128,7 @@ fun UserSection(user: UserCard, nav: AdminNav, onChanged: () -> Unit, modifier: 
             Text("Pair a device", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleMedium)
         }
     }
-    if (pairing) PairingDialog(user.id, user.name, onDismiss = { pairing = false }, onPaired = onChanged)
+    if (pairing) PairingDialog(user.id, user.name, start = pairingStart, onDismiss = { pairing = false; pairingStart = emptyMap() }, onPaired = onChanged)
 }
 
 /** The name's letter on the shape its name picks, in colors the caller chooses so it shows on any block. */

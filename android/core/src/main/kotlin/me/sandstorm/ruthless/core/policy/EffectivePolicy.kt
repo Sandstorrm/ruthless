@@ -4,6 +4,7 @@ import me.sandstorm.ruthless.core.model.AppSettings
 import me.sandstorm.ruthless.core.model.NewApps
 import me.sandstorm.ruthless.core.model.Rule
 import me.sandstorm.ruthless.core.model.SharedPolicy
+import me.sandstorm.ruthless.core.model.TimeoutSettings
 import me.sandstorm.ruthless.core.model.UserPolicy
 
 /** Implements schema/MERGE.md. The TypeScript version in server/src/lib/merge.ts must behave identically. */
@@ -21,6 +22,13 @@ data class EffectiveRestrictions(
     val blockInstalls: Boolean = true,
     val blockUserSwitching: Boolean = true,
     val allowUsbDebugging: Boolean = true,
+)
+
+/** What a timeout does, after defaults are applied (not whether one is on). */
+data class EffectiveTimeout(
+    val allow: TimeoutSettings.Allow = TimeoutSettings.Allow.NONE,
+    val message: String = "",
+    val warnMinutes: Int = 0,
 )
 
 data class EffectivePolicy(
@@ -41,6 +49,7 @@ data class EffectivePolicy(
     val newApps: NewApps = NewApps(),
     /** Apps already decided on; null means no app is new yet. Shared only. */
     val knownApps: Set<String>? = null,
+    val timeout: EffectiveTimeout = EffectiveTimeout(),
 )
 
 enum class AppAccess { ALLOWED, BLOCKED }
@@ -84,6 +93,11 @@ fun mergePolicy(shared: SharedPolicy, user: UserPolicy, playStoreWhileDocked: Bo
         rules = mergeRules(shared.rules ?: emptyList(), user.rules ?: emptyList()),
         newApps = NewApps(access = user.newApps?.access ?: shared.newApps?.access, timer = user.newApps?.timer ?: shared.newApps?.timer),
         knownApps = shared.knownApps,
+        timeout = EffectiveTimeout(
+            allow = user.timeout?.allow ?: shared.timeout?.allow ?: TimeoutSettings.Allow.NONE,
+            message = user.timeout?.message ?: shared.timeout?.message ?: "",
+            warnMinutes = user.timeout?.warnMinutes ?: shared.timeout?.warnMinutes ?: 0,
+        ),
     )
 }
 

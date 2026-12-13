@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { JumpLink } from "@/app/jump";
 import { AddDock } from "./add-dock";
 import { useDocks, type DocksPayload } from "./docks-ui";
 
@@ -16,7 +16,7 @@ export function HomeDock({ initial, serverUrlSet }: { initial: DocksPayload; ser
       <span>{label}</span>
       {docks.length === 0 && (serverUrlSet
         ? <AddDock known={[]} serverUrlSet label="Add a Dock" className="stat-button" />
-        : <small>Set the <Link href="/settings#server-url">Server URL</Link> to add one.</small>)}
+        : <small>Set the <JumpLink href="/settings#server-url">Server URL</JumpLink> to add one.</small>)}
     </div>
   );
 }

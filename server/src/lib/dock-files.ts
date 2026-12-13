@@ -165,9 +165,43 @@ ${install ? `"$NODE_BIN" "$DIR/dock.mjs" install "$@"
 `}`;
 }
 
-/** The line the panel shows. It checks the script against the checksum before running it, since the Server may be plain HTTP. */
-export function dockCommand(mode: DockScriptMode, serverUrl: string, scriptSha256: string, code: string): string {
-  return `f=$(mktemp) && curl -fsSL ${shellQuote(dockScriptUrl(serverUrl, mode))} -o "$f" && echo "${scriptSha256}  $f" | sha256sum -c - && sh "$f" ${shellQuote(code)}`;
+/** The computers the panel writes a command for. */
+export type DockOs = "linux" | "macos";
+
+/**
+ * The line the panel shows. It checks the script against the checksum before running it, since the Server may be plain HTTP.
+ * The two differ only in the tool that checks: macOS has had `shasum` for longer than `sha256sum`.
+ */
+export function dockCommand(mode: DockScriptMode, serverUrl: string, scriptSha256: string, code: string, os: DockOs = "linux"): string {
+  const check = os === "macos" ? "shasum -a 256 -c -" : "sha256sum -c -";
+  return `f=$(mktemp) && curl -fsSL ${shellQuote(dockScriptUrl(serverUrl, mode))} -o "$f" && echo "${scriptSha256}  $f" | ${check} && sh "$f" ${shellQuote(code)}`;
 }
+
+/** The setup link for a computer that was not the one the panel is open on. The code in it is the secret: it works once. */
+export const dockSetupUrl = (serverUrl: string, code: string) => `${serverUrl}/d/${code}`;
+
+/** The setup link as someone types it: browsers and curl both assume http, so it is left off. */
+export const typedUrl = (url: string) => url.replace(/^http:\/\//, "");
+
+/**
+ * What `curl <setup link> | sh` runs: it fetches the run (or, with `sh -s install`, the install) script and starts it
+ * with the code. The pipe holds this script on stdin, so the Dock is given the terminal back.
+ */
+export function dockShortScript(serverUrl: string, code: string): string {
+  return `#!/bin/sh
+# Ruthless Dock, set up from a one-time link. Written by the Server at ${serverUrl}.
+# Add "-s install" after sh to install it to start on boot (Linux with systemd).
+set -eu
+mode=run
+if [ "\${1:-}" = "install" ]; then mode=install; fi
+f="$(mktemp)"
+curl -fsSL ${shellQuote(`${serverUrl}/v1/dock/`)}"$mode.sh" -o "$f"
+if (: </dev/tty) 2>/dev/null; then exec sh "$f" ${shellQuote(code)} </dev/tty; fi
+exec sh "$f" ${shellQuote(code)}
+`;
+}
+
+/** What `curl ... | sh` runs when the link no longer works: it says why. */
+export const dockDeadLinkScript = (why: string) => `echo ${shellQuote(`Ruthless Dock: ${why}`)} >&2\nexit 1\n`;
 
 export const sha256Hex = (text: string) => createHash("sha256").update(text).digest("hex");

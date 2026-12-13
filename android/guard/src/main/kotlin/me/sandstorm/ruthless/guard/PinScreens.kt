@@ -1,5 +1,7 @@
 package me.sandstorm.ruthless.guard
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import me.sandstorm.ruthless.core.VersionName
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -104,7 +106,9 @@ fun ExpressiveBackground(page: () -> Float = { 0f }, content: @Composable BoxSco
         Blob(MaterialShapes.Sunny, 420.dp, Alignment.BottomEnd, 120.dp, 140.dp, (-200).dp, page, c.tertiaryContainer, -turn * 0.7f)
         Blob(MaterialShapes.Flower, 260.dp, Alignment.TopEnd, 60.dp, (-40).dp, (-120).dp, page, c.secondaryContainer, turn * 1.4f)
         Blob(MaterialShapes.Clover4Leaf, 200.dp, Alignment.BottomStart, (-50).dp, 60.dp, (-90).dp, page, c.secondaryContainer.copy(alpha = 0.7f), -turn)
-        content()
+        // This is not a Surface, which would set the colour of text on it: without this, text that names no colour came out
+        // black, unreadable in the dark theme.
+        CompositionLocalProvider(LocalContentColor provides c.onSurface) { content() }
     }
 }
 

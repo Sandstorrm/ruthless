@@ -49,6 +49,31 @@ export function resetPairingMisses(): void {
   g.__ruthlessDockMisses = [];
 }
 
+/** A code as it is shown, `XXXX-XXXX-XXXX`, from however it was typed. Null when it cannot be one. */
+export function formatDockCode(code: string): string | null {
+  const plain = normalizeDockCode(code);
+  return plain.length === 12 ? `${plain.slice(0, 4)}-${plain.slice(4, 8)}-${plain.slice(8)}` : null;
+}
+
+/**
+ * Looks a code up without using it, for the setup link. A code that was never issued counts as a wrong guess, like one
+ * sent to pairing; a used or expired one does not.
+ */
+export function lookUpDockCode(db: Db, code: string, now = Date.now()): { state: "ok"; code: string; expiresAt: number } | { state: "dead" } | { state: "locked" } {
+  if (pairingLocked(now)) return { state: "locked" };
+  const formatted = formatDockCode(code);
+  const row = formatted
+    ? db.select().from(tokens).where(and(eq(tokens.hash, hashToken(normalizeDockCode(code))), eq(tokens.kind, "dock_pairing"))).get()
+    : undefined;
+  if (!formatted || !row) {
+    (g.__ruthlessDockMisses ??= []).push(now);
+    return { state: "dead" };
+  }
+  const expiresAt = row.expiresAt ?? 0;
+  if (row.usedAt !== null || row.revokedAt !== null || expiresAt <= now) return { state: "dead" };
+  return { state: "ok", code: formatted, expiresAt };
+}
+
 export interface DockPairInfo {
   name?: string;
   version: number;

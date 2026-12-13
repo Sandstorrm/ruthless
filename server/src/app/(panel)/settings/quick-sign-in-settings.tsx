@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { SwitchRow } from "@/app/controls";
+import { DockLink } from "@/app/dock-link";
 import { useToast } from "@/app/toast";
 
 /** What the password field shows when one is saved and nothing is being typed. A fixed number of dots, so its length is not given away. */
@@ -74,7 +75,7 @@ export function QuickSignInSettings({ enabled: savedEnabled, email: savedEmail, 
       <SwitchRow
         id="quick-sign-in"
         label="Quick sign in"
-        hint="One email and password for every device, so you can sign a device in without typing on it. It can be a family account: one Google account shared by the devices, for the Play Store. With a device in a Dock, tap into the field on it, then open the device's Live menu and press Type email or Type password. The Dock types it over ADB, so it never touches the clipboard."
+        hint={<><DockLink>Needs a Dock.</DockLink> One email and password for every device, so you can sign a device in without typing on it. It can be a family account: one Google account shared by the devices, for the Play Store. With a device in a <DockLink />, tap into the field on it, then open the device's Live menu and press Type email or Type password. The Dock types it over ADB, so it never touches the clipboard.</>}
         checked={enabled}
         disabled={busy}
         onChange={toggle}

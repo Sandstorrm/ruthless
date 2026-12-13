@@ -87,6 +87,9 @@ import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.springInOnce
 import me.sandstorm.ruthless.admin.ui.toneAt
 import me.sandstorm.ruthless.core.model.NewApps
+import java.text.DateFormat
+import java.util.Date
+import me.sandstorm.ruthless.admin.ui.OnReopen
 
 // The policy editor as list content: one editor for both scopes (the shared Policy page and a User's own policy), as the panel's
 // policy-editor.tsx is. The state lives in a PolicyEditorState (see there), so this only draws it.
@@ -100,6 +103,14 @@ private const val ALWAYS_NOTE = "Always means allowed, and the app keeps working
 /** Reads the Server when first shown and each time it says something changed. Put it where it stays composed while the editor shows. */
 @Composable
 fun PolicyEffects(state: PolicyEditorState) {
+    // Return, after a jump out of a timers popup: open the same one again.
+    OnReopen("timers") { was ->
+        when (val which = was["app"]) {
+            "new" -> state.newTimersOpen = true
+            "bulk" -> state.bulkOpen = true
+            else -> state.timersApp = which
+        }
+    }
     val app = LocalAdmin.current
     val context = LocalContext.current
     val session by app.session.state.collectAsState()
@@ -231,7 +242,7 @@ fun LazyListScope.policyAppItems(state: PolicyEditorState) {
     val sharedNow = s.sharedNow
     val rows = appRows(s, d, state.showSystem, state.query)
     val levelOf = { id: String -> docs.levelOf(id) }
-    val visible = rows.filter { showMatches(state.show, levelOf(it.id)) }
+    val visible = appsShown(rows, state.show, levelOf)
     val allowedCount = rows.count { levelOf(it.id) != SharedLevel.Blocked }
     val counts = Show.entries.associateWith { show -> rows.count { showMatches(show, levelOf(it.id)) } }
     val effectiveTimers = timersFromRules(docs.effective.rules)
@@ -242,6 +253,21 @@ fun LazyListScope.policyAppItems(state: PolicyEditorState) {
     if (s.apps.isEmpty()) {
         item(key = "$key:none") { EmptyCard(Icons.Filled.Apps, "No apps yet", "They appear here after a paired device syncs.") }
         return
+    }
+    if (state.show == Show.Recent && rows.none { it.installedAt != null }) {
+        item(key = "$key:no-dates") {
+            Text("No install dates yet. A device sends them once its Guard app is up to date.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp))
+        }
+    }
+    val greyed = listOfNotNull(
+        "the System apps switch".takeIf { !s.supports("show_system_apps") }, "the New apps choices".takeIf { !s.supports("new_apps") },
+        "Always".takeIf { alwaysDisabled }, "timers".takeIf { timersDisabled },
+    )
+    if (greyed.isNotEmpty()) {
+        item(key = "$key:greyed") {
+            val why = (if (s.isShared) UNSUPPORTED_SHARED else UNSUPPORTED_USER).replaceFirstChar { it.lowercase() }
+            Box(Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp)) { SettingNote("${greyed.joinToString(", ").replaceFirstChar { it.uppercase() }}: $why") }
+        }
     }
     item(key = "$key:new-apps") { Box(Modifier.animateItem()) { NewAppsRow(state, s, d, docs, alwaysDisabled, timersDisabled) } }
     if (visible.isNotEmpty()) item(key = "$key:bulk") { Box(Modifier.animateItem()) { BulkRow(state, s, d, visible, alwaysDisabled, timersDisabled) } }
@@ -254,6 +280,9 @@ fun LazyListScope.policyAppItems(state: PolicyEditorState) {
         Text(ALWAYS_NOTE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp))
     }
 }
+
+/** Why the timer controls are greyed out, when the devices cannot do timers. */
+private fun whyNoTimers(s: SavedPolicy) = if (s.isShared) UNSUPPORTED_SHARED else UNSUPPORTED_USER
 
 /** An empty list's explanation, on a card with a shape-cut icon. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -286,12 +315,13 @@ private fun AppsHead(state: PolicyEditorState, s: SavedPolicy, counts: Map<Show,
             for (option in Show.entries) {
                 val lit = when (option) {
                     Show.All -> StatusColors(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                    Show.Recent -> StatusColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
                     Show.Blocked -> denyColors()
                     Show.Allowed -> okColors()
                     Show.Always -> StatusColors(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                 }
                 ExCountFilter(
-                    state.show == option, { state.show = option }, if (option == Show.All) "All" else option.label, counts[option] ?: 0, lit,
+                    state.show == option, { state.show = option }, when (option) { Show.All -> "All"; Show.Recent -> "Recent"; else -> option.label }, counts[option] ?: 0, lit,
                     Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "${option.label}, ${counts[option] ?: 0}" },
                 )
             }
@@ -416,12 +446,13 @@ private fun NewAppsRow(state: PolicyEditorState, s: SavedPolicy, d: Draft, docs:
     }
     if (state.newTimersOpen) {
         if (s.isShared) {
-            SharedTimersDialog("new", "Timers for new apps", d.newTimers, { v -> state.edit { it.copy(newTimers = v) } }, { state.newTimersOpen = false }, enabled = !timersDisabled)
+            SharedTimersDialog("new", "Timers for new apps", d.newTimers, { v -> state.edit { it.copy(newTimers = v) } }, { state.newTimersOpen = false }, enabled = !timersDisabled, noUsage = s.noUsage, why = whyNoTimers(s))
         } else {
             val custom = d.userNewTimers != null
             SharedTimersDialog(
                 "new", "Timers for new apps", d.userNewTimers ?: sharedTemplate, { v -> state.edit { it.copy(userNewTimers = v) } }, { state.newTimersOpen = false },
                 enabled = !timersDisabled && custom,
+                noUsage = s.noUsage, why = whyNoTimers(s).takeIf { timersDisabled } ?: "On Default the limits are the shared ones: choose Custom to change them.",
                 header = {
                     ExGroup {
                         ExTile(Tone.Secondary) {
@@ -471,9 +502,9 @@ private fun BulkRow(state: PolicyEditorState, s: SavedPolicy, d: Draft, visible:
             scope.launch { snackbar.showSnackbar("Timers set for ${ids.size} ${if (ids.size == 1) "app" else "apps"}. Save to keep them.") }
         }
         if (s.isShared) {
-            SharedTimersDialog("bulk", "Timers for all shown apps", state.bulkShared, { state.bulkShared = it }, { state.bulkOpen = false }, enabled = !timersDisabled, bulk = bulk)
+            SharedTimersDialog("bulk", "Timers for all shown apps", state.bulkShared, { state.bulkShared = it }, { state.bulkOpen = false }, enabled = !timersDisabled, bulk = bulk, noUsage = s.noUsage, why = whyNoTimers(s))
         } else {
-            UserTimersDialog("bulk", "Timers for all shown apps", state.bulkUser, AppTimers(), { state.bulkUser = it }, { state.bulkOpen = false }, enabled = !timersDisabled, bulk = bulk)
+            UserTimersDialog("bulk", "Timers for all shown apps", state.bulkUser, AppTimers(), { state.bulkUser = it }, { state.bulkOpen = false }, enabled = !timersDisabled, bulk = bulk, noUsage = s.noUsage, why = whyNoTimers(s))
         }
     }
 }
@@ -483,11 +514,14 @@ private fun BulkRow(state: PolicyEditorState, s: SavedPolicy, d: Draft, visible:
 @Composable
 private fun AppRowCard(state: PolicyEditorState, s: SavedPolicy, d: Draft, row: AppRow, sharedNow: me.sandstorm.ruthless.core.policy.EffectivePolicy, timers: AppTimers?, alwaysDisabled: Boolean) {
     val timersDisabled = !s.supports("rules_engine")
-    val small = buildString {
+    val about = buildString {
         if (state.showPackages || row.label == row.id) append(row.id)
         if (row.unknown) append(" (not reported by any device)")
         if (!row.launchable) append(if (isEmpty()) "system" else " system")
     }
+    // The install date gets a line of its own while the list is in that order.
+    val installed = row.installedAt?.takeIf { state.show == Show.Recent }?.let { "Installed ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it))}" }
+    val small = listOfNotNull(installed, about.ifEmpty { null }).joinToString("\n")
     val timed = timers != null && (timers.limit != null || timers.windows.isNotEmpty())
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
@@ -526,11 +560,11 @@ private fun AppRowCard(state: PolicyEditorState, s: SavedPolicy, d: Draft, row: 
         val close = { state.timersApp = null }
         val current = state.draft ?: d
         if (s.isShared) {
-            SharedTimersDialog(row.id, row.title, current.timers[row.id] ?: AppTimers(), { v -> state.edit { it.copy(timers = it.timers + (row.id to v)) } }, close, enabled = !timersDisabled)
+            SharedTimersDialog(row.id, row.title, current.timers[row.id] ?: AppTimers(), { v -> state.edit { it.copy(timers = it.timers + (row.id to v)) } }, close, enabled = !timersDisabled, noUsage = s.noUsage, why = whyNoTimers(s))
         } else {
             UserTimersDialog(
                 row.id, row.title, current.userTimers[row.id] ?: UserAppTimers(), timersFromRules(s.shared.rules ?: emptyList())[row.id] ?: AppTimers(),
-                { v -> state.edit { it.copy(userTimers = it.userTimers + (row.id to v)) } }, close, enabled = !timersDisabled,
+                { v -> state.edit { it.copy(userTimers = it.userTimers + (row.id to v)) } }, close, enabled = !timersDisabled, noUsage = s.noUsage, why = whyNoTimers(s),
             )
         }
     }

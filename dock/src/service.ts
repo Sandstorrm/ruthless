@@ -7,7 +7,7 @@ import { LiveChannel } from "./live";
 import { RealAdb } from "./adb/real";
 import type { Adb } from "./adb/types";
 import { log, stopLogToFile, warn } from "./log";
-import { installGuard, pairTablet, rotateToken, setupTablet, tuneGuard, typeEmail, typePassword, uninstallGuard, updateGuard } from "./provision";
+import { installGuard, pairTablet, rotateToken, setupTablet, tuneGuard, typeEmail, typePassword, uninstallGuard, updateGuard, type ProvisionDeps } from "./provision";
 import { BadParams, CommandRunner, readInstallParams, readPairParams, readRotateParams, readSetupParams, readTuneParams, readTypeEmailParams, readTypePasswordParams, readUninstallParams, readUpdateDockParams, readUpdateParams } from "./runner";
 import { TabletScanner } from "./tablets";
 import { checkUninstall, removeDock, type UninstallOptions } from "./uninstall";
@@ -95,22 +95,27 @@ export function runDock(opts: ServiceOptions): DockHandle {
     if (!adbReady) throw new Error("adb is not ready on this Dock yet.");
   };
   const deps = { adb, scanner, dataDir };
+  /** Runs a command that can leave things unset, and hands those back beside the result, for the Server's log. */
+  const withProblems = async (run: (d: ProvisionDeps) => Promise<string>) => {
+    const problems: string[] = [];
+    return { detail: await run({ ...deps, problems }), problems };
+  };
 
   const runner = new CommandRunner({
     setup_tablet: async (params) => {
       const p = readSetupParams(params);
       ours(p.apkUrl, p.serverUrl);
-      return setupTablet(deps, p);
+      return withProblems((d) => setupTablet(d, p));
     },
     install_guard: async (params) => {
       const p = readInstallParams(params);
       ours(p.apkUrl);
-      return installGuard(deps, p);
+      return withProblems((d) => installGuard(d, p));
     },
     pair_tablet: async (params) => {
       const p = readPairParams(params);
       ours(p.serverUrl);
-      return pairTablet(deps, p);
+      return withProblems((d) => pairTablet(d, p));
     },
     // The address in this command is the Server's current one, which may differ from the one this Dock was paired with: that is the point.
     rotate_token: async (params) => {
@@ -121,7 +126,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
     tune_guard: async (params) => {
       const p = readTuneParams(params);
       ours();
-      return tuneGuard(deps, p);
+      return withProblems((d) => tuneGuard(d, p));
     },
     type_password: async (params) => {
       const p = readTypePasswordParams(params);
@@ -136,7 +141,7 @@ export function runDock(opts: ServiceOptions): DockHandle {
     update_guard_adb: async (params) => {
       const p = readUpdateParams(params);
       ours(p.apkUrl);
-      return updateGuard(deps, p);
+      return withProblems((d) => updateGuard(d, p));
     },
     uninstall_guard: async (params) => {
       const p = readUninstallParams(params);

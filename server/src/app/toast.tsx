@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useSwipeAway } from "./swipe-away";
 
 type Show = (message: string) => void;
 const ToastContext = createContext<Show>(() => {});
@@ -21,12 +22,14 @@ export const useStickySlot = () => useContext(StickyContext);
 /**
  * The one snackbar. It slides up from the bottom of the screen and, when [leaving], back down to it; the space it takes
  * opens and closes with it, so the items above move smoothly. Items lower in the stack paint over it, so it slides under them.
- * Toasts use it as it is; the save bar adds `sticky`, which keeps it in the bottom spot.
+ * Toasts use it as it is; the save bar adds `sticky`, which keeps it in the bottom spot. With [onSwipe] it can be swiped
+ * away, sideways or down.
  */
-export function Snackbar({ sticky, leaving, className, ...rest }: HTMLAttributes<HTMLDivElement> & { sticky?: boolean; leaving?: boolean }) {
+export function Snackbar({ sticky, leaving, onSwipe, className, ...rest }: HTMLAttributes<HTMLDivElement> & { sticky?: boolean; leaving?: boolean; onSwipe?: () => void }) {
+  const swipe = useSwipeAway(onSwipe);
   return (
     <div className={leaving ? "snack leaving" : "snack"}>
-      <div {...rest} className={["snackbar", sticky && "sticky", className].filter(Boolean).join(" ")} inert={leaving || rest.inert} />
+      <div {...rest} {...swipe} className={["snackbar", sticky && "sticky", onSwipe && "swipes", className].filter(Boolean).join(" ")} inert={leaving || rest.inert} />
     </div>
   );
 }
@@ -69,7 +72,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {children}
         <div className="dock">
           <div className="toasts" role="status" aria-live="polite">
-            {toasts.map((t) => <Snackbar key={t.id} leaving={t.leaving}>{t.message}</Snackbar>)}
+            {toasts.map((t) => <Snackbar key={t.id} leaving={t.leaving} onSwipe={() => dismiss(t.id)}>{t.message}</Snackbar>)}
           </div>
           <div className="dock-sticky" ref={setSlot} />
         </div>

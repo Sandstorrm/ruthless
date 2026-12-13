@@ -27,6 +27,7 @@ import kotlinx.serialization.Contextual
  * @param label Name shown to the User. Falls back to `id` when the device has none.
  * @param launchable Has a home screen icon. These are the apps the policy manages by default.
  * @param system Part of the system image (including updated system apps).
+ * @param installedAt Unix time in milliseconds when the app was first installed on the device; an update does not change it. Absent for system apps, which came with the device, and from Guards before build 85. 
  */
 @Serializable
 
@@ -46,7 +47,11 @@ data class InstalledApp (
 
     /* Part of the system image (including updated system apps). */
     @SerialName(value = "system")
-    val system: kotlin.Boolean
+    val system: kotlin.Boolean,
+
+    /* Unix time in milliseconds when the app was first installed on the device; an update does not change it. Absent for system apps, which came with the device, and from Guards before build 85.  */
+    @SerialName(value = "installedAt")
+    val installedAt: kotlin.Long? = null
 
 ) {
 

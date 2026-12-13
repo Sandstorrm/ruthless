@@ -27,6 +27,7 @@ import kotlinx.serialization.Contextual
  * @param status 
  * @param ackedAt 
  * @param detail 
+ * @param problems What a Dock could not set while doing the command, one sentence each, though the command itself is `done`. The Server writes them to the device's log as `dock_problem`. 
  */
 @Serializable
 
@@ -42,7 +43,11 @@ data class CommandAck (
     val ackedAt: kotlin.Long,
 
     @SerialName(value = "detail")
-    val detail: kotlin.String? = null
+    val detail: kotlin.String? = null,
+
+    /* What a Dock could not set while doing the command, one sentence each, though the command itself is `done`. The Server writes them to the device's log as `dock_problem`.  */
+    @SerialName(value = "problems")
+    val problems: kotlin.collections.List<kotlin.String>? = null
 
 ) {
 

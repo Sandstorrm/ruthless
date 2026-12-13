@@ -92,4 +92,10 @@ class DeviceModelsTest {
         assertEquals("Tablet", deviceKindLabel("fridge"))
         assertEquals(deviceIcon("tablet"), deviceIcon("fridge"))
     }
+
+    @Test
+    fun `names what a device still needs a Dock for`() {
+        assertEquals("screenshots", needsText(listOf("screenshots")))
+        assertEquals("daily time limits and usage history, screenshots and staying awake in the background", needsText(listOf("usage_access", "screenshots", "battery")))
+    }
 }

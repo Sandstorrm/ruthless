@@ -69,6 +69,7 @@ class GuardService : Service() {
     private lateinit var live: LiveChannel
     private lateinit var runner: CommandRunner
     private lateinit var updater: GuardUpdater
+    private lateinit var timeout: TimeoutLock
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var started = false
     private val outage = OutageTracker { SystemClock.elapsedRealtime() }
@@ -81,6 +82,7 @@ class GuardService : Service() {
             NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
         if (intent?.action == ACTION_INSTALLS_OVERRIDE) overrideChanged.trySend(Unit)
+        if (intent?.action == ACTION_TIMEOUT_DISMISSED) heartbeatNow.trySend(Unit)
         if (started) {
             // Paired again: the open connection still carries the old device's token, so reconnect with the new one.
             if (intent?.action == ACTION_PAIRED) {
@@ -98,6 +100,7 @@ class GuardService : Service() {
         )
         sync = GuardSync(applicationContext)
         val store = GuardStore(applicationContext)
+        timeout = TimeoutLock(applicationContext, store)
         updater = GuardUpdater(applicationContext, store) { sync.enforceCached() }
         GuardUpdater.finishIfUpdated(applicationContext, store)
         val liveTools = LiveToolHandlers(applicationContext, store)
@@ -118,7 +121,7 @@ class GuardService : Service() {
             it.onPackagesChanged = { enforceNow.trySend(Unit) }
             // Docking: the Play Store and installs follow the charger, and the Server hears of it at once (a heartbeat of its own), so it can ask the Docks and the panel can show it.
             it.onPowerChanged = { enforceNow.trySend(Unit); heartbeatNow.trySend(Unit) }
-            it.onScreenOn = { timerKick.trySend(Unit) }
+            it.onScreenOn = { timerKick.trySend(Unit); scope.launch { timeout.apply(show = true) } } // A locked device opens on the timeout screen.
             it.onScreenChanged = { enforceNow.trySend(Unit) }
             it.onUsage = sync.rules::count
             it.onAppOpened = sync::checkOpened // A blocked app that gets to the front is logged as tamper.
@@ -187,8 +190,11 @@ class GuardService : Service() {
                     }
                     previous = view.verdict.blocked
                 }
+                // A timeout starts and ends on time too, offline included.
+                timeout.apply()
                 val cap = if (power.isInteractive) TIMER_POLL_MS else TIMER_IDLE_MS
-                val untilChange = view?.let { it.nextChangeAt - it.now } ?: cap
+                val untilTimeout = timeout.phase().nextChangeAt?.let { it - GuardClock.now(applicationContext) } ?: cap
+                val untilChange = minOf(view?.let { it.nextChangeAt - it.now } ?: cap, untilTimeout)
                 withTimeoutOrNull((untilChange + 50).coerceIn(100, cap)) { timerKick.receive() }
             } catch (e: RuntimeException) {
                 Log.e(TAG, "Timer loop failed", e)
@@ -365,6 +371,13 @@ class GuardService : Service() {
 
         fun notifyInstallsOverride(context: Context) {
             context.startForegroundService(Intent(context, GuardService::class.java).setAction(ACTION_INSTALLS_OVERRIDE))
+        }
+
+        /** Sent by the timeout screen after its PIN ended one, so a heartbeat tells the Server now. */
+        const val ACTION_TIMEOUT_DISMISSED = "me.sandstorm.ruthless.guard.TIMEOUT_DISMISSED"
+
+        fun timeoutDismissed(context: Context) {
+            context.startForegroundService(Intent(context, GuardService::class.java).setAction(ACTION_TIMEOUT_DISMISSED))
         }
 
         /** Sent after the Guard pairs, so a running service reconnects its live channel under the new pairing. */

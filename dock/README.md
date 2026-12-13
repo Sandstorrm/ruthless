@@ -4,7 +4,7 @@ The Dock: one program for any computer with ADB access to the tablets. It lists 
 
 ## Use it
 
-The Admin panel does the work: Settings > Docks > Add a Dock shows a command to paste into a terminal on the Dock computer. It downloads the bundle from the Server, checks its SHA-256 and runs it:
+The Admin panel does the work: Settings > Docks > Add a Dock shows a command to paste into a terminal on the Dock computer, with a tab for Linux and one for macOS (they differ only in the tool that checks the download: `sha256sum` or `shasum`). For a computer other than the one you are on, the dialog also shows a one-time setup link, `SERVER/d/CODE`: open it in a browser there for the command and a Copy button, or run `curl -sL SERVER/d/CODE | sh` (add `-s install` after `sh` to install). The code in the link is the secret: it works once, for 10 minutes. The `curl | sh` form does not check the script's checksum, so use the copied command where the network is not trusted. The command downloads the bundle from the Server, checks its SHA-256 and runs it:
 
 - **Try it** runs the Dock from `./ruthless-dock/` and installs nothing. Ctrl+C stops it; delete the folder to remove it.
 - **Install** keeps it in `~/.local/share/ruthless-dock/` and starts it on boot as a systemd service (needs sudo; Linux with systemd only).

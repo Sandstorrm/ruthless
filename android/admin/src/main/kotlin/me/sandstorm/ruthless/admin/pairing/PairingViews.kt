@@ -60,6 +60,7 @@ import me.sandstorm.ruthless.admin.ui.ExpressiveCard
 import me.sandstorm.ruthless.admin.ui.NoteCard
 import me.sandstorm.ruthless.admin.ui.ShapeSpinner
 import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.ViewSlide
 import me.sandstorm.ruthless.admin.ui.WavyWaiting
 import me.sandstorm.ruthless.admin.ui.bounceIn
 import me.sandstorm.ruthless.admin.ui.springIn
@@ -143,24 +144,26 @@ internal fun TokenStage(
 private fun QrPanel(serverUrl: String, serverUrls: List<String>, serverKey: String?, pairingToken: String, view: Int, onView: (Int) -> Unit, setup: SetupCode?) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ConnectedChoice(listOf("Pair", "Guard app", "Setup"), view, onView)
-        when (view) {
-            0 -> QrTile(view) { QrCode(pairingPayload(serverUrl, pairingToken, serverUrls, serverKey), contentDescription = "QR code that pairs the device") }
-            1 -> QrTile(view) { QrCode(guardApkUrl(serverUrl), contentDescription = "QR code that downloads the Guard app") }
-            else -> when (setup) {
-                null -> Column(Modifier.padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ShapeSpinner(Modifier.size(72.dp))
-                    Text("Making the setup code.", style = MaterialTheme.typography.titleMedium)
-                }
-                is SetupCode.Failed -> Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
-                    Text(setup.message, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(20.dp))
-                }
-                is SetupCode.Ready -> {
-                    QrTile(view) { QrCode(setup.payload, plain = true, contentDescription = "QR code for the Android setup wizard") }
-                    NoteCard(
-                        Icons.Filled.Info,
-                        "For a device that has just been factory reset: on the first screen tap the same spot six times, then scan this. It sets up the Guard and pairs it. " +
-                            if (setup.wifi) "It joins the Wi-Fi saved in Settings." else "No Wi-Fi is saved, so connect the device by hand when it asks. You can save one in Settings.",
-                    )
+        ViewSlide(view, Modifier.fillMaxWidth(), Alignment.CenterHorizontally) { shown ->
+            when (shown) {
+                0 -> QrTile(shown) { QrCode(pairingPayload(serverUrl, pairingToken, serverUrls, serverKey), contentDescription = "QR code that pairs the device") }
+                1 -> QrTile(shown) { QrCode(guardApkUrl(serverUrl), contentDescription = "QR code that downloads the Guard app") }
+                else -> when (setup) {
+                    null -> Column(Modifier.padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ShapeSpinner(Modifier.size(72.dp))
+                        Text("Making the setup code.", style = MaterialTheme.typography.titleMedium)
+                    }
+                    is SetupCode.Failed -> Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+                        Text(setup.message, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(20.dp))
+                    }
+                    is SetupCode.Ready -> {
+                        QrTile(shown) { QrCode(setup.payload, plain = true, contentDescription = "QR code for the Android setup wizard") }
+                        NoteCard(
+                            Icons.Filled.Info,
+                            "For a device that has just been factory reset: on the first screen tap the same spot six times, then scan this. It sets up the Guard and pairs it. " +
+                                if (setup.wifi) "It joins the Wi-Fi saved in Settings." else "No Wi-Fi is saved, so connect the device by hand when it asks. You can save one in Settings.",
+                        )
+                    }
                 }
             }
         }

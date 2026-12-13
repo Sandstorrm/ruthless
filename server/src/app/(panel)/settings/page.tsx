@@ -10,7 +10,6 @@ import { wifiState } from "@/lib/setup-wifi";
 import { quickSignInState } from "@/lib/quick-sign-in";
 import { getTimeZone } from "@/lib/zone-time";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
-import { FlashTarget } from "@/app/flash-target";
 import { LogoutButton } from "../logout-button";
 import { PageHero } from "../page-hero";
 import { AppearanceSettings } from "./appearance-settings";
@@ -33,7 +32,6 @@ export default async function SettingsPage() {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
     <>
-      <FlashTarget />
       <PageHero title="Settings" tone="blend" kind="settings" actions={<LogoutButton />}>How the panel looks, where the devices reach it, and how they behave. Ruthless v{process.env.RUTHLESS_VERSION}, signed in as admin.</PageHero>
       <h2>Appearance</h2>
       <AppearanceSettings initial={theme} />

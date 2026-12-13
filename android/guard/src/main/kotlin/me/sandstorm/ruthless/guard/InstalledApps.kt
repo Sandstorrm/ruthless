@@ -14,7 +14,7 @@ class InstalledApps(context: Context) {
      * Installed apps, including ones we have hidden (a hidden app only shows up with MATCH_UNINSTALLED_PACKAGES).
      * Apps the user or system disabled are skipped. "Disabled until used" apps (Samsung preloads such as Chrome)
      * report `enabled = false` but are launchable, so they count.
-     * Labels cost a lookup per app, so they are only read when [withLabels] is set.
+     * Labels and install dates cost a lookup per app, so they are only read when [withLabels] is set.
      */
     fun list(withLabels: Boolean = false): List<Candidate> = read(withLabels).also { lastSeen = it }
 
@@ -30,11 +30,21 @@ class InstalledApps(context: Context) {
         return pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(flags))
             .filter { isInstalled(it) && isUsable(it) }
             .map {
+                val system = (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                 Candidate(
-                    it.packageName, it.packageName in launcher, (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                    it.packageName, it.packageName in launcher, system,
                     label = if (withLabels) pm.getApplicationLabel(it).toString() else it.packageName,
+                    // Only what the report needs, and nothing for system apps: they came with the device.
+                    installedAt = if (withLabels && !system) firstInstalled(it.packageName, flags) else null,
                 )
             }
+    }
+
+    /** When the app was first installed; null if it went away while we were reading. */
+    private fun firstInstalled(packageName: String, flags: Long): Long? = try {
+        pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags)).firstInstallTime
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
     }
 
     companion object {

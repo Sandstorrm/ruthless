@@ -27,6 +27,7 @@ import kotlinx.serialization.Contextual
  * @param charging 
  * @param serial The hardware serial (`ro.serialno`), so the Server can tell that a device a Dock sees is this one. Left out when the Guard cannot read it.
  * @param missing What this Guard still lacks that only a Dock can grant (see `tune_guard`). Empty when it lacks nothing; left out by older Guards.
+ * @param timeoutDismissed The `id` of a timeout ended on the device with the PIN. The Server then ends it too.
  */
 @Serializable
 
@@ -45,7 +46,11 @@ data class Heartbeat (
 
     /* What this Guard still lacks that only a Dock can grant (see `tune_guard`). Empty when it lacks nothing; left out by older Guards. */
     @SerialName(value = "missing")
-    val missing: kotlin.collections.List<Heartbeat.Missing>? = null
+    val missing: kotlin.collections.List<Heartbeat.Missing>? = null,
+
+    /* The `id` of a timeout ended on the device with the PIN. The Server then ends it too. */
+    @SerialName(value = "timeoutDismissed")
+    val timeoutDismissed: kotlin.String? = null
 
 ) {
 

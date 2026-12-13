@@ -15,6 +15,8 @@ export interface FakeTablet {
   /** `cmd uimode night`: whether dark mode is on. A tablet starts with the display the Dock wants, so a test that is not about it sees no change. */
   night?: "yes" | "no";
   refuse?: string[];
+  /** `getprop ro.product.manufacturer`; Samsung unless a test says otherwise. */
+  maker?: string;
 }
 
 /** What a tablet answers for the display settings the Dock keeps (`DISPLAY_SETTINGS`) until a test says otherwise. */
@@ -55,6 +57,8 @@ export class FakeAdb implements Adb {
     }
     const getGlobal = /^settings get global (\S+)$/.exec(command);
     if (getGlobal) return { code: 0, out: `${t.global?.[getGlobal[1]] ?? DISPLAY_GLOBAL[getGlobal[1]] ?? "null"}\n` };
+    if (command === "getprop ro.product.manufacturer") return { code: 0, out: `${t.maker ?? "samsung"}\n` };
+    if (/^appops get \S+ GET_USAGE_STATS$/.test(command)) return { code: 0, out: `GET_USAGE_STATS: ${t.refuse?.includes("usage") ? "default" : "allow"}\n` };
     if (command === "cmd uimode night") return { code: 0, out: `Night mode: ${t.night ?? "yes"}\n` };
     const night = /^cmd uimode night (yes|no)$/.exec(command);
     if (night) {

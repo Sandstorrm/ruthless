@@ -71,8 +71,9 @@ fun ExSheet(onDismiss: () -> Unit, dismissable: Boolean = true, content: @Compos
         modifier = Modifier.statusBarsPadding(),
         shape = RoundedCornerShape(topStart = 44.dp, topEnd = 44.dp), containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
+        val scroll = rememberScrollState()
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            Modifier.fillMaxWidth().fadingEdges(scroll).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) { content(close) }
     }

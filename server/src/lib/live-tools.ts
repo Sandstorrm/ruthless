@@ -13,7 +13,10 @@ const SCREENSHOT_TTL_MS = 60_000;
 /** How long the panel waits for the Guard to answer a live command. */
 export const LIVE_WAIT_MS = 12_000;
 
-const held = new Map<string, { bytes: Buffer; at: number }>();
+// On globalThis: the Guard's upload and the panel's request are bundled apart, and a plain module variable was one Map for
+// each, so the picture never reached the panel.
+const g = globalThis as unknown as { __ruthlessScreenshots?: Map<string, { bytes: Buffer; at: number }> };
+const held = (g.__ruthlessScreenshots ??= new Map());
 
 const sweep = (now: number) => {
   for (const [id, s] of held) if (now - s.at > SCREENSHOT_TTL_MS) held.delete(id);

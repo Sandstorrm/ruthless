@@ -46,6 +46,16 @@ describe("screenshots in memory", () => {
     expect(takeScreenshot(c.id)).toBeNull();
   });
 
+  it("hands it over between two copies of the module, as Next's separately bundled routes are", async () => {
+    vi.spyOn(live, "isLive").mockReturnValue(true);
+    const c = live.dispatchCommand(db, a, { type: "screenshot" })!;
+    expect(holdScreenshot(db, a, c.id, jpeg)).toBe(true);
+    vi.resetModules();
+    const other = await import("./live-tools");
+    expect(other.takeScreenshot).not.toBe(takeScreenshot);
+    expect(other.takeScreenshot(c.id)).toEqual(jpeg);
+  });
+
   it("refuses an upload for a command that is not a screenshot or is already answered", () => {
     const other = live.dispatchCommand(db, a, { type: "find_it" })!;
     expect(holdScreenshot(db, a, other.id, jpeg)).toBe(false);

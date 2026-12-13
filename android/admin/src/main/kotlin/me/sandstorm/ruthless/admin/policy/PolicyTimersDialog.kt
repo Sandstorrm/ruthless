@@ -43,6 +43,11 @@ import me.sandstorm.ruthless.admin.ui.ExTile
 import me.sandstorm.ruthless.admin.ui.ExTonalButton
 import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.controlColor
+import me.sandstorm.ruthless.admin.ui.UsageNote
+import androidx.compose.runtime.CompositionLocalProvider
+import me.sandstorm.ruthless.admin.ui.LocalReturnHere
+import me.sandstorm.ruthless.admin.ui.Reopen
+import me.sandstorm.ruthless.admin.ui.fadingEdges
 
 // The timers dialog of the panel (app-timers-dialog.tsx): a daily limit and time windows for one app, for the New apps template,
 // or (bulk) a template written over every app shown. A bottom sheet here. Edits go straight into the policy draft; the Save bar
@@ -65,8 +70,9 @@ private fun TimersFrame(title: String, onClose: () -> Unit, bulk: BulkTimers?, c
     }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet) {
         Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+        val scroll = rememberScrollState()
         Column(
-            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
+            Modifier.weight(1f, fill = false).fillMaxWidth().fadingEdges(scroll).verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) { content() }
         Row(
@@ -172,16 +178,20 @@ private fun BulkNote(count: Int) = Text(
 
 /** The timers of one app, or the template for new apps, in the shared policy (or a template: no User choices). */
 @Composable
-fun SharedTimersDialog(app: String, label: String, value: AppTimers, onChange: (AppTimers) -> Unit, onClose: () -> Unit, enabled: Boolean = true, bulk: BulkTimers? = null, header: (@Composable () -> Unit)? = null) {
+fun SharedTimersDialog(app: String, label: String, value: AppTimers, onChange: (AppTimers) -> Unit, onClose: () -> Unit, enabled: Boolean = true, bulk: BulkTimers? = null, why: String? = null, noUsage: List<String> = emptyList(), header: (@Composable () -> Unit)? = null) {
+    // A jump from in here comes back to these timers.
+    CompositionLocalProvider(LocalReturnHere provides Reopen("timers", if (app == "new" || app == "bulk") label else "$label timers", mapOf("app" to app))) {
     TimersFrame(label, onClose, bulk) {
         if (bulk != null) BulkNote(bulk.count)
         header?.invoke()
+        if (!enabled && why != null) SettingNote(why)
         ExGroup {
             ExTile(Tone.Primary) {
                 SwitchRow(
                     "Daily limit", "Total time in the app per day, shared across the User's devices. The app is suspended when it runs out, and counting starts again at the daily reset.",
                     value.limit != null, { on -> onChange(value.copy(limit = if (on) 30 else null)) }, enabled = enabled, icon = Icons.Filled.Timer,
                 )
+                UsageNote(noUsage, before = onClose)
             }
             if (value.limit != null) {
                 ExTile(Tone.Primary) {
@@ -197,13 +207,17 @@ fun SharedTimersDialog(app: String, label: String, value: AppTimers, onChange: (
         }
         AddWindowButton("Add a window", enabled) { onChange(value.copy(windows = value.windows + newWindow(app))) }
     }
+    }
 }
 
 /** The timers of one app for a User: the daily limit follows, switches off or replaces the shared one, shared windows can be switched off, and they can add their own. */
 @Composable
-fun UserTimersDialog(app: String, label: String, value: UserAppTimers, shared: AppTimers, onChange: (UserAppTimers) -> Unit, onClose: () -> Unit, enabled: Boolean = true, bulk: BulkTimers? = null) {
+fun UserTimersDialog(app: String, label: String, value: UserAppTimers, shared: AppTimers, onChange: (UserAppTimers) -> Unit, onClose: () -> Unit, enabled: Boolean = true, bulk: BulkTimers? = null, why: String? = null, noUsage: List<String> = emptyList()) {
+    // A jump from in here comes back to these timers.
+    CompositionLocalProvider(LocalReturnHere provides Reopen("timers", if (app == "new" || app == "bulk") label else "$label timers", mapOf("app" to app))) {
     TimersFrame(label, onClose, bulk) {
         if (bulk != null) BulkNote(bulk.count)
+        if (!enabled && why != null) SettingNote(why)
         val sharedLimit = shared.limit
         val kind = when (value.limit) { UserLimit.Default -> 0; UserLimit.None -> 1; is UserLimit.Set -> 2 }
         ExGroup {
@@ -219,6 +233,7 @@ fun UserTimersDialog(app: String, label: String, value: UserAppTimers, shared: A
                     { k -> onChange(value.copy(limit = when (k) { 0 -> UserLimit.Default; 1 -> UserLimit.None; else -> UserLimit.Set(sharedLimit ?: 30) })) },
                     icon = Icons.Filled.Timer,
                 )
+                UsageNote(noUsage, before = onClose)
             }
             val limit = value.limit
             if (limit is UserLimit.Set) {
@@ -246,5 +261,6 @@ fun UserTimersDialog(app: String, label: String, value: UserAppTimers, shared: A
             WindowEditor(w, enabled, { nw -> onChange(value.copy(own = value.own.map { if (it.id == w.id) nw else it })) }, { onChange(value.copy(own = value.own.filter { it.id != w.id })) })
         }
         AddWindowButton("Add a window for this User", enabled) { onChange(value.copy(own = value.own + newWindow(app))) }
+    }
     }
 }

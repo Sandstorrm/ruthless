@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { useReopen } from "@/app/jump";
 import { ago } from "@/lib/ago";
 import { versionName } from "@/lib/version-name";
 import type { DeviceCard } from "@/lib/panel";
@@ -12,6 +13,9 @@ import { DeviceTile } from "./device-tile";
  */
 export function DeviceRow({ device: d, detail, signIn, actions, notes }: { device: DeviceCard; detail?: "os"; signIn?: SignInState; /** Controls shown beside the chips (the docking choice, in the docking subsection). */ actions?: ReactNode; /** An extra line under the facts. */ notes?: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [startTab, setStartTab] = useState<"live" | "settings">();
+  // Return, after a jump out of the popup: open it again on the tab it was on.
+  useReopen(`device:${d.id}`, (was) => { setStartTab(was.tab as "live" | "settings"); setOpen(true); });
   const meta = [
     d.online ? undefined : d.lastSeenAt === null ? "Not seen yet" : `Seen ${ago(d.lastSeenAt)}`,
     d.batteryPercent !== undefined ? `${d.batteryPercent}%${d.charging ? " charging" : ""}` : undefined,
@@ -27,14 +31,16 @@ export function DeviceRow({ device: d, detail, signIn, actions, notes }: { devic
       meta={meta}
       chips={
         <>
+          {d.timeout && <span className="chip warn">In timeout</span>}
           {d.removalRequestedAt !== null && <span className="chip warn">Removal pending</span>}
           {d.outdated && <span className="chip warn">Out of date</span>}
+          {d.needsDock.length > 0 && <span className="chip warn">Needs a Dock</span>}
           <span className={d.online ? "chip ok" : "chip"}>{d.online && <span className="dot" />}{d.online ? (d.docked ? "Docked" : "Online") : "Offline"}</span>
         </>
       }
       actions={actions}
       notes={notes}
-      dialog={<DeviceDialog device={d} signIn={signIn ?? { enabled: true, email: false, password: false }} open={open} onClose={() => setOpen(false)} />}
+      dialog={<DeviceDialog device={d} signIn={signIn ?? { enabled: true, email: false, password: false }} open={open} startTab={startTab} onClose={() => { setOpen(false); setStartTab(undefined); }} />}
     />
   );
 }

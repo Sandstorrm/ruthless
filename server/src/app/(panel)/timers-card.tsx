@@ -1,10 +1,14 @@
 "use client";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Dropdown } from "@/app/dropdown";
 import { EmptyState } from "@/app/empty-state";
 import { useToast } from "@/app/toast";
+import { UsageNote } from "@/app/usage-note";
+import { span } from "@/lib/span";
 import { POLICY_SAVED } from "@/lib/timer-rules";
 import type { UserTimers } from "@/lib/timers";
+import type { UsageHistory } from "@/lib/usage-history";
+import { UsageChart } from "./usage-chart";
 
 interface AppRow {
   id: string;
@@ -17,14 +21,6 @@ const POLL_MS = 5_000;
 /** Where this browser remembers the minutes last typed in Give extra time. */
 const MINUTES_KEY = "ruthless.grantMinutes";
 const MAX_MINUTES = 24 * 60;
-
-/** "12 min", "1 h 5 min", "45 s". */
-function span(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `${s} s`;
-  const m = Math.ceil(s / 60);
-  return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
-}
 
 /**
  * Used time against a limit. The darker part is time used, the paler part after it is time still available from a running
@@ -45,20 +41,27 @@ function Meter({ normal, granted, limit, extra, label }: { normal: number; grant
 }
 
 /**
- * What is running for a User now: timed grants (with extend and end), time used today against each daily limit,
- * and buttons to grant an app for a while. A grant goes to all of the User's devices, as their limits are shared.
+ * What is running for a User now: timed grants (with extend and end), time in apps (today against each daily limit, and
+ * every day before), buttons to grant an app for a while, and the timeout that locks the devices altogether. A grant goes to all of the
+ * User's devices, as their limits are shared.
  */
-export function TimersCard({ userId, apps, limits, initial, canGrant, grantsCount, serverNow }: {
+export function TimersCard({ userId, apps, limits, initial, history, canGrant, grantsCount, noUsage = [], serverNow, timeout }: {
   userId: string;
   apps: AppRow[];
   /** Daily limit in minutes per app id, from the User's effective policy. */
   limits: Record<string, number>;
   initial: UserTimers;
+  /** Time in apps over every day there is, for the Usage chart. */
+  history: UsageHistory;
   canGrant: boolean;
   /** Whether time used under a grant counts towards a daily limit (Settings). */
   grantsCount: boolean;
+  /** Devices that cannot count usage until they have been on a Dock. */
+  noUsage?: string[];
   /** The server's time when the page was made. The first render uses it, so the server's HTML and the browser's agree; the clock ticks from the real time right after. */
   serverNow: number;
+  /** What locks and unlocks the devices (TimeoutControls), shown here with the other things that run on time. */
+  timeout: ReactNode;
 }) {
   const toast = useToast();
   const [data, setData] = useState(initial);
@@ -139,30 +142,34 @@ export function TimersCard({ userId, apps, limits, initial, canGrant, grantsCoun
   const running = [...grants].filter(([, endsAt]) => endsAt > now).sort((a, b) => a[1] - b[1]);
   const grantedNow = new Set(running.map(([id]) => id));
 
-  // Apps the panel does not know (the home launcher, system services) are left out unless they have a limit.
-  const known = new Set(apps.map((a) => a.id));
-  const used = Object.entries(data.usageMs).filter(([id, ms]) => (known.has(id) && ms >= 1000) || id in limits).sort((a, b) => b[1] - a[1]);
+  const labels = useMemo(() => Object.fromEntries(apps.map((a) => [a.id, a.label])), [apps]);
+  /** Today's row in the usage list: time against the limit, what of it was granted, and the meter. */
+  function todayRow(id: string, ms: number) {
+    const limit = limits[id];
+    // Time used under a grant is shown apart from the rest when it counts towards the limit; the bar grows past the limit to hold it.
+    const granted = grantsCount ? Math.min(ms, data.grantedMs?.[id] ?? 0) : 0;
+    const normal = ms - granted;
+    const out = limit !== undefined && ms >= limit * MIN && !grantedNow.has(id);
+    return {
+      text: <>{span(normal)}{granted >= 1000 && <> + {span(granted)} granted</>}{limit !== undefined && <> of {limit} min</>}{out && <span className="chip theme">Out of time</span>}</>,
+      extra: limit !== undefined && <Meter normal={normal} granted={granted} limit={limit * MIN} extra={Math.max(0, (grants.get(id) ?? 0) - now)} label={`${label(id)} used`} />,
+    };
+  }
   const reported = data.devices.length > 0;
 
   return (
     <section className="card timers-card">
       <div className="timers-section">
-        <h3>Running grants</h3>
-        {running.length === 0 && <EmptyState inline title="No app has extra time right now." />}
+        <h3>Give extra time</h3>
         {running.map(([id, endsAt]) => (
-          <div className="timer-row" key={id}>
-            <div><strong>{label(id)}</strong><small className="muted">{span(endsAt - now)} left</small></div>
+          <div className="running-block" key={id}>
+            <strong>{label(id)} allowed · {span(endsAt - now)} left</strong>
             <div className="card-actions">
-              <button type="button" className="secondary" disabled={busy} onClick={() => send({ action: "extend", app: id, minutes: 5 })}>+5 min</button>
-              <button type="button" className="secondary" disabled={busy} onClick={() => send({ action: "extend", app: id, minutes: 15 })}>+15 min</button>
-              <button type="button" className="danger" disabled={busy} onClick={() => send({ action: "revoke", app: id })}>End now</button>
+              {[5, 15].map((m) => <button key={m} type="button" className="secondary" disabled={busy} aria-label={`${m} more minutes of ${label(id)}`} onClick={() => send({ action: "extend", app: id, minutes: m })}>+{m} min</button>)}
+              <button type="button" className="danger" disabled={busy} aria-label={`End the extra time for ${label(id)}`} onClick={() => send({ action: "revoke", app: id })}>End</button>
             </div>
           </div>
         ))}
-      </div>
-
-      <div className="timers-section">
-        <h3>Give extra time</h3>
         {!canGrant ? (
           <p className="muted">None of this User&apos;s devices report timed grants yet. Update the Guard on them.</p>
         ) : apps.length === 0 ? (
@@ -172,35 +179,24 @@ export function TimersCard({ userId, apps, limits, initial, canGrant, grantsCoun
             <Dropdown variant="outlined" label="App to grant" value={app} onChange={setApp} options={apps.map((a) => ({ value: a.id, label: a.label }))} />
             <label className="field narrow"><input inputMode="numeric" value={minutesText} onChange={(e) => typeMinutes(e.target.value)} placeholder=" " autoComplete="off" aria-label="Minutes to give" /><span>Minutes</span></label>
             <button disabled={busy || !app || !validMinutes}>Give</button>
+            {!validMinutes && <small className="why">Enter 1 to {MAX_MINUTES} minutes.</small>}
           </form>
         )}
         <small className="muted">The app works for that long whatever blocks it, then closes at once. It goes to all of {`this User's`} devices.</small>
       </div>
 
       <div className="timers-section">
-        <h3>Used today</h3>
-        {!reported ? <p className="muted">No device has reported usage yet.</p> : used.length === 0 ? <EmptyState inline title="Nothing used yet today." /> : (
-          <div className="usage-list">
-            {used.map(([id, ms]) => {
-              const limit = limits[id];
-              // Time used under a grant is shown apart from the rest when it counts towards the limit; the bar grows past the limit to hold it.
-              const granted = grantsCount ? Math.min(ms, data.grantedMs?.[id] ?? 0) : 0;
-              const normal = ms - granted;
-              const out = limit !== undefined && ms >= limit * MIN && !grantedNow.has(id);
-              return (
-                <div className="timer-row" key={id}>
-                  <div><strong>{label(id)}</strong></div>
-                  <div className="usage-value">
-                    <span>{span(normal)}{granted >= 1000 && <> + {span(granted)} granted</>}{limit !== undefined && <> out of {limit} min</>}</span>
-                    {out && <span className="chip theme">Out of time</span>}
-                  </div>
-                  {limit !== undefined && <Meter normal={normal} granted={granted} limit={limit * MIN} extra={Math.max(0, (grants.get(id) ?? 0) - now)} label={`${label(id)} used`} />}
-                </div>
-              );
-            })}
-          </div>
+        <h3>Timeout</h3>
+        {timeout}
+      </div>
+
+      <div className="timers-section">
+        <h3>Usage</h3>
+        <small className="muted"><UsageNote missing={noUsage} /></small>
+        {!reported && history.days.every((d) => Object.keys(d.apps).length === 0) ? <p className="muted">No device has reported usage yet.</p> : (
+          <UsageChart userId={userId} initial={history} labels={labels} limits={limits} live={{ day: data.day, usageMs: data.usageMs }} today={todayRow} />
         )}
-        {data.devices.length > 0 && <small className="muted">Counted across {data.devices.length} {data.devices.length === 1 ? "device" : "devices"}, as the devices last reported.</small>}
+        {data.devices.length > 0 && <small className="muted">Counted across {data.devices.length} {data.devices.length === 1 ? "device" : "devices"}. Hours and past days come from the logs, a few minutes behind.</small>}
       </div>
     </section>
   );

@@ -50,6 +50,16 @@
             </intent-filter>
         </activity>
 
+        <!-- The locked screen of a timeout, shown in lock task mode (see TimeoutLock). -->
+        <activity
+            android:name=".TimeoutActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:directBootAware="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:theme="@style/Theme.Guard" />
+
         <!-- Scans the pairing QR code. Only offered while the Guard is not paired. -->
         <activity
             android:name=".ScanActivity"

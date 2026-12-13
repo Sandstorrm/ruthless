@@ -464,7 +464,7 @@ export interface components {
             /** @description Capability ids. Free strings, so a new Guard can report new ones without a schema change.
              *     Known ids: app_block, app_hide, app_suspend, always_on_apps, show_system_apps, restrictions,
              *     offline_pin, logging, rules_engine, volume_caps, docking, screenshot, find_it,
-             *     current_app, app_inventory, block_installs, block_user_switching, timed_grants, new_apps.
+             *     current_app, app_inventory, block_installs, block_user_switching, timed_grants, new_apps, timeout.
              *      */
             features: string[];
         };
@@ -494,6 +494,13 @@ export interface components {
             launchable: boolean;
             /** @description Part of the system image (including updated system apps). */
             system: boolean;
+            /**
+             * Format: int64
+             * @description Unix time in milliseconds when the app was first installed on the device; an update does not change it. Absent
+             *     for system apps, which came with the device, and from Guards before build 85.
+             *
+             */
+            installedAt?: number;
         };
         /** @description What a device receives. The Guard merges `user` over `shared`. */
         PolicyBundle: {
@@ -534,6 +541,7 @@ export interface components {
              *     the counting day it is in (RULES.md, "Penalties"). Only this device's, and only recent days.
              *      */
             penalties?: components["schemas"]["Penalty"][];
+            timeout?: components["schemas"]["Timeout"];
             /** @description Hash of the effective PIN (User override, else shared). The tablet never gets the PIN itself. */
             pinHash?: components["schemas"]["PinHash"] | null;
         };
@@ -552,6 +560,7 @@ export interface components {
         PolicyCommon: {
             /** @description Also manage system apps that have no launcher icon. Default false. */
             showSystemApps?: boolean;
+            timeout?: components["schemas"]["TimeoutSettings"];
             /** @description Bypass timers and penalties. A User list replaces the shared list. */
             alwaysOnApps?: string[];
             /** @description Per-app settings, keyed by app id. Merged per app. */
@@ -567,6 +576,39 @@ export interface components {
              *     the device receives `pinHash` in the bundle instead.
              *      */
             pin?: string;
+        };
+        /** @description What a timeout does on a device. Each field is merged on its own, the User's over the shared one (MERGE.md).
+         *     Starting a timeout is not part of the policy: see `Timeout`.
+         *      */
+        TimeoutSettings: {
+            /**
+             * @description What stays usable. none: nothing. emergency: an emergency call button. phone: emergency calls and the Phone
+             *     app. always: those and the "Always" apps. Default none. A call that comes in can always be answered.
+             *
+             * @enum {string}
+             */
+            allow?: "none" | "emergency" | "phone" | "always";
+            /** @description Shown on the locked screen. Absent or empty means the Guard's own words. */
+            message?: string;
+            /** @description How long the device warns before it locks. Default 0, it locks at once. */
+            warnMinutes?: number;
+        };
+        /** @description A timeout that is on for a device: the whole device is locked. In the bundle from when it is started until it is
+         *     over. The Guard follows it offline: it locks from `startsAt` until `endsAt`, or until it is ended.
+         *      */
+        Timeout: {
+            /** @description Stays the same while the timeout is made longer. */
+            id: string;
+            /**
+             * Format: int64
+             * @description Epoch ms. Before it the device only warns.
+             */
+            startsAt: number;
+            /**
+             * Format: int64
+             * @description Epoch ms. Absent means until an admin ends it or the PIN is entered on the device.
+             */
+            endsAt?: number;
         };
         /** @description The general policy. Adds the settings that only exist here. */
         SharedPolicy: components["schemas"]["PolicyCommon"] & {
@@ -749,6 +791,8 @@ export interface components {
             serial?: string;
             /** @description What this Guard still lacks that only a Dock can grant (see `tune_guard`). Empty when it lacks nothing; left out by older Guards. */
             missing?: ("usage_access" | "screenshots" | "battery")[];
+            /** @description The `id` of a timeout ended on the device with the PIN. The Server then ends it too. */
+            timeoutDismissed?: string;
         };
         /** @description A timed grant that is running on a device. */
         GrantState: {
@@ -836,6 +880,10 @@ export interface components {
             /** @enum {string} */
             status: "done" | "failed" | "rejected" | "expired";
             detail?: string;
+            /** @description What a Dock could not set while doing the command, one sentence each, though the command itself is `done`.
+             *     The Server writes them to the device's log as `dock_problem`.
+             *      */
+            problems?: string[];
             /** Format: int64 */
             ackedAt: number;
         };

@@ -18,6 +18,7 @@ package me.sandstorm.ruthless.core.model
 import me.sandstorm.ruthless.core.model.AppSettings
 import me.sandstorm.ruthless.core.model.Restrictions
 import me.sandstorm.ruthless.core.model.Rule
+import me.sandstorm.ruthless.core.model.TimeoutSettings
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -27,6 +28,7 @@ import kotlinx.serialization.Contextual
  * Settings that may appear in the shared policy and be overridden in a User policy. Every field is optional. An absent field means \"not set here\". 
  *
  * @param showSystemApps Also manage system apps that have no launcher icon. Default false.
+ * @param timeout 
  * @param alwaysOnApps Bypass timers and penalties. A User list replaces the shared list.
  * @param appSettings Per-app settings, keyed by app id. Merged per app.
  * @param dailyResetTime When daily counters reset. Default 04:00.
@@ -41,6 +43,9 @@ data class PolicyCommon (
     /* Also manage system apps that have no launcher icon. Default false. */
     @SerialName(value = "showSystemApps")
     val showSystemApps: kotlin.Boolean? = null,
+
+    @SerialName(value = "timeout")
+    val timeout: TimeoutSettings? = null,
 
     /* Bypass timers and penalties. A User list replaces the shared list. */
     @SerialName(value = "alwaysOnApps")

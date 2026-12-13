@@ -15,6 +15,7 @@ import me.sandstorm.ruthless.core.policy.AppAccess
 import me.sandstorm.ruthless.core.policy.EffectivePolicy
 import me.sandstorm.ruthless.core.policy.appAccess
 import me.sandstorm.ruthless.core.policy.mergePolicy
+import me.sandstorm.ruthless.core.model.TimeoutSettings
 
 // The editor's draft: what is on screen, as plain values, and the maths that turns it into policy documents, tells whether it
 // differs from what is saved, and checks it before a Save. A port of the logic in server/src/app/(panel)/policy-editor.tsx;
@@ -60,6 +61,8 @@ data class SavedPolicy(
     val allApps: List<InstalledApp>,
     val features: Set<String>,
     val pin: PinState,
+    /** Devices a daily limit cannot work on until they have been on a Dock. */
+    val noUsage: List<String> = emptyList(),
 ) {
     val isShared get() = scope is Scope.Shared
     val initialUser: UserPolicy get() = user ?: UserPolicy(version = 0)
@@ -103,6 +106,9 @@ data class Draft(
     val userVolume: UserVolume,
     val sharedDocking: DockingConfig?,
     val userDocking: UserDocking,
+    // What a timeout does. A User's holds only what differs from the shared one.
+    val sharedTimeout: TimeoutSettings? = null,
+    val userTimeout: TimeoutSettings? = null,
 )
 
 const val DEFAULT_RESET = "04:00"
@@ -147,6 +153,12 @@ fun userNewAppsDoc(level: UserNewLevel, timers: AppTimers?): NewApps? {
     return NewApps(access = accessOf(level), timer = timers?.let { timerDoc(it) ?: NewAppsTimer() })
 }
 
+/** A `timeout` setting to store: only what is set, and nothing at all when nothing is. */
+fun timeoutDoc(t: TimeoutSettings?): TimeoutSettings? {
+    val next = TimeoutSettings(allow = t?.allow, message = t?.message?.takeIf { it.isNotEmpty() }, warnMinutes = t?.warnMinutes)
+    return next.takeIf { it != TimeoutSettings() }
+}
+
 /** `restrictions` with the two switches the editor owns set, or removed when a value is null. The other keys are kept as they are. */
 fun withRestrictions(restrictions: Restrictions?, blockInstalls: Boolean?, blockUserSwitching: Boolean?): Restrictions? {
     val next = (restrictions ?: Restrictions()).copy(blockInstalls = blockInstalls, blockUserSwitching = blockUserSwitching)
@@ -183,6 +195,8 @@ fun initialDraft(s: SavedPolicy, random: Random = Random): Draft {
         userVolume = userVolumeFromRules(userRules, sharedRules),
         sharedDocking = dockingFromRules(sharedRules),
         userDocking = userDockingFromRules(userRules, sharedRules),
+        sharedTimeout = sh.timeout,
+        userTimeout = iu.timeout,
     )
 }
 
@@ -210,6 +224,7 @@ fun buildDocs(d: Draft, s: SavedPolicy): Docs {
     val sharedBase = if (isShared) initialShared.copy(
         mode = d.mode, blockedBehaviour = d.blockedBehaviour, apps = LinkedHashSet(d.listed), alwaysOnApps = LinkedHashSet(d.sharedAlwaysOn),
         newApps = newAppsDoc(d.newAccess, d.newTimers),
+        timeout = timeoutDoc(d.sharedTimeout),
         restrictions = withRestrictions(initialShared.restrictions, d.sharedInstalls, d.sharedSwitching),
         rules = newRulesShared.orNull(),
         dailyResetTime = if (d.sharedReset == (initialShared.dailyResetTime ?: DEFAULT_RESET)) initialShared.dailyResetTime else d.sharedReset,
@@ -219,6 +234,7 @@ fun buildDocs(d: Draft, s: SavedPolicy): Docs {
     val userBase = if (isShared) initialUser else initialUser.copy(
         whitelist = LinkedHashSet(userDoc.whitelist), blacklist = LinkedHashSet(userDoc.blacklist), alwaysOnApps = userDoc.alwaysOnApps?.let { LinkedHashSet(it) },
         newApps = userNewAppsDoc(d.userNewLevel, d.userNewTimers),
+        timeout = timeoutDoc(d.userTimeout),
         restrictions = withRestrictions(initialUser.restrictions, d.userInstalls.value(), d.userSwitching.value()),
         rules = newRulesUser.orNull(), dailyResetTime = d.userReset,
     )
@@ -348,7 +364,7 @@ fun <L> commonLevel(levels: List<L>): L? = if (levels.isNotEmpty() && levels.all
 
 // ---- the app list ------------------------------------------------------------------------------------------------------
 
-enum class Show(val label: String) { All("All apps"), Blocked("Blocked"), Allowed("Allowed"), Always("Always") }
+enum class Show(val label: String) { All("All apps"), Recent("Recently installed"), Blocked("Blocked"), Allowed("Allowed"), Always("Always") }
 
 /** The rows of the app list: the apps, and ids the policy names that this list lacks (so they can be removed), under the System apps filter and the search. */
 fun appRows(s: SavedPolicy, d: Draft, showSystem: Boolean, query: String): List<AppRow> {
@@ -365,8 +381,14 @@ fun appRows(s: SavedPolicy, d: Draft, showSystem: Boolean, query: String): List<
 fun Docs.levelOf(id: String) = levelIn(effective, id)
 
 fun showMatches(show: Show, level: SharedLevel) = when (show) {
-    Show.All -> true
+    Show.All, Show.Recent -> true
     Show.Blocked -> level == SharedLevel.Blocked
     Show.Allowed -> level == SharedLevel.Allowed
     Show.Always -> level == SharedLevel.Always
+}
+
+/** The rows the list draws, in order. Recently installed is every app, newest first; those without a date keep their name order at the end. */
+fun appsShown(rows: List<AppRow>, show: Show, levelOf: (String) -> SharedLevel): List<AppRow> {
+    val matching = rows.filter { showMatches(show, levelOf(it.id)) }
+    return if (show == Show.Recent) matching.sortedByDescending { it.installedAt ?: -1L } else matching
 }

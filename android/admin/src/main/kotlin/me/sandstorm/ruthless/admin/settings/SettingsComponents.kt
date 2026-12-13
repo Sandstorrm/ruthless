@@ -56,10 +56,12 @@ import me.sandstorm.ruthless.admin.ui.ExStrongBadge
 import me.sandstorm.ruthless.admin.ui.ExSwitch
 import me.sandstorm.ruthless.admin.ui.ExTonalButton
 import me.sandstorm.ruthless.admin.ui.container
+import me.sandstorm.ruthless.admin.ui.fadingEdges
 import me.sandstorm.ruthless.admin.ui.onContainer
 
 import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.springPress
+import me.sandstorm.ruthless.admin.ui.DockText
 
 /** The big outer and small inner corners of Material 3 Expressive's connected list. */
 val OuterCorner = 28.dp
@@ -152,7 +154,7 @@ fun SettingsSection(title: String, icon: ImageVector, tone: Tone, modifier: Modi
 fun RowText(title: String, supporting: String? = null, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMediumEmphasized, fontWeight = FontWeight.Bold)
-        if (supporting != null) Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (supporting != null) DockText(supporting, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -233,11 +235,14 @@ fun SettingsSheet(
     icon: ImageVector,
     onDismiss: () -> Unit,
     locked: Boolean = false,
-    actions: @Composable ColumnScope.() -> Unit,
+    actions: @Composable ColumnScope.(close: () -> Unit) -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val isLocked by rememberUpdatedState(locked)
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !isLocked })
+    val scope = rememberCoroutineScope()
+    // For the sheet's own buttons: slides it away, then takes it off.
+    val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
     ModalBottomSheet(
         onDismissRequest = { if (!isLocked) onDismiss() },
         sheetState = state,
@@ -245,14 +250,15 @@ fun SettingsSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val scroll = rememberScrollState()
+            Column(Modifier.weight(1f, fill = false).fadingEdges(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     ExStrongBadge(title, Tone.Primary) { Icon(icon, contentDescription = null, Modifier.size(28.dp)) }
                     Text(title, style = MaterialTheme.typography.headlineMediumEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 }
                 content()
             }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = actions)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { actions(close) }
         }
     }
 }
@@ -278,7 +284,7 @@ fun EntrySheet(
     val scope = rememberCoroutineScope()
     SettingsSheet(
         title, icon, onDismiss, locked = busy,
-        actions = {
+        actions = { close ->
             error?.let {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer) {
                     Text(it, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
@@ -292,7 +298,7 @@ fun EntrySheet(
                     scope.launch {
                         val message = onConfirm()
                         busy = false
-                        if (message == null) onDismiss() else error = message
+                        if (message == null) close() else error = message
                     }
                 },
             ) {
@@ -301,7 +307,7 @@ fun EntrySheet(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onClear != null) ExErrorTonalButton(enabled = !busy, onClick = onClear, modifier = Modifier.weight(1f)) { Text("Clear") }
-                ExTonalButton(enabled = !busy, onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                ExTonalButton(enabled = !busy, onClick = close, modifier = Modifier.weight(1f)) { Text("Cancel") }
             }
         },
     ) {

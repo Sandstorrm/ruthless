@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import java.util.TimeZone
 import me.sandstorm.ruthless.admin.ui.ExTonalButton
 import me.sandstorm.ruthless.admin.ui.rememberClient
+import me.sandstorm.ruthless.admin.ui.DockText
 
 /** A filled, soft text field with the settings sheets' common behavior: typing clears the sheet's error. */
 @Composable
@@ -78,8 +79,8 @@ private fun Field(
 
 /** The explanation at the top of a sheet. */
 @Composable
-private fun Lead(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Lead(text: String, beforeLink: () -> Unit = {}) {
+    DockText(text, MaterialTheme.typography.bodyLarge, MaterialTheme.colorScheme.onSurfaceVariant, before = beforeLink)
 }
 
 /** A quiet note under a field. */
@@ -231,7 +232,7 @@ fun QuickSignInDialog(saved: QuickSignInDto, onDismiss: () -> Unit, onClear: () 
                     .also { if (it == null) onSaved("Quick sign in saved.") }
         },
     ) { _, clearError ->
-        Lead("One email and password for every device. With a device in a Dock, tap into the field on it, then open the device's Live menu and press Type email or Type password. The Dock types it over ADB, so it never touches the clipboard.")
+        Lead("One email and password for every device. With a device in a Dock, tap into the field on it, then open the device's Live menu and press Type email or Type password. The Dock types it over ADB, so it never touches the clipboard.", beforeLink = onDismiss)
         Field(email, { email = it }, "Email", clearError, keyboardType = KeyboardType.Email)
         Field(
             password, { password = it }, "Password", clearError, password = true,

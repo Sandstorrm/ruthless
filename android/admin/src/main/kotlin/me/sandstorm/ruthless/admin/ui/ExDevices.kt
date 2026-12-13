@@ -190,12 +190,12 @@ fun SoftTextField(
 
 /** A quiet rounded note: an icon and a sentence. */
 @Composable
-fun NoteCard(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+fun NoteCard(icon: ImageVector, text: String, modifier: Modifier = Modifier, beforeLink: () -> Unit = {}) {
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(16.dp))
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            DockText(text, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, before = beforeLink)
         }
     }
 }

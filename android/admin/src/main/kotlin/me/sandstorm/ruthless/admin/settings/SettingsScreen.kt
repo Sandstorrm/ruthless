@@ -58,6 +58,12 @@ import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.rememberClient
 import me.sandstorm.ruthless.admin.ui.rememberLoader
 import me.sandstorm.ruthless.admin.ui.springIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 
 /** What a Clear button is about to forget, so one confirm dialog serves all of them. */
 private enum class Clearing(val title: String, val text: String, val done: String, val failed: String) {
@@ -106,6 +112,9 @@ fun SettingsScreen(nav: AdminNav) {
 
     Screen(title = "Settings", subtitle = "Make the app yours, and sign out.") {
         LoaderContent(settings) { data ->
+            val docksPlace = remember { BringIntoViewRequester() }
+            val lit = remember { Animatable(0f) }
+            val litColor = MaterialTheme.colorScheme.primary
             // ---- Appearance: this app's own theme (the panel's palette is the wallpaper's here) ----
             val appearance: @Composable () -> Unit = {
                 SettingsSection("Appearance", Icons.Filled.Palette, Tone.Primary, Modifier.springIn(0)) {
@@ -175,7 +184,7 @@ fun SettingsScreen(nav: AdminNav) {
                         row {
                             SwitchRow(
                                 "Play Store auto-updates while docked",
-                                "On: while a device is docked with its screen off, the Play Store is available even if the app lists block it, so it can auto-update apps overnight. It is blocked again when the screen turns on, so nobody can open it. Off: it follows the app lists.",
+                                "Needs a Dock. On: while a device is docked with its screen off, the Play Store is available even if the app lists block it, so it can auto-update apps overnight. It is blocked again when the screen turns on, so nobody can open it. Off: it follows the app lists.",
                                 checked = data.playStoreWhileDocked,
                                 onChange = { next ->
                                     saveSwitch(if (next) "The Play Store can now auto-update apps while a device is docked." else "The Play Store follows the app lists while a device is docked.") { client.savePlayStore(next) }
@@ -200,7 +209,7 @@ fun SettingsScreen(nav: AdminNav) {
                         row {
                             SwitchRow(
                                 "Quick sign in",
-                                "One email and password for every device, so you can sign a device in without typing on it. It can be a family account: one Google account shared by the devices, for the Play Store.",
+                                "Needs a Dock. One email and password for every device, so you can sign a device in without typing on it. It can be a family account: one Google account shared by the devices, for the Play Store.",
                                 checked = data.quick.enabled,
                                 onChange = { next -> saveSwitch(if (next) "Quick sign in is on." else "Quick sign in is off.") { client.saveQuickEnabled(next) } },
                             )
@@ -221,8 +230,22 @@ fun SettingsScreen(nav: AdminNav) {
                     nav = nav,
                     onChanged = { docks.reload() },
                     onRetry = { docks.reload() },
-                    modifier = Modifier.springIn(5),
+                    modifier = Modifier.springIn(5).bringIntoViewRequester(docksPlace).drawWithContent {
+                        drawContent()
+                        if (lit.value > 0f) drawRoundRect(litColor.copy(alpha = 0.24f * lit.value), cornerRadius = CornerRadius(32.dp.toPx()))
+                    },
                 )
+            }
+            // A "Dock" link lands here: once the page is laid out, the Docks are scrolled into view and lit up for a moment.
+            LaunchedEffect(nav.showDocks) {
+                if (nav.showDocks) {
+                    delay(400)
+                    docksPlace.bringIntoView()
+                    lit.snapTo(1f)
+                    delay(1_000)
+                    lit.animateTo(0f, tween(800))
+                    nav.showDocks = false // Last: it restarts this effect.
+                }
             }
 
             // ---- Session ----

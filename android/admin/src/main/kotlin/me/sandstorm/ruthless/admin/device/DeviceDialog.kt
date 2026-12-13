@@ -49,10 +49,17 @@ import me.sandstorm.ruthless.admin.ui.HeroBackdrop
 import me.sandstorm.ruthless.admin.ui.LocalAdmin
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
 import me.sandstorm.ruthless.admin.ui.Tone
+import me.sandstorm.ruthless.admin.ui.ViewSlide
+import me.sandstorm.ruthless.admin.ui.fadingEdges
 import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.readable
 import me.sandstorm.ruthless.admin.ui.rememberClient
 import me.sandstorm.ruthless.admin.ui.rememberToast
+import me.sandstorm.ruthless.admin.ui.NoteCard
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.runtime.CompositionLocalProvider
+import me.sandstorm.ruthless.admin.ui.LocalReturnHere
+import me.sandstorm.ruthless.admin.ui.Reopen
 
 private enum class SaveState { Idle, Saving, Error, Saved }
 
@@ -67,7 +74,7 @@ private enum class SaveState { Idle, Saving, Error, Saved }
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: () -> Unit) {
+internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: () -> Unit, startTab: Int? = null) {
     val d = device
     val app = LocalAdmin.current
     val client = rememberClient()
@@ -77,8 +84,19 @@ internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: ()
     val toast = rememberToast(host)
 
     val live = d.online && d.removalRequestedAt == null && "current_app" in d.features
-    var tab by remember { mutableIntStateOf(0) }
-    val showLive = live && tab == 0
+    // It always opens on Live, which says why when it has nothing to do, unless a Return toast reopens it elsewhere.
+    var tab by remember { mutableIntStateOf(startTab ?: 0) }
+    val noLive = when {
+        d.removalRequestedAt != null -> "This device is being removed, so the live tools are off."
+        !d.online -> "The device is offline. Watching the screen, Find it and Quick sign in work while it is online."
+        else -> "This Guard is too old for the live tools. Update the Guard app on the device."
+    }
+    // The same in a few words, for the empty screen.
+    val noLiveShort = when {
+        d.removalRequestedAt != null -> "Being removed"
+        !d.online -> "Device offline"
+        else -> "Guard needs an update"
+    }
 
     var draft by remember { mutableStateOf(DeviceDraft()) }
     var state by remember { mutableStateOf(SaveState.Idle) }
@@ -138,9 +156,11 @@ internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: ()
 
     val heroTone = if (d.online) deviceTone(d) else Tone.Secondary
 
-    DialogFrame(onDismiss = onClose, snackbar = host) {
+    CompositionLocalProvider(LocalReturnHere provides Reopen("device:${d.id}", d.name, mapOf("tab" to tab.toString()))) {
+    DialogFrame(onDismiss = onClose, snackbar = host) { close ->
+        val scroll = rememberScrollState()
         Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 20.dp),
+            Modifier.weight(1f, fill = false).fadingEdges(scroll).verticalScroll(scroll).padding(start = 12.dp, end = 12.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // The hero: the device on its own shape, big, with its state chips, on the color of that state.
@@ -149,7 +169,7 @@ internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: ()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                         DeviceIconBadge(d, size = 80.dp, onHero = true)
                         Box(Modifier.weight(1f))
-                        IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = heroTone.onContainer()) }
+                        IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = heroTone.onContainer()) }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(d.name, style = MaterialTheme.typography.headlineMediumEmphasized, color = heroTone.onContainer())
@@ -158,23 +178,29 @@ internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: ()
                     DeviceChips(d, withBattery = true)
                 }
             }
-            if (live) ConnectedChoice(listOf("Live", "Settings"), tab, { tab = it })
-            if (showLive) {
-                LiveSection(d.id, d.name, canScreenshot = "screenshot" in d.features, docked = d.docked, signIn = signIn, say = toast)
-            } else {
-                DeviceSettings(
-                    device = d, name = name, icon = icon, userId = userId, users = users,
-                    onEdit = { change ->
-                        draft = draft.copy(name = change.name ?: draft.name, icon = change.icon ?: draft.icon, userId = change.userId ?: draft.userId)
-                        state = SaveState.Idle
-                    },
-                    say = toast, onChanged = onChanged,
-                    onForgotten = {
-                        onChanged()
-                        onClose()
-                        app.scope.launch { outer.showSnackbar("${d.name} was removed.") }
-                    },
-                )
+            ConnectedChoice(listOf("Live", "Settings"), tab, { tab = it })
+            ViewSlide(tab) { shown ->
+                if (shown == 0) {
+                    if (live) LiveSection(d.id, d.name, canScreenshot = "screenshot" in d.features, needsUsage = "usage_access" in d.needsDock, docked = d.docked, phone = d.icon == "phone", signIn = signIn, say = toast, onLeave = onClose)
+                    else LiveOff(noLive, noLiveShort, phone = d.icon == "phone")
+                } else {
+                    if (d.needsDock.isNotEmpty() && d.removalRequestedAt == null) {
+                        NoteCard(Icons.Filled.Info, "Needs a Dock: it was set up without one, and is still missing ${needsText(d.needsDock)}. Plug it into a Dock once and tap Allow if it asks.", beforeLink = onClose)
+                    }
+                    DeviceSettings(
+                        device = d, name = name, icon = icon, userId = userId, users = users,
+                        onEdit = { change ->
+                            draft = draft.copy(name = change.name ?: draft.name, icon = change.icon ?: draft.icon, userId = change.userId ?: draft.userId)
+                            state = SaveState.Idle
+                        },
+                        say = toast, onChanged = onChanged,
+                        onForgotten = {
+                            onChanged()
+                            onClose()
+                            app.scope.launch { outer.showSnackbar("${d.name} was removed.") }
+                        },
+                    )
+                }
             }
         }
         val motion = MaterialTheme.motionScheme
@@ -185,6 +211,7 @@ internal fun DeviceDialog(device: DeviceCard, onClose: () -> Unit, onChanged: ()
         ) {
             SaveBar(saving = state == SaveState.Saving, error = state == SaveState.Error, onDiscard = { draft = DeviceDraft(); state = SaveState.Idle }, onSave = { save() })
         }
+    }
     }
 }
 

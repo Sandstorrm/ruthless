@@ -48,6 +48,9 @@ const LABELS: Record<string, string> = {
   flags_dismissed: "Flags dismissed",
   docked: "Docked",
   docking_checked: "Docking check",
+  dock_problem: "Dock could not set",
+  timeout_started: "Timeout started",
+  timeout_ended: "Timeout ended",
   penalty_given: "Penalty",
   penalty_cancelled: "Penalty cancelled",
   token_rotated: "Token rotated",
@@ -147,6 +150,20 @@ export function describeEvent(type: string, data: Data, app: (pkg: string) => st
       if (result === "docked") return info(`Docked in time${when}`);
       if (result === "missed") return { label, summary: `Not docked in time${when}`, tone: "bad" };
       return { label, summary: `Docking not checked: ${str(data.reason) ?? "nothing to judge it by"}`, tone: "quiet" };
+    }
+    case "dock_problem": {
+      const problems = Array.isArray(data.problems) ? data.problems.filter((p): p is string => typeof p === "string") : [];
+      return { label, summary: problems.join(" ") || "The Dock could not set something on this device.", tone: "bad" };
+    }
+    case "timeout_started": {
+      const minutes = num(data.minutes);
+      const warn = num(data.warnMinutes);
+      if (data.extended === true) return info(`Made ${minutes ?? "?"} min longer`);
+      return info(`${minutes ? `Locked for ${minutes} min` : "Locked until it is ended"}${warn ? `, after a ${warn} min warning` : ""}`);
+    }
+    case "timeout_ended": {
+      const by = str(data.by);
+      return info(by === "admin" ? "Ended by an admin" : by === "pin" ? "Ended on the device with the PIN" : by === "time" ? "Its time ran out" : "");
     }
     case "penalty_given":
       return { label, summary: str(data.type) === "restricted_day" ? `Restricted day for ${str(data.day) ?? "the next day"}: only always-on apps work` : `${num(data.minutes) ?? "?"} min taken off every daily limit on ${str(data.day) ?? "the next day"}`, tone: "bad" };

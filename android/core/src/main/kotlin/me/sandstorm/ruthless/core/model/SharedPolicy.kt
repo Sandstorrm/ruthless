@@ -19,6 +19,7 @@ import me.sandstorm.ruthless.core.model.AppSettings
 import me.sandstorm.ruthless.core.model.NewApps
 import me.sandstorm.ruthless.core.model.Restrictions
 import me.sandstorm.ruthless.core.model.Rule
+import me.sandstorm.ruthless.core.model.TimeoutSettings
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -29,6 +30,7 @@ import kotlinx.serialization.Contextual
  *
  * @param version Increments on every edit.
  * @param showSystemApps Also manage system apps that have no launcher icon. Default false.
+ * @param timeout 
  * @param alwaysOnApps Bypass timers and penalties. A User list replaces the shared list.
  * @param appSettings Per-app settings, keyed by app id. Merged per app.
  * @param dailyResetTime When daily counters reset. Default 04:00.
@@ -52,6 +54,9 @@ data class SharedPolicy (
     /* Also manage system apps that have no launcher icon. Default false. */
     @SerialName(value = "showSystemApps")
     val showSystemApps: kotlin.Boolean? = null,
+
+    @SerialName(value = "timeout")
+    val timeout: TimeoutSettings? = null,
 
     /* Bypass timers and penalties. A User list replaces the shared list. */
     @SerialName(value = "alwaysOnApps")

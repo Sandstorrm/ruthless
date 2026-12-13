@@ -20,6 +20,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import me.sandstorm.ruthless.core.model.TimeoutSettings
 
 /**
  * The draft, the unsaved-changes check and what a Save writes: the logic of server/src/app/(panel)/policy-editor.tsx.
@@ -398,5 +399,29 @@ class PolicyDraftTest {
         }
         assertTrue("run once with UPDATE_POLICY_GOLDEN=1 to write ${file.path}", file.exists())
         assertEquals(Json.parseToJsonElement(file.readText()).jsonObject, actual)
+    }
+
+    @Test
+    fun `recently installed shows every app, newest first, those without a date last`() {
+        val rows = listOf(
+            AppRow("a", "A", launchable = true, system = false, installedAt = 1_000),
+            AppRow("b", "B", launchable = true, system = true),
+            AppRow("c", "C", launchable = true, system = false, installedAt = 3_000),
+            AppRow("d", "D", launchable = true, system = true),
+        )
+        assertEquals(listOf("c", "a", "b", "d"), appsShown(rows, Show.Recent) { SharedLevel.Blocked }.map { it.id })
+        assertEquals(listOf("a", "b", "c", "d"), appsShown(rows, Show.All) { SharedLevel.Blocked }.map { it.id })
+    }
+
+    @Test
+    fun `timeout settings are stored only as far as they are set`() {
+        val s = shared()
+        val d = fresh(s).copy(sharedTimeout = TimeoutSettings(warnMinutes = 5, message = ""))
+        assertEquals(TimeoutSettings(warnMinutes = 5), buildDocs(d, s).shared.timeout)
+        assertTrue(policyChanged(d, s))
+        assertFalse(policyChanged(d.copy(sharedTimeout = TimeoutSettings(message = "")), s))
+        val u = user(sharedDoc = sharedDoc.copy(timeout = TimeoutSettings(allow = TimeoutSettings.Allow.PHONE)))
+        assertFalse(policyChanged(fresh(u), u))
+        assertEquals(TimeoutSettings.Allow.PHONE, buildDocs(fresh(u), u).effective.timeout.allow)
     }
 }

@@ -36,12 +36,13 @@ import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.springInOnce
 import me.sandstorm.ruthless.admin.ui.toneAt
 import me.sandstorm.ruthless.core.model.SharedPolicy
+import me.sandstorm.ruthless.core.model.TimeoutSettings
 
 // The settings of the editor: what the shared policy sets for everyone, or what a User overrides, one titled connected group
 // per subject. Mirrors the top of the panel's policy-editor.tsx, volume-settings.tsx, docking-settings.tsx and pin-row.tsx.
 
-private const val UNSUPPORTED_SHARED = "No device reports this capability."
-private const val UNSUPPORTED_USER = "No device of this User reports this capability."
+internal const val UNSUPPORTED_SHARED = "No device can do this yet. Update the Guard app on your devices."
+internal const val UNSUPPORTED_USER = "None of this User's devices can do this yet. Update the Guard app on them."
 
 /** Shown with Block user switching, as in the panel. The Guard only manages its own Android user. */
 private const val USER_SWITCHING_NOTE = "The Guard only manages its own Android user. Switching to another one, Guest above all, bypasses every restriction. Keep this on."
@@ -80,7 +81,11 @@ fun LazyListScope.policySettingSections(
             DockingDevices(s, docking) { scope.launch { state.refresh(app.client) } }
         }
     }
-    section("pin", "Offline panel", 4) { PinSetting(state, s, d, userName) }
+    section("timeout", "Timeout", 4) {
+        if (s.isShared) SharedTimeout(d.sharedTimeout ?: TimeoutSettings(), s.supports("timeout"), unsupported("timeout")) { t -> state.edit { it.copy(sharedTimeout = t) } }
+        else UserTimeout(d.userTimeout ?: TimeoutSettings(), s.shared.timeout, s.supports("timeout"), unsupported("timeout")) { t -> state.edit { it.copy(userTimeout = t) } }
+    }
+    section("pin", "Offline panel", 5) { PinSetting(state, s, d, userName) }
 }
 
 /** A title and a connected group in [tone]; it springs in the first time it shows. */
@@ -107,19 +112,19 @@ private fun SharedRules(state: PolicyEditorState, s: SavedPolicy, d: Draft, unsu
         ChoiceSetting(
             "Mode", if (d.mode == SharedPolicy.Mode.WHITELIST) "Only listed apps are allowed." else "Listed apps are blocked.",
             listOf(ChoiceOption(SharedPolicy.Mode.WHITELIST, "Whitelist", appBlock), ChoiceOption(SharedPolicy.Mode.BLACKLIST, "Blacklist", appBlock)),
-            d.mode, { m -> state.edit { it.copy(mode = m) } }, icon = Icons.Filled.Checklist,
+            d.mode, { m -> state.edit { it.copy(mode = m) } }, note = unsupported("app_block"), icon = Icons.Filled.Checklist,
         )
     }
     SettingTile {
         ChoiceSetting(
             "Blocked apps are", if (d.blockedBehaviour == SharedPolicy.BlockedBehaviour.HIDDEN) "Removed from the home screen." else "Shown greyed out (suspended).",
             listOf(ChoiceOption(SharedPolicy.BlockedBehaviour.HIDDEN, "Hidden", s.supports("app_hide")), ChoiceOption(SharedPolicy.BlockedBehaviour.GREYED, "Greyed out", s.supports("app_suspend"))),
-            d.blockedBehaviour, { b -> state.edit { it.copy(blockedBehaviour = b) } }, icon = Icons.Filled.VisibilityOff,
+            d.blockedBehaviour, { b -> state.edit { it.copy(blockedBehaviour = b) } }, note = (unsupported("app_hide") ?: unsupported("app_suspend"))?.let { "The other choice needs a newer Guard app on ${if (s.isShared) "your devices" else "this User's devices"}." }, icon = Icons.Filled.VisibilityOff,
         )
     }
     SettingTile {
         SwitchRow(
-            "Block installs", "No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked with the screen off; the PIN screen on the device can lift it for 5 minutes.",
+            "Block installs", "No app can be installed or added, from the Play Store, over ADB or any other route. Allowed while docked in a Dock with the screen off; the PIN screen on the device can lift it for 5 minutes.",
             d.sharedInstalls, { on -> state.edit { it.copy(sharedInstalls = on) } }, enabled = s.supports("block_installs"), note = unsupported("block_installs"), icon = Icons.Filled.InstallMobile,
         )
     }
@@ -152,7 +157,7 @@ private fun UserRules(state: PolicyEditorState, s: SavedPolicy, d: Draft, unsupp
     }
     SettingTile {
         TriSetting(
-            "Block installs", "No app can be installed or added, over ADB included. Allowed while docked with the screen off; the PIN screen can lift it for 5 minutes. Default follows the shared policy.",
+            "Block installs", "No app can be installed or added, over ADB included. Allowed while docked in a Dock with the screen off; the PIN screen can lift it for 5 minutes. Default follows the shared policy.",
             shared.restrictions?.blockInstalls ?: true, d.userInstalls, s.supports("block_installs"), unsupported("block_installs"), Icons.Filled.InstallMobile,
         ) { v -> state.edit { it.copy(userInstalls = v) } }
     }
@@ -274,7 +279,7 @@ private fun DockingFields(config: DockingConfig, enabled: Boolean, onChange: (Do
     }
 }
 
-private const val DOCKING_HINT = "Checked by the Server with a Dock, at the deadline. A device that was not docked gets a penalty for the next day. A device can be left out on its User's page."
+private const val DOCKING_HINT = "Needs a Dock. Checked by the Server at the deadline. A device that was not docked gets a penalty for the next day. A device can be left out on its User's page."
 
 /** The shared policy's docking rule: a switch, and its settings while it is on. */
 @Composable
@@ -294,7 +299,7 @@ private fun UserDockingSetting(value: UserDocking, shared: DockingConfig?, enabl
     val on = value is UserDocking.Set || (value == UserDocking.Default && shared != null)
     SettingTile {
         ChoiceSetting(
-            "Docking rule", "Default follows the shared policy (${describeDocking(shared).lowercase()}).",
+            "Docking rule", "Needs a Dock. Default follows the shared policy (${describeDocking(shared).lowercase()}).",
             listOf(ChoiceOption(0, "Default ${if (shared != null) "On" else "Off"}", enabled), ChoiceOption(1, "On", enabled), ChoiceOption(2, "Off", enabled)),
             when (value) { UserDocking.Default -> 0; is UserDocking.Set -> 1; UserDocking.Off -> 2 },
             { k -> onChange(when (k) { 0 -> UserDocking.Default; 1 -> UserDocking.Set(shared ?: FIRST_DOCKING); else -> UserDocking.Off }) }, note = note, icon = Icons.Filled.Dock,

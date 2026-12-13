@@ -53,12 +53,15 @@ Written by the Guard. A newer Guard may send other types; the server stores them
 | `network_changed` | `connected` (bool), `transport` (`wifi`, `cellular`, `ethernet`, `other`, `none`) |
 | `pin_attempt` | `success` (bool), `lockedMs` (set on a wrong PIN that started a lockout). Not a tamper sign: Users will try often. |
 | `setup` | `version`, `deviceId`, `userId`, `osVersion`, `batteryExempt` (whether Android lists the Guard as exempt from battery optimization; the Dock sets that over ADB just before pairing). Written when the Guard pairs, so a device that is set up again shows a fresh start in its history. Pairing also starts a new chain: the Guard hands what it still holds to its old device if it can, then numbers from 1 again, because the server knows a new device only from its first entry. |
+| `timeout_started` | `minutes` (left out: until ended), `warnMinutes`. Written by the server when an admin starts a timeout, or makes it longer (`extended`: true). Outside the hash chain: its `seq` is negative. |
+| `timeout_ended` | `by` (`admin`, written by the server; `pin` or `time`, written by the Guard). |
 | `removal_started` | `version`. The hidden removal screen began removing the Guard. Uploaded, with the unregister call, before anything is undone. |
 | `removal_requested` | `online` (bool). Written by the server, not the Guard, when the admin asks for the device to be removed. Outside the hash chain: its `seq` is negative. |
 | `flags_dismissed` | `count`, `kinds`. Written by the server when an admin dismisses the open chain problems of a device. Outside the hash chain, like the server's other entries. |
 | `device_forgotten` | `reason` (`no_reconnect`, or `admin` when the admin used Remove now). Written by the server when a device asked to remove itself did not reconnect within 24 hours, or the admin stopped waiting. Same negative `seq`. |
 | `docked` | `docked` (bool). The Guard counted the device as docked (the Server says an online Dock sees it, and it is charging) or stopped doing so. |
 | `docking_checked` | `ruleId`, `result` (`docked`, `missed`, `not_checked`), `deadlineAt`, `stayMinutes`?, `reason`? (for `not_checked`). Written by the server at a docking deadline. Outside the hash chain, negative `seq`. |
+| `dock_problem` | `command` (`tune_guard`, `setup_tablet`, `pair_tablet`, `update_guard_adb`), `problems` (one sentence each). Written by the server when a Dock reports what it could not set on the device, or could not do at all for the two nobody waits on. The same problems are written once a day. Negative `seq`. |
 | `penalty_given` | `penaltyId`, `type`, `minutes`?, `day`, `ruleId`. Written by the server when a missed deadline gives a penalty. Negative `seq`. |
 | `penalty_cancelled` | `penaltyId`, `type`, `day`. Written by the server when an admin takes a penalty back. Negative `seq`. |
 | `guard_update` | `from`, `to`. The Guard checked the APK of an `update_guard` command and started installing it. Written just before the install, which ends the process. |

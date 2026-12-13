@@ -34,6 +34,7 @@ import me.sandstorm.ruthless.admin.ui.container
 import me.sandstorm.ruthless.admin.ui.onContainer
 import me.sandstorm.ruthless.admin.ui.shapeFor
 import me.sandstorm.ruthless.admin.ui.springPress
+import me.sandstorm.ruthless.admin.ui.OnReopen
 
 /**
  * One device as a bold tonal card (a shape badge with its icon, the name, a line of facts, chips for removal pending, "Out
@@ -46,6 +47,8 @@ import me.sandstorm.ruthless.admin.ui.springPress
 @Composable
 fun DeviceRow(device: DeviceCard, onChanged: () -> Unit, modifier: Modifier = Modifier, showOs: Boolean = false) {
     var open by remember { mutableStateOf(false) }
+    var startTab by remember { mutableStateOf<Int?>(null) }
+    OnReopen("device:${device.id}") { was -> startTab = was["tab"]?.toIntOrNull(); open = true }
     // The battery is a pill among the chips, so it is left out of the facts.
     val facts = deviceMeta(device.copy(batteryPercent = null, charging = null), showOs)
     val tone = deviceTone(device)
@@ -77,7 +80,7 @@ fun DeviceRow(device: DeviceCard, onChanged: () -> Unit, modifier: Modifier = Mo
             DeviceChips(device)
         }
     }
-    if (open) DeviceDialog(device, onClose = { open = false }, onChanged = onChanged)
+    if (open) DeviceDialog(device, startTab = startTab, onClose = { open = false; startTab = null }, onChanged = onChanged)
 }
 
 /** The tone a device wears: primary online, tertiary docked, quiet offline. */

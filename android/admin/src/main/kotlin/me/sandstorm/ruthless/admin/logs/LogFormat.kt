@@ -55,6 +55,9 @@ private val LABELS: List<Pair<String, String>> = listOf(
     "flags_dismissed" to "Flags dismissed",
     "docked" to "Docked",
     "docking_checked" to "Docking check",
+    "dock_problem" to "Dock could not set",
+    "timeout_started" to "Timeout started",
+    "timeout_ended" to "Timeout ended",
     "penalty_given" to "Penalty",
     "penalty_cancelled" to "Penalty cancelled",
     "token_rotated" to "Token rotated",
@@ -212,6 +215,23 @@ fun describeEvent(type: String, data: JsonObject, app: (String) -> String): Desc
                 else -> quiet("Docking not checked: ${str(data["reason"]) ?: "nothing to judge it by"}")
             }
         }
+        "dock_problem" -> return bad(
+            (data["problems"] as? JsonArray)?.mapNotNull { str(it) }?.joinToString(" ")?.ifEmpty { null } ?: "The Dock could not set something on this device.",
+        )
+        "timeout_started" -> {
+            val minutes = num(data["minutes"])
+            val warn = num(data["warnMinutes"])
+            if (data["extended"] == JsonPrimitive(true)) return info("Made ${minutes?.let(::n) ?: "?"} min longer")
+            return info("${if (truthy(minutes)) "Locked for ${n(minutes!!)} min" else "Locked until it is ended"}${if (truthy(warn)) ", after a ${n(warn!!)} min warning" else ""}")
+        }
+        "timeout_ended" -> return info(
+            when (str(data["by"])) {
+                "admin" -> "Ended by an admin"
+                "pin" -> "Ended on the device with the PIN"
+                "time" -> "Its time ran out"
+                else -> ""
+            },
+        )
         "penalty_given" -> return bad(
             if (str(data["type"]) == "restricted_day") {
                 "Restricted day for ${str(data["day"]) ?: "the next day"}: only always-on apps work"

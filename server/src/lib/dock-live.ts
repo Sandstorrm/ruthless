@@ -9,6 +9,7 @@ import { docks } from "@/db/schema";
 import { type Command, pendingDockCommands, queueDockCommand, recordDockAck } from "./commands";
 import { authenticateDock } from "./docks";
 import { onUninstallDockAck } from "./dock-removal";
+import { logDockProblems } from "./dock-problems";
 import { onDockAck } from "./dock-setup";
 import { startUninstall } from "./dock-uninstall";
 import { toHeaders, type LiveMessage } from "./live";
@@ -63,6 +64,7 @@ export function handleDockUpgrade(req: IncomingMessage, socket: Duplex, head: Bu
       if (m.success) {
         const acked = recordDockAck(db, who.dockId, m.data.ack);
         onDockAck(db, who.dockId, acked, (id) => startUninstall(db, id, (dockId, input) => dispatchDockCommand(db, dockId, input)));
+        if (logDockProblems(db, acked, m.data.ack)) notifyPanel();
         if (onUninstallDockAck(db, who.dockId, acked)) notifyPanel(); // It is removing itself: forgotten now.
       }
     });

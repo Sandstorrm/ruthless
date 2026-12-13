@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { JumpLink } from "@/app/jump";
 import { EmptyState } from "@/app/empty-state";
 import type { DockCard } from "@/lib/panel";
 import { versionName } from "@/lib/version-name";
@@ -51,11 +51,11 @@ function DockRow({ dock: d, serverVersion, showDockNames }: { dock: DockCard; se
 export function DocksSettings({ initial, serverUrlSet, showDockNames }: { initial: DocksPayload; serverUrlSet: boolean; showDockNames: boolean }) {
   const { docks, serverVersion } = useDocks(initial);
   return (
-    <div className="card">
+    <div className="card" id="docks">
       <div className="setting">
         <div>
           <strong>Paired Docks</strong>
-          <small>Computers with ADB access to the devices, usually the one that charges them overnight. A Dock finds devices that are plugged in and sets up new ones. {!serverUrlSet && <>Set the <Link href="#server-url">Server URL</Link> before adding one.</>}</small>
+          <small>Computers with ADB access to the devices, usually the one that charges them overnight. A Dock finds devices that are plugged in and sets up new ones. {!serverUrlSet && <>Set the <JumpLink href="#server-url">Server URL</JumpLink> before adding one.</>}</small>
         </div>
         <AddDock known={docks.map((d) => d.id)} serverUrlSet={serverUrlSet} />
       </div>

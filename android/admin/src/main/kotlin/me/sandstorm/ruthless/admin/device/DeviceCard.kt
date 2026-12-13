@@ -2,6 +2,10 @@ package me.sandstorm.ruthless.admin.device
 
 import kotlinx.serialization.Serializable
 
+/** A timeout on a device (`TimeoutState` in `server/src/lib/timeouts.ts`). [endsAt] null: until it is ended. */
+@Serializable
+data class TimeoutState(val id: String, val startsAt: Long, val endsAt: Long? = null)
+
 /** A device as the panel's Home page shows it (`DeviceCard` in `server/src/lib/panel.ts`, from `GET /api/admin/overview`). Times are epoch ms. */
 @Serializable
 data class DeviceCard(
@@ -20,6 +24,10 @@ data class DeviceCard(
     val charging: Boolean? = null,
     val dockingEnabled: Boolean = true,
     val docked: Boolean = false,
+    /** What the device still lacks that only a Dock can grant: it was set up or paired without one. */
+    val needsDock: List<String> = emptyList(),
+    /** The timeout that is on for it, if any. */
+    val timeout: TimeoutState? = null,
     val outdated: Boolean = false,
     val latestVersion: Int? = null,
 )
@@ -35,3 +43,14 @@ data class Overview(
     val docks: kotlinx.serialization.json.JsonArray = kotlinx.serialization.json.JsonArray(emptyList()),
     val serverVersion: Int? = null,
 )
+
+private val NEEDS = mapOf("usage_access" to "daily time limits and usage history", "screenshots" to "screenshots", "battery" to "staying awake in the background")
+
+/** The names of the devices that cannot count time in apps until they have been on a Dock. */
+fun noUsage(devices: List<DeviceCard>): List<String> = devices.filter { "usage_access" in it.needsDock }.map { it.name }
+
+/** "daily time limits and usage history, screenshots and staying awake in the background", as the panel words it (`lib/needs-dock.ts`). */
+fun needsText(missing: List<String>): String {
+    val names = missing.map { NEEDS[it] ?: it.replace('_', ' ') }
+    return if (names.size < 2) names.joinToString("") else "${names.dropLast(1).joinToString(", ")} and ${names.last()}"
+}

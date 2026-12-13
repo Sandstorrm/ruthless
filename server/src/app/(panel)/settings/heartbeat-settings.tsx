@@ -64,6 +64,7 @@ export function HeartbeatSettings({ savedMs }: { savedMs: number }) {
         ]} />
       </div>
       {message && <small className="error" role="alert">{message}</small>}
+      {!valid && <small className="why">Pick a time from 1 second to 1 hour.</small>}
       <div className="card-actions">
         <button type="button" className="secondary" disabled={busy || savedMs === HEARTBEAT_DEFAULT_MS} onClick={() => void save(HEARTBEAT_DEFAULT_MS)}>Reset to 5 minutes</button>
         <span className="grow" />

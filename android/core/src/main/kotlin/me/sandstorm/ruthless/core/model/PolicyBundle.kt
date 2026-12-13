@@ -18,6 +18,7 @@ package me.sandstorm.ruthless.core.model
 import me.sandstorm.ruthless.core.model.Penalty
 import me.sandstorm.ruthless.core.model.PinHash
 import me.sandstorm.ruthless.core.model.SharedPolicy
+import me.sandstorm.ruthless.core.model.Timeout
 import me.sandstorm.ruthless.core.model.UserPolicy
 
 import kotlinx.serialization.Serializable
@@ -38,6 +39,7 @@ import kotlinx.serialization.Contextual
  * @param playStoreWhileDocked Whether a Play Store the app lists block is unhidden while the tablet is docked with the screen off, so apps update overnight. Absent means true. Set in the panel's Settings, for every User. 
  * @param docked True while an online Dock sees this device's tablet charging. The Guard trusts it only while the tablet is charging itself: then the Play Store is unhidden and Block installs is lifted (spec: Updates). Absent means false. 
  * @param penalties Penalties the Server gave this device for missing a docking deadline. The Guard applies the ones whose `day` is the counting day it is in (RULES.md, \"Penalties\"). Only this device's, and only recent days. 
+ * @param timeout 
  * @param pinHash 
  */
 @Serializable
@@ -84,6 +86,9 @@ data class PolicyBundle (
     /* Penalties the Server gave this device for missing a docking deadline. The Guard applies the ones whose `day` is the counting day it is in (RULES.md, \"Penalties\"). Only this device's, and only recent days.  */
     @SerialName(value = "penalties")
     val penalties: kotlin.collections.List<Penalty>? = null,
+
+    @SerialName(value = "timeout")
+    val timeout: Timeout? = null,
 
     @SerialName(value = "pinHash")
     val pinHash: PinHash? = null

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import me.sandstorm.ruthless.admin.ui.DockHeight
 import me.sandstorm.ruthless.admin.ui.DockItem
@@ -62,7 +63,15 @@ import me.sandstorm.ruthless.admin.policy.PolicyScreen
 import me.sandstorm.ruthless.admin.settings.SettingsScreen
 import me.sandstorm.ruthless.admin.ui.LocalAdmin
 import me.sandstorm.ruthless.admin.ui.LocalSnackbar
+import me.sandstorm.ruthless.admin.ui.swipeAway
 import me.sandstorm.ruthless.admin.user.UserScreen
+import me.sandstorm.ruthless.admin.ui.LocalOpenDocks
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import me.sandstorm.ruthless.admin.ui.LocalReturns
 
 private class Tab(val route: Route, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
@@ -94,7 +103,17 @@ fun AdminRoot(launchRoute: Route? = null, onLaunchRouteHandled: () -> Unit = {})
         }
         onLaunchRouteHandled()
     }
-    CompositionLocalProvider(LocalSnackbar provides snackbar) {
+    // After a link took you somewhere to set something: a bar that brings you back. Its own host, so it does not hold
+    // up the other messages, and it goes once you leave by hand.
+    val returnBar = remember { SnackbarHostState() }
+    LaunchedEffect(nav.back) {
+        val point = nav.back ?: return@LaunchedEffect
+        val result = returnBar.showSnackbar("From ${point.label}", actionLabel = "Return", withDismissAction = true, duration = SnackbarDuration.Indefinite)
+        if (result == SnackbarResult.ActionPerformed) nav.goBack() else nav.back = null
+    }
+    LaunchedEffect(nav.current) { if (nav.current != Route.Settings) nav.back = null }
+
+    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalOpenDocks provides { from -> nav.docks(from) }, LocalReturns provides nav.returns) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -116,12 +135,18 @@ fun AdminRoot(launchRoute: Route? = null, onLaunchRouteHandled: () -> Unit = {})
                             )
                         }
                     }
-                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = clearance)) { data ->
-                        Snackbar(
-                            data, shape = RoundedCornerShape(28.dp), containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer, actionColor = MaterialTheme.colorScheme.primary,
-                            dismissActionContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
+                    Column(Modifier.align(Alignment.BottomCenter).padding(bottom = clearance)) {
+                        for (host in listOf(snackbar, returnBar)) SnackbarHost(host) { data ->
+                            // Each message starts where it belongs, whatever happened to the one before it.
+                            key(data) {
+                                Snackbar(
+                                    data, modifier = Modifier.swipeAway { data.dismiss() }, shape = RoundedCornerShape(28.dp),
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer, actionColor = MaterialTheme.colorScheme.primary,
+                                    dismissActionContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -133,6 +158,7 @@ fun AdminRoot(launchRoute: Route? = null, onLaunchRouteHandled: () -> Unit = {})
 @Composable
 private fun Page(nav: AdminNav) {
     val tone = when (nav.tabOf) { Route.Policy -> Tone.Tertiary; is Route.Logs -> Tone.Secondary; Route.Settings -> Tone.Primary; else -> Tone.Primary }
+    val saved = rememberSaveableStateHolder()
     CompositionLocalProvider(LocalScreenTone provides tone) {
     AnimatedContent(
         targetState = nav.current,
@@ -148,12 +174,14 @@ private fun Page(nav: AdminNav) {
         },
         label = "page",
     ) { route ->
+        saved.SaveableStateProvider(route.toString()) {
         when (route) {
             Route.Home -> HomeScreen(nav)
             is Route.User -> UserScreen(route.id, nav)
             Route.Policy -> PolicyScreen(nav)
             is Route.Logs -> LogsScreen(route.userId, nav)
             Route.Settings -> SettingsScreen(nav)
+        }
         }
     }
     }

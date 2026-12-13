@@ -98,15 +98,20 @@ internal fun DeviceChips(d: DeviceCard, modifier: Modifier = Modifier, withBatte
         val presence = @Composable { StatusChip(presenceText(d), if (!d.online) ChipKind.Neutral else if (d.docked) ChipKind.Docked else ChipKind.Online, dot = d.online) }
         val pending = @Composable { if (d.removalRequestedAt != null) StatusChip("Removal pending", ChipKind.Warn) }
         val outdated = @Composable { if (d.outdated) StatusChip("Out of date", ChipKind.Warn) }
+        val needsDock = @Composable { if (d.needsDock.isNotEmpty()) StatusChip("Needs a Dock", ChipKind.Warn) }
+        val timeout = @Composable { if (d.timeout != null && (d.timeout.endsAt == null || d.timeout.endsAt > System.currentTimeMillis())) StatusChip("In timeout", ChipKind.Warn) }
         val battery = @Composable { d.batteryPercent?.let { BatteryPill(it, d.charging == true) } }
         if (withBattery) {
             presence()
             battery()
             outdated()
+            needsDock()
             pending()
         } else {
             pending()
             outdated()
+            needsDock()
+            timeout()
             presence()
             battery()
         }

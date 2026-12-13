@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { users } from "@/db/schema";
 import { listApps, policyApps } from "@/lib/apps";
 import { latestGuard } from "@/lib/guard-build";
+import { noUsage } from "@/lib/needs-dock";
 import { deviceCards, readPrefs, requirePanel } from "@/lib/panel";
 import { getGrantsCount } from "@/lib/grant-settings";
 import { dockingStatus } from "@/lib/docking";
@@ -11,9 +12,9 @@ import { mergePolicy } from "@/lib/merge";
 import { getSharedPolicy, getUserPolicy } from "@/lib/policies";
 import { timersFromRules } from "@/lib/timer-rules";
 import { userTimers } from "@/lib/timers";
+import { usageHistory } from "@/lib/usage-history";
 import { serverPublicKey } from "@/lib/server-key";
 import { getServerUrls } from "@/lib/server-addresses";
-import { wifiState } from "@/lib/setup-wifi";
 import { SERVER_URL_KEY } from "@/lib/server-url";
 import { getSetting } from "@/lib/settings";
 import { quickSignInState } from "@/lib/quick-sign-in";
@@ -26,6 +27,8 @@ import { DeviceRow } from "../../device-row";
 import { PageHero } from "../../page-hero";
 import { PairingButton } from "../../pairing-button";
 import { PolicyEditor } from "../../policy-editor";
+import { timeoutDevices } from "@/lib/timeout-devices";
+import { TimeoutControls } from "../../timeout-controls";
 import { TimersCard } from "../../timers-card";
 
 export const dynamic = "force-dynamic";
@@ -65,14 +68,15 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
           {devices.map((d) => <DeviceRow key={d.id} device={d} detail="os" signIn={signIn} />)}
         </div>
         <div className="card-actions">
-          <PairingButton userId={id} serverUrl={getSetting(db, SERVER_URL_KEY)} serverUrls={getServerUrls(db)} serverKey={serverPublicKey(db)} wifi={wifiState(db)} />
+          <PairingButton userId={id} serverUrl={getSetting(db, SERVER_URL_KEY)} serverUrls={getServerUrls(db)} serverKey={serverPublicKey(db)} />
           <Link href={`/logs?userId=${id}`} className="secondary"><Icon name="logs" />Logs for {user.name}</Link>
         </div>
       </section>
       <h2>Timers</h2>
-      <TimersCard userId={id} apps={apps.filter((a) => a.launchable).map((a) => ({ id: a.id, label: a.label }))} limits={limits} initial={userTimers(db, id)} canGrant={features.includes("timed_grants")} grantsCount={getGrantsCount(db)} serverNow={Date.now()} />
+      <TimersCard userId={id} apps={apps.filter((a) => a.launchable).map((a) => ({ id: a.id, label: a.label }))} limits={limits} initial={userTimers(db, id)} history={usageHistory(db, id)} canGrant={features.includes("timed_grants")} grantsCount={getGrantsCount(db)} noUsage={noUsage(devices)} serverNow={Date.now()}
+        timeout={<TimeoutControls key="timeout" url={`/api/admin/users/${id}/timeout`} devices={timeoutDevices(devices)} serverNow={Date.now()} />} />
       <h2>Policy</h2>
-      <PolicyEditor scope="user" userId={id} initial={policy} shared={getSharedPolicy(db)} apps={apps} allApps={policyApps(listApps(db))} features={features} showPackages={showPackages} docking={{ canDock: features.includes("docking"), signIn, devices: devices.flatMap((d) => { const s = dockingStatus(db, d.id); return s ? [{ card: d, dockedSince: s.dockedSince, checks: s.checks, penalties: s.penalties }] : []; }) }} pin={{ scope: id, label: user.name, value: policy.pin, hint: `Default uses the shared PIN. Own PIN is one just for ${user.name}.` }} />
+      <PolicyEditor scope="user" userId={id} noUsage={noUsage(devices)} initial={policy} shared={getSharedPolicy(db)} apps={apps} allApps={policyApps(listApps(db))} features={features} showPackages={showPackages} docking={{ canDock: features.includes("docking"), signIn, devices: devices.flatMap((d) => { const s = dockingStatus(db, d.id); return s ? [{ card: d, dockedSince: s.dockedSince, checks: s.checks, penalties: s.penalties }] : []; }) }} pin={{ scope: id, label: user.name, value: policy.pin, hint: `Default uses the shared PIN. Own PIN is one just for ${user.name}.` }} />
       <h2>Delete</h2>
       <DeleteUserButton userId={id} name={user.name} devices={devices.length} />
     </>

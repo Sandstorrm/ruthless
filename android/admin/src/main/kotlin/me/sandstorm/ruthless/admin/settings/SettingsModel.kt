@@ -41,8 +41,11 @@ data class DockDto(
 
 @Serializable data class DocksDto(val docks: List<DockDto> = emptyList(), val serverVersion: Int = 0)
 
-/** The answer of `POST /api/admin/docks/codes`: a one-time code and the two commands that carry it. */
-@Serializable data class DockCodeDto(val code: String, val expiresAt: Long, val run: String, val install: String)
+/**
+ * The answer of `POST /api/admin/docks/codes`: a one-time code, the Linux commands that carry it (`run`, `install`), the
+ * macOS one and the setup link for another computer. An older Server sends neither of the last two.
+ */
+@Serializable data class DockCodeDto(val code: String, val expiresAt: Long, val run: String, val install: String, val macRun: String? = null, val link: String? = null)
 
 @Serializable data class CommandDto(val id: String, val status: String, val detail: String? = null)
 @Serializable data class CommandsDto(val commands: List<CommandDto> = emptyList())

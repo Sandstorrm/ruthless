@@ -65,6 +65,7 @@ import me.sandstorm.ruthless.admin.ui.Tone
 import me.sandstorm.ruthless.admin.ui.controlColor
 import me.sandstorm.ruthless.admin.ui.denyColors
 import me.sandstorm.ruthless.admin.ui.okColors
+import me.sandstorm.ruthless.admin.ui.DockText
 
 // The small controls the policy editor is made of. Material 3 Expressive, drawn from MaterialTheme.colorScheme (and the
 // panel's Allow green, see ui/ExPolicy.kt).
@@ -101,12 +102,12 @@ fun SettingHead(title: String, hint: String?, icon: ImageVector?, modifier: Modi
             Text(title, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             end()
         }
-        if (!hint.isNullOrEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!hint.isNullOrEmpty()) DockText(hint, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun SettingNote(note: String) = Text(note, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+internal fun SettingNote(note: String) = Text(note, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
 
 /** A setting with an on/off switch beside its text. [note] says why it is unavailable, when it is. */
 @Composable
@@ -126,7 +127,7 @@ fun <T> ChoiceSetting(label: String, hint: String?, options: List<ChoiceOption<T
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingHead(label, hint, icon)
         Choice(options, value, onChange, description = label)
-        if (note != null && options.all { !it.enabled }) SettingNote(note)
+        if (note != null && options.any { !it.enabled }) SettingNote(note)
     }
 }
 

@@ -7,7 +7,15 @@ import type { Command, CommandAck, InstallGuardParams, PairTabletParams, RotateT
 const KEEP = 200;
 
 /** A handler gets the command's params, and the command itself for the few that act after their ack. */
-export type Handler = (params: Record<string, unknown>, command: Command) => Promise<string | void>;
+export type Handler = (params: Record<string, unknown>, command: Command) => Promise<string | Report | void>;
+
+/** A result with what could not be set along the way. */
+export interface Report { detail: string; problems: string[] }
+
+/** The most the Server takes in an ack; a longer one would be refused and the command would never finish. */
+const DETAIL_MAX = 500;
+const PROBLEMS_MAX = 10;
+const PROBLEM_MAX = 300;
 
 /** A handler throws this for parameters it cannot use; the ack says `rejected`. */
 export class BadParams extends Error {}
@@ -38,12 +46,17 @@ export class CommandRunner {
   }
 
   private async execute(command: Command): Promise<CommandAck> {
-    const ack = (status: CommandAck["status"], detail?: string): CommandAck => ({ commandId: command.id, status, ackedAt: this.now(), ...(detail && { detail }) });
+    const ack = (status: CommandAck["status"], detail?: string, problems: string[] = []): CommandAck => ({
+      commandId: command.id, status, ackedAt: this.now(),
+      ...(detail && { detail: detail.slice(0, DETAIL_MAX) }),
+      ...(problems.length > 0 && { problems: problems.slice(0, PROBLEMS_MAX).map((p) => p.slice(0, PROBLEM_MAX)) }),
+    });
     if (command.expiresAt !== undefined && this.now() >= command.expiresAt) return ack("expired");
     const handler = this.handlers[command.type];
     if (!handler) return ack("rejected", `This Dock does not run "${command.type}".`);
     try {
-      return ack("done", (await handler(command.params ?? {}, command)) || undefined);
+      const result = await handler(command.params ?? {}, command);
+      return typeof result === "object" ? ack("done", result.detail, result.problems) : ack("done", result || undefined);
     } catch (e) {
       if (e instanceof BadParams) return ack("rejected", e.message);
       return ack("failed", e instanceof Error ? e.message : String(e));

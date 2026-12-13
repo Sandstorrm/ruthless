@@ -75,12 +75,12 @@ fun userDocFrom(levels: Map<String, UserLevel>, sharedAlways: Collection<String>
 }
 
 /** A row of the app list: an installed app, or an id the policy names that no device of this list reported. */
-data class AppRow(val id: String, val label: String, val launchable: Boolean, val system: Boolean, val unknown: Boolean = false) {
+data class AppRow(val id: String, val label: String, val launchable: Boolean, val system: Boolean, val unknown: Boolean = false, val installedAt: Long? = null) {
     /** Apps with no friendly name show the last part of the package name; the whole name goes under it. */
     val title: String get() = if (label == id) id.split('.').lastOrNull { it.isNotEmpty() } ?: id else label
 }
 
-fun InstalledApp.toRow() = AppRow(id, label, launchable, system)
+fun InstalledApp.toRow() = AppRow(id, label, launchable, system, installedAt = installedAt)
 
 /**
  * Rows for ids the policy names but this list's apps do not include. An app another device has reported keeps its real

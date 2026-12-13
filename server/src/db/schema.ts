@@ -41,6 +41,11 @@ export const devices = sqliteTable("devices", {
   dockingEnabled: integer("docking_enabled", { mode: "boolean" }).notNull().default(true),
   /** When the Server last tried to rotate this device's token (the nightly rotation through a Dock). */
   tokenRotatedAt: integer("token_rotated_at"),
+  /** The timeout that is on for this device (the whole device locked), if any: see `lib/timeouts.ts`. */
+  timeoutId: text("timeout_id"),
+  timeoutStartsAt: integer("timeout_starts_at"),
+  /** Null while `timeoutId` is set: until it is ended. */
+  timeoutEndsAt: integer("timeout_ends_at"),
 });
 
 /** A paired Dock (`/v1/dock/*`). Its token lives in `tokens` (kind "dock"). */
@@ -178,6 +183,8 @@ export const deviceApps = sqliteTable(
     label: text("label").notNull(),
     launchable: integer("launchable", { mode: "boolean" }).notNull(),
     system: integer("system", { mode: "boolean" }).notNull(),
+    /** When the app was first installed on the device (Unix ms). Null for system apps and from older Guards. */
+    installedAt: integer("installed_at"),
   },
   (t) => [primaryKey({ columns: [t.deviceId, t.appId] })],
 );

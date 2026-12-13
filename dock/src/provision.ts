@@ -25,6 +25,8 @@ export interface ProvisionDeps {
   fetchFile?: typeof fetch;
   /** Waits; tests replace it so a wait costs nothing. */
   sleep?: (ms: number) => Promise<void>;
+  /** When given, what a command could not set is added here, for the Server to log. */
+  problems?: string[];
 }
 
 /**
@@ -122,10 +124,13 @@ async function exemptFromBattery(deps: ProvisionDeps, serial: string, step: Step
   return "The Guard is not on the device's battery whitelist; add it under battery settings.";
 }
 
-/** Usage access, which the time limits and the usage log count from. Only the shell can give it. */
-async function allowUsage(deps: ProvisionDeps, serial: string, step: Step): Promise<void> {
+/** Usage access, which the time limits and the usage log count from. Only the shell can give it. Returns a sentence when it did not take. */
+async function allowUsage(deps: ProvisionDeps, serial: string, step: Step): Promise<string | null> {
   step("Granting usage access");
   await deps.adb.shell(serial, `appops set ${GUARD_PACKAGE} GET_USAGE_STATS allow`);
+  if (/\ballow\b/.test((await deps.adb.shell(serial, `appops get ${GUARD_PACKAGE} GET_USAGE_STATS`)).out)) return null;
+  log(`Device ${serial}: usage access is not allowed after asking.`);
+  return "Usage access is not granted, so time limits and usage history will not work.";
 }
 
 const SCREENSHOT_SERVICE = `${GUARD_PACKAGE}/${GUARD_PACKAGE}.ScreenshotService`;
@@ -163,23 +168,32 @@ async function allowScreenshots(deps: ProvisionDeps, serial: string, step: Step)
  * may use `cmd uimode` and `cmd overlay`. Each is read first and only changed when it is not already right, so a tablet
  * that is already set is left alone and nothing flickers.
  */
-export const DISPLAY_SETTINGS: { what: string; read: string; ok: (out: string) => boolean; apply: string }[] = [
+export const DISPLAY_SETTINGS: { what: string; read: string; ok: (out: string) => boolean; apply: string; samsungOnly?: boolean }[] = [
   { what: "dark mode", read: "cmd uimode night", ok: (o) => /Night mode: yes/.test(o), apply: "cmd uimode night yes" },
   { what: "swipe gestures", read: "settings get secure navigation_mode", ok: (o) => o.trim() === "2", apply: "cmd overlay enable-exclusive --user 0 com.android.internal.systemui.navbar.gestural" },
-  { what: "edge panels off", read: "settings get secure edge_enable", ok: (o) => o.trim() === "0", apply: "settings put secure edge_enable 0" },
-  { what: "taskbar off", read: "settings get global task_bar", ok: (o) => o.trim() === "0", apply: "settings put global task_bar 0" },
+  { what: "edge panels off", read: "settings get secure edge_enable", ok: (o) => o.trim() === "0", apply: "settings put secure edge_enable 0", samsungOnly: true },
+  { what: "taskbar off", read: "settings get global task_bar", ok: (o) => o.trim() === "0", apply: "settings put global task_bar 0", samsungOnly: true },
 ];
+
+/** How long a setting is given to take before it counts as refused: the navigation overlay is applied after the command returns. */
+const SETTLE_MS = 1_500;
 
 /** Sets the display as above. Returns a sentence for what the tablet would not take, and nothing when all of it is right. */
 async function setDisplay(deps: ProvisionDeps, serial: string, step: Step): Promise<string | null> {
   const { adb } = deps;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const failed: string[] = [];
   let announced = false;
+  let samsung: boolean | undefined;
   for (const d of DISPLAY_SETTINGS) {
     if (d.ok((await adb.shell(serial, d.read)).out)) continue;
+    // Another maker's device has no edge panels or taskbar setting of this kind: nothing to set, and nothing to report.
+    if (d.samsungOnly && !(samsung ??= /samsung/i.test((await adb.shell(serial, "getprop ro.product.manufacturer")).out))) continue;
     if (!announced) step("Setting the display");
     announced = true;
     await adb.shell(serial, d.apply);
+    if (d.ok((await adb.shell(serial, d.read)).out)) continue;
+    await sleep(SETTLE_MS);
     if (!d.ok((await adb.shell(serial, d.read)).out)) {
       log(`Device ${serial}: ${d.what} is not set after asking.`);
       failed.push(d.what);
@@ -195,8 +209,12 @@ const setDisplayQuietly = (deps: ProvisionDeps, serial: string, step: Step) =>
     return null;
   });
 
-/** Joins the sentences a setup has to report after its main result. */
-const withNotes = (result: string, notes: (string | null)[]) => [result, ...notes.filter((n): n is string => !!n)].join(" ");
+/** Joins the sentences a setup has to report after its main result, and keeps them apart too for the device's log. */
+function withNotes(deps: ProvisionDeps, result: string, notes: (string | null)[]): string {
+  const said = notes.filter((n): n is string => !!n);
+  deps.problems?.push(...said);
+  return [result, ...said].join(" ");
+}
 
 async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): Promise<(string | null)[]> {
   const { adb } = deps;
@@ -215,9 +233,7 @@ async function install(deps: ProvisionDeps, p: InstallGuardParams, step: Step): 
   const owner = await adb.shell(serial, `dpm set-device-owner ${ADMIN_COMPONENT}`);
   if (!/\bSuccess\b/.test(owner.out)) throw new SetupFailed(`Android would not make the Guard Device Owner: ${firstLine(owner.out) || "no answer"}`);
 
-  await allowUsage(deps, serial, step);
-
-  return [await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step)];
+  return [await allowUsage(deps, serial, step), await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step)];
 }
 
 /**
@@ -243,7 +259,7 @@ async function pair(deps: ProvisionDeps, p: PairTabletParams, step: Step, checke
 /** Installs the Guard and makes it Device Owner, without pairing it. Returns the sentence the Server keeps as the result. */
 export function installGuard(deps: ProvisionDeps, p: InstallGuardParams): Promise<string> {
   return withProgress(deps, p.serial, async (step) => {
-    return withNotes("Guard installed and Device Owner.", await install(deps, p, step));
+    return withNotes(deps, "Guard installed and Device Owner.", await install(deps, p, step));
   });
 }
 
@@ -283,7 +299,7 @@ export function updateGuard(deps: ProvisionDeps, p: UpdateGuardAdbParams): Promi
     const apk = await fetchApk(deps, p.apkUrl, p.apkSha256);
     step("Updating the Guard");
     await deps.adb.install(tablet.adbSerial, apk);
-    return withNotes(`Guard updated to version ${p.version}.`, [await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)]);
+    return withNotes(deps, `Guard updated to version ${p.version}.`, [await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)]);
   });
 }
 
@@ -294,8 +310,7 @@ export function tuneGuard(deps: ProvisionDeps, p: TuneGuardParams): Promise<stri
     const tablet = await freshTablet(deps, p.serial, step);
     if (!isGuardOwner(tablet)) throw new SetupFailed("The Guard is not Device Owner on this device.");
     const serial = tablet.adbSerial;
-    await allowUsage(deps, serial, step);
-    return withNotes("The Guard has what it needs.", [await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step), await setDisplayQuietly(deps, serial, step)]);
+    return withNotes(deps, "The Guard has what it needs.", [await allowUsage(deps, serial, step), await exemptFromBattery(deps, serial, step), await allowScreenshots(deps, serial, step), await setDisplayQuietly(deps, serial, step)]);
   });
 }
 
@@ -304,7 +319,7 @@ export function pairTablet(deps: ProvisionDeps, p: PairTabletParams): Promise<st
     const result = await pair(deps, p, step);
     // A Guard set up by hand, or by an older Dock, has no exemption yet; asking again is harmless.
     const tablet = deps.scanner.find(p.serial);
-    return withNotes(result, tablet ? [await exemptFromBattery(deps, tablet.adbSerial, step), await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)] : []);
+    return withNotes(deps, result, tablet ? [await exemptFromBattery(deps, tablet.adbSerial, step), await allowScreenshots(deps, tablet.adbSerial, step), await setDisplayQuietly(deps, tablet.adbSerial, step)] : []);
   });
 }
 
@@ -346,7 +361,7 @@ export function setupTablet(deps: ProvisionDeps, p: SetupTabletParams): Promise<
     const notes = await install(deps, p, step);
     const tablet = deps.scanner.find(p.serial);
     const paired = await pair(deps, p, step, tablet);
-    return withNotes(paired, [...notes, tablet ? await setDisplayQuietly(deps, tablet.adbSerial, step) : null]);
+    return withNotes(deps, paired, [...notes, tablet ? await setDisplayQuietly(deps, tablet.adbSerial, step) : null]);
   });
 }
 

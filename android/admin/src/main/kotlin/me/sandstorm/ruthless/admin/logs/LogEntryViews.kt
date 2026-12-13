@@ -37,6 +37,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import me.sandstorm.ruthless.admin.ui.Blob
 import me.sandstorm.ruthless.admin.ui.ExpressiveCard
+import me.sandstorm.ruthless.admin.ui.fadingEdges
 import me.sandstorm.ruthless.admin.ui.rememberTurn
 import me.sandstorm.ruthless.admin.ui.springPress
 
@@ -140,7 +141,8 @@ fun LogEntrySheet(entry: LogRow, described: Described, userName: String?, zone: 
     // The sheet is all content, so it opens at its full height.
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, shape = RoundedCornerShape(topStart = 44.dp, topEnd = 44.dp), containerColor = scheme.surfaceContainerLow) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        val scroll = rememberScrollState()
+        Column(Modifier.fadingEdges(scroll).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val turn = rememberTurn(50)
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(36.dp)).background(look.kind.container())) {
                 Blob(look.shape, 190.dp, look.kind.accent().copy(alpha = 0.14f), Alignment.TopEnd, 60.dp, (-60).dp, turn)

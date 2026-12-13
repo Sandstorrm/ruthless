@@ -26,6 +26,7 @@ import me.sandstorm.ruthless.core.model.InstalledApp
 import me.sandstorm.ruthless.core.model.Penalty
 import me.sandstorm.ruthless.core.model.SharedPolicy
 import me.sandstorm.ruthless.core.model.UserPolicy
+import me.sandstorm.ruthless.admin.device.noUsage
 
 // ---- what the Server sends ---------------------------------------------------------------------------------------------
 
@@ -64,8 +65,9 @@ suspend fun AdminClient.loadPolicy(scope: Scope): Loaded = coroutineScope {
         is Scope.Shared -> {
             val apps = async { getAs<AppsReply>("/api/admin/apps").apps }
             val sh = shared.await()
-            val features = overview.await().users.flatMap { it.devices }.flatMap { it.features }.toSet()
-            Loaded(SavedPolicy(scope, sh, null, apps.await().filter { !isNeverBlocked(it.id) }, emptyList(), features, PinState(sh.pin)), null, null)
+            val devices = overview.await().users.flatMap { it.devices }
+            val features = devices.flatMap { it.features }.toSet()
+            Loaded(SavedPolicy(scope, sh, null, apps.await().filter { !isNeverBlocked(it.id) }, emptyList(), features, PinState(sh.pin), noUsage(devices)), null, null)
         }
         is Scope.User -> {
             val user = async { getAs<UserPolicy>("/api/admin/policy/users/${scope.id}") }
@@ -77,7 +79,7 @@ suspend fun AdminClient.loadPolicy(scope: Scope): Loaded = coroutineScope {
             val card = overview.await().users.firstOrNull { it.id == scope.id }
             val devices = card?.devices ?: emptyList()
             Loaded(
-                SavedPolicy(scope, sh, u, apps.await().filter { !isNeverBlocked(it.id) }, allApps.await().filter { !isNeverBlocked(it.id) }, devices.flatMap { it.features }.toSet(), PinState(u.pin)),
+                SavedPolicy(scope, sh, u, apps.await().filter { !isNeverBlocked(it.id) }, allApps.await().filter { !isNeverBlocked(it.id) }, devices.flatMap { it.features }.toSet(), PinState(u.pin), noUsage(devices)),
                 card?.name,
                 DockingInfo(devices, docking.await().associateBy { it.deviceId }),
             )

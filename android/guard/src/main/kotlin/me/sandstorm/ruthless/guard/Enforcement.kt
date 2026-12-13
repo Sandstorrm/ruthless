@@ -20,7 +20,7 @@ fun installsLifted(docked: Boolean, screenOn: Boolean): Boolean = docked && !scr
 fun playStoreUnhidden(policy: EffectivePolicy, docked: Boolean, screenOn: Boolean): Boolean = policy.playStoreWhileDocked && docked && !screenOn
 
 /** An installed app as the Enforcer sees it. No Android types, so the decision below is unit testable. */
-data class Candidate(val packageName: String, val hasLauncherIcon: Boolean, val isSystem: Boolean, val label: String = packageName)
+data class Candidate(val packageName: String, val hasLauncherIcon: Boolean, val isSystem: Boolean, val label: String = packageName, val installedAt: Long? = null)
 
 /** What an app should look like on the tablet. */
 enum class Desired {
