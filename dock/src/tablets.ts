@@ -2,10 +2,23 @@
 import type { DockNotice, DockTablet } from "./api";
 import { FACTS_SCRIPT, parseBattery, parseFacts, type TabletFacts } from "./adb/parse";
 import type { Adb } from "./adb/types";
-import type { UsbProbe } from "./usb";
+import { log } from "./log";
+import type { UsbDevice, UsbProbe } from "./usb";
 
 /** Facts that change (battery, accounts) are read again this often; the rest of a scan only lists devices. */
 const REFRESH_MS = 30_000;
+
+/** What a person has to do when this computer does not let the Dock open a device. */
+export const NO_USB_PERMISSION: DockNotice = {
+  driver: "usb",
+  message: "This computer does not let the Dock open the device over USB. On the Dock's computer run dock install (it asks for your password and allows it), then unplug the device and plug it in again.",
+};
+
+/** A device adb does not list, though the Dock may open it, for this many scans in a row has adb's server restarted. */
+const STALE_SCANS = 2;
+
+/** adb's names for a device over wireless debugging, whose connection a restart of the server would drop. */
+const WIRELESS = /:\d+$|\._adb/;
 
 interface Seen {
   facts: TabletFacts;
@@ -17,6 +30,9 @@ export class TabletScanner {
   private busy = new Map<string, string>();
   private notices = new Map<string, DockNotice>();
   private latest: DockTablet[] = [];
+  /** By device node: how many scans in a row adb has not listed it, and the ones adb has been restarted for. */
+  private missed = new Map<string, number>();
+  private restarted = new Set<string>();
 
   /**
    * `onBusyChange` runs when a tablet's busy text changes, so the Server can hear about progress at once. `usb` finds
@@ -127,11 +143,38 @@ export class TabletScanner {
     for (const k of this.seen.keys()) if (!live.has(k)) this.seen.delete(k);
     // A device adb already lists (by either serial) is not one it is missing.
     const known = new Set(out.flatMap((t) => [t.serial, t.adbSerial]));
-    for (const u of await this.usb().catch(() => [])) {
-      if (!known.has(u.serial)) out.push({ serial: u.serial, adbSerial: u.serial, state: u.adb ? "adb_blocked" : "no_debugging" });
+    const usb = await this.usb().catch(() => []);
+    for (const u of usb) {
+      if (known.has(u.serial)) continue;
+      out.push({ serial: u.serial, adbSerial: u.serial, state: u.adb ? "adb_blocked" : "no_debugging", ...(u.adb && u.openable === false && { notice: NO_USB_PERMISSION }) });
     }
     this.latest = out;
+    await this.restartIfStale(usb, known);
     return out;
+  }
+
+  /**
+   * adb does not always look again at a device it could not open: after USB permission is given, its server can keep
+   * saying "no permissions" until it is restarted. So a device the Dock may open and adb still does not list gets one
+   * restart of the Dock's own adb server, once for each time it is plugged in, and not while a setup runs.
+   */
+  private async restartIfStale(usb: UsbDevice[], listed: Set<string>): Promise<void> {
+    const plugged = new Set(usb.flatMap((u) => (u.node ? [u.node] : [])));
+    for (const node of this.restarted) if (!plugged.has(node)) this.restarted.delete(node);
+    const stale = new Set(usb.flatMap((u) => (u.adb && u.openable && u.node && !listed.has(u.serial) ? [u.node] : [])));
+    for (const node of this.missed.keys()) if (!stale.has(node)) this.missed.delete(node);
+    for (const node of stale) this.missed.set(node, (this.missed.get(node) ?? 0) + 1);
+
+    const due = [...this.missed].filter(([node, scans]) => scans >= STALE_SCANS && !this.restarted.has(node)).map(([node]) => node);
+    if (!due.length || this.busy.size > 0 || [...listed].some((s) => WIRELESS.test(s))) return;
+    for (const node of due) this.restarted.add(node);
+    log("A device on USB is missing from adb's list. Restarting the Dock's adb server.");
+    try {
+      await this.adb.stop();
+      await this.adb.ensure();
+    } catch {
+      // The next scan says what is wrong with adb.
+    }
   }
 }
 

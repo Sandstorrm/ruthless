@@ -26,7 +26,7 @@ import kotlinx.serialization.Contextual
  *
  * @param serial 
  * @param adbSerial 
- * @param state `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. `no_debugging` is an Android device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked, for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial. `adb_blocked` is the same kind of device with the adb interface on, which the Dock's adb does not list: another adb server on the computer holds it, or adb has no USB permission for it. 
+ * @param state `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. `no_debugging` is an Android device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked, for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial. `adb_blocked` is the same kind of device with the adb interface on, which the Dock's adb does not list: another adb server on the computer holds it, or adb has no USB permission for it, in which case `notice` (driver `usb`) says so and is shown in place of the usual advice. 
  * @param name The name the tablet gives itself (Settings > About tablet > Device name), for example Anna. Shown in the panel in place of the model.
  * @param model 
  * @param androidVersion 
@@ -50,7 +50,7 @@ data class DockTablet (
     @SerialName(value = "adbSerial")
     val adbSerial: kotlin.String,
 
-    /* `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. `no_debugging` is an Android device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked, for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial. `adb_blocked` is the same kind of device with the adb interface on, which the Dock's adb does not list: another adb server on the computer holds it, or adb has no USB permission for it.  */
+    /* `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. `no_debugging` is an Android device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked, for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial. `adb_blocked` is the same kind of device with the adb interface on, which the Dock's adb does not list: another adb server on the computer holds it, or adb has no USB permission for it, in which case `notice` (driver `usb`) says so and is shown in place of the usual advice.  */
     @SerialName(value = "state")
     val state: DockTablet.State,
 
@@ -98,7 +98,7 @@ data class DockTablet (
 ) {
 
     /**
-     * `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. `no_debugging` is an Android device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked, for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial. `adb_blocked` is the same kind of device with the adb interface on, which the Dock's adb does not list: another adb server on the computer holds it, or adb has no USB permission for it. 
+     * `unauthorized` is waiting for \"Allow USB debugging\" on the tablet's screen. `no_debugging` is an Android device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked, for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial. `adb_blocked` is the same kind of device with the adb interface on, which the Dock's adb does not list: another adb server on the computer holds it, or adb has no USB permission for it, in which case `notice` (driver `usb`) says so and is shown in place of the usual advice. 
      *
      * Values: DEVICE,UNAUTHORIZED,OFFLINE,NO_DEBUGGING,ADB_BLOCKED
      */

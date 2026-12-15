@@ -13,6 +13,13 @@ export const SERVICE_FILE = `/etc/systemd/system/${SERVICE_NAME}.service`;
 export const UNINSTALL_SCRIPT = "/usr/local/sbin/ruthless-dock-uninstall";
 export const SUDOERS_FILE = `/etc/sudoers.d/${SERVICE_NAME}`;
 
+/** The udev rule that lets the Dock's user open Android devices over USB, which most servers and NAS systems do not. */
+export const UDEV_FILE = `/etc/udev/rules.d/51-${SERVICE_NAME}.rules`;
+
+/** `ff4201` is the adb interface, so it covers every maker's device with USB debugging on, and nothing else. */
+export const udevRule = (user: string) =>
+  `# Written by \`dock install\`: lets the Ruthless Dock open devices that have USB debugging on.\nSUBSYSTEM=="usb", ENV{ID_USB_INTERFACES}=="*:ff4201:*", OWNER="${user}", MODE="0660"\n`;
+
 /** What the Dock keeps in its data folder, by name. The uninstallers delete these and nothing else in the folder. */
 export const DOCK_FILES = ["dock.json", "dock.json.tmp", "acks.json", "acks.json.tmp", "dock.log", "dock.mjs", "dock.mjs.bak", "dock.new.mjs", "status.json", "status.json.tmp", "launcher"];
 export const DOCK_DIRS = ["adb-home", "apk", "platform-tools", "node", "node.download"];
@@ -40,7 +47,9 @@ DIR=${q(dir)}
 [ "$(id -u)" -eq 0 ] || { echo "Run this as root: sudo $0" >&2; exit 1; }
 systemctl disable ${SERVICE_NAME} >/dev/null 2>&1 || true
 rm -f ${q(SERVICE_FILE)} ${q(SUDOERS_FILE)}
+rm -f ${q(UDEV_FILE)}
 systemctl daemon-reload || true
+udevadm control --reload-rules >/dev/null 2>&1 || true
 if [ "\${1:-}" = "--service-only" ]; then
   rm -f "$0"
   exit 0
@@ -150,6 +159,16 @@ export async function installService(o: InstallOptions): Promise<void> {
   run("chmod", ["0440", staged]);
   run("visudo", ["-cf", staged]);
   run("mv", [staged, SUDOERS_FILE]);
+  // adb can only use a device its user may open. Not worth failing the install over: the Dock says so per device.
+  say(`Writing ${UDEV_FILE}, so the Dock may use devices over USB ...`);
+  try {
+    run("tee", [UDEV_FILE], udevRule(o.user ?? userInfo().username));
+    run("udevadm", ["control", "--reload-rules"]);
+    run("udevadm", ["trigger", "--subsystem-match=usb"]);
+    run("udevadm", ["settle", "--timeout=10"]);
+  } catch {
+    say("Could not set up USB access. If a plugged-in device does not show up, this computer is not letting the Dock open it.");
+  }
   run("systemctl", ["daemon-reload"]);
   run("systemctl", ["enable", SERVICE_NAME]);
   await o.beforeStart?.();

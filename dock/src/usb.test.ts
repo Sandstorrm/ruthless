@@ -58,6 +58,15 @@ describe("androidOnUsb", () => {
     expect(androidOnUsb(root)).toEqual([{ serial: "ODD1", name: "Generic_Android", adb: false }]);
   });
 
+  it("takes any device that offers adb, whoever made it, and says whether it may be opened", () => {
+    device("3-3", { vendor: "1f3a", serial: "KB10096600405051", product: "KB1008", ifaces: [ADB] });
+    writeFileSync(join(root, "3-3", "busnum"), "3\n");
+    writeFileSync(join(root, "3-3", "devnum"), "12\n");
+    const found = { serial: "KB10096600405051", name: "KB1008", adb: true, node: "/dev/bus/usb/003/012" };
+    expect(androidOnUsb(root, () => false)).toEqual([{ ...found, openable: false }]);
+    expect(androidOnUsb(root, (node) => node === found.node)).toEqual([{ ...found, openable: true }]);
+  });
+
   it("finds nothing when there is no USB tree", () => {
     expect(androidOnUsb(join(root, "missing"))).toEqual([]);
   });

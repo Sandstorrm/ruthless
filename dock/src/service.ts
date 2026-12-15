@@ -337,7 +337,9 @@ const STATE_TEXT: Record<string, string> = {
 };
 
 /** One line for the terminal. */
-export function describe(tablets: { serial: string; state: string; model?: string }[]): string {
+export function describe(tablets: { serial: string; state: string; model?: string; notice?: { message: string } }[]): string {
   if (tablets.length === 0) return "No devices attached.";
-  return `Devices: ${tablets.map((t) => `${t.model ?? t.serial} (${STATE_TEXT[t.state] ?? t.state})`).join(", ")}`;
+  // A device adb cannot see may carry the reason itself, which then stands in for the guess.
+  const state = (t: (typeof tablets)[number]) => (t.state === "adb_blocked" && t.notice ? t.notice.message : (STATE_TEXT[t.state] ?? t.state));
+  return `Devices: ${tablets.map((t) => `${t.model ?? t.serial} (${state(t)})`).join(", ")}`;
 }

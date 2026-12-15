@@ -1,7 +1,7 @@
 // Finds Android devices on this computer's USB ports that the Dock's adb does not list. A tablet with USB debugging off
 // shows up only as file transfer (MTP), and one that another adb server holds is invisible to the Dock's own, so on Linux
 // the Dock reads the USB tree itself.
-import { readdirSync, readFileSync } from "node:fs";
+import { accessSync, constants, readdirSync, readFileSync } from "node:fs";
 
 export interface UsbDevice {
   /** The USB serial, which for an Android device is also `ro.serialno`. */
@@ -9,6 +9,10 @@ export interface UsbDevice {
   name?: string;
   /** Whether it offers an adb interface (USB debugging is on). */
   adb: boolean;
+  /** Its device node (`/dev/bus/usb/001/002`), a new one at each plug. */
+  node?: string;
+  /** Whether this user may open the node. When not, there is no USB permission and adb cannot use the device either. */
+  openable?: boolean;
 }
 
 /** Lists the Android devices on USB, with whether each offers adb. Resolves to an empty list where it cannot look. */
@@ -16,7 +20,10 @@ export type UsbProbe = () => Promise<UsbDevice[]>;
 
 const USB_ROOT = "/sys/bus/usb/devices";
 
-/** Phone and tablet makers, by USB vendor id. A device from another maker is still taken when it calls itself Android. */
+/**
+ * Phone and tablet makers, by USB vendor id, for a device that only offers file transfer (cameras do too). A device from
+ * another maker is still taken when it calls itself Android, and any device that offers adb is taken whoever made it.
+ */
 const VENDORS = new Set(["04e8", "18d1", "22b8", "0bb4", "12d1", "2717", "22d9", "2a70", "054c", "0fce", "1004", "0b05", "2ae5", "1949", "0502", "0e79"]);
 
 const read = (path: string): string | undefined => {
@@ -27,8 +34,17 @@ const read = (path: string): string | undefined => {
   }
 };
 
+const canOpen = (node: string): boolean => {
+  try {
+    accessSync(node, constants.R_OK | constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** Reads the USB tree under `root` (the layout of /sys/bus/usb/devices). */
-export function androidOnUsb(root = USB_ROOT): UsbDevice[] {
+export function androidOnUsb(root = USB_ROOT, mayOpen: (node: string) => boolean = canOpen): UsbDevice[] {
   let entries: string[];
   try {
     entries = readdirSync(root);
@@ -56,8 +72,11 @@ export function androidOnUsb(root = USB_ROOT): UsbDevice[] {
     }
     if (!hasAdb && !hasTransfer) continue;
     const product = read(`${dir}/product`);
-    if (!VENDORS.has(vendor) && !/android/i.test(product ?? "")) continue;
-    out.push({ serial, ...(product && { name: product }), adb: hasAdb });
+    if (!hasAdb && !VENDORS.has(vendor) && !/android/i.test(product ?? "")) continue;
+    const bus = read(`${dir}/busnum`);
+    const dev = read(`${dir}/devnum`);
+    const node = bus && dev ? `/dev/bus/usb/${bus.padStart(3, "0")}/${dev.padStart(3, "0")}` : undefined;
+    out.push({ serial, ...(product && { name: product }), adb: hasAdb, ...(node && { node, openable: mayOpen(node) }) });
   }
   return out;
 }

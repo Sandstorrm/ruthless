@@ -348,7 +348,7 @@ function UnpairedRow({ tablet: t, working, failure, onAsk, onRefreshed }: { tabl
   const mine = working?.serial === t.serial;
   const meta = [t.androidVersion ? `Android ${t.androidVersion}` : undefined, t.batteryPercent !== null ? `${t.batteryPercent}%${t.charging ? " charging" : ""}` : undefined].filter(Boolean).join(" · ");
   const action = t.need === "new" ? "install" : t.need === "set_up" ? "pair" : null;
-  const text = mine || t.need === "busy" ? (t.busy ?? "Working...") : t.need === "set_up" ? "The Guard is installed. Ready to pair." : t.need === "new" ? "The Guard is not installed." : needText(t.need, t.accountTypes);
+  const text = mine || t.need === "busy" ? (t.busy ?? "Working...") : t.need === "set_up" ? "The Guard is installed. Ready to pair." : t.need === "new" ? "The Guard is not installed." : t.need === "adb_blocked" && t.notice !== null ? t.notice : needText(t.need, t.accountTypes);
   return (
     <DeviceTile
       icon="phone"

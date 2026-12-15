@@ -21,16 +21,16 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
 
 /**
- * Something on this device that a person has to do because the Dock could not: today, allowing the Guard where the maker stops apps in the background (see `DockDriver`). The panel, the Admin app and the Dock's terminal show `message` as it is, so they need to know nothing about any maker. Gone from the next report once it is done. 
+ * Something on this device that a person has to do because the Dock could not: allowing the Guard where the maker stops apps in the background (see `DockDriver`), or letting the Dock open the device over USB. The panel, the Admin app and the Dock's terminal show `message` as it is, so they need to know nothing about any maker. Gone from the next report once it is done. 
  *
- * @param driver The id of the driver that says so.
+ * @param driver The id of the driver that says so, or `usb` for the Dock itself.
  * @param message 
  */
 @Serializable
 
 data class DockNotice (
 
-    /* The id of the driver that says so. */
+    /* The id of the driver that says so, or `usb` for the Dock itself. */
     @SerialName(value = "driver")
     val driver: kotlin.String,
 

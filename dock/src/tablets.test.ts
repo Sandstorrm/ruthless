@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FakeAdb } from "./adb/fake";
-import { TabletScanner } from "./tablets";
+import { NO_USB_PERMISSION, TabletScanner } from "./tablets";
 
 const fixture = (name: string) => readFileSync(new URL(`./adb/fixtures/${name}`, import.meta.url), "utf8");
 
@@ -23,6 +23,54 @@ describe("TabletScanner", () => {
       { serial: "U1", adbSerial: "U1", state: "unauthorized" },
       { serial: "O1", adbSerial: "O1", state: "offline" },
     ]);
+  });
+
+  it("says why when this computer does not let the Dock open a device", async () => {
+    const usb = async () => [{ serial: "KB1", adb: true, node: "/dev/bus/usb/003/002", openable: false }];
+    expect(await new TabletScanner(new FakeAdb(), Date.now, () => {}, usb).scan()).toEqual([
+      { serial: "KB1", adbSerial: "KB1", state: "adb_blocked", notice: NO_USB_PERMISSION },
+    ]);
+  });
+
+  describe("a device the Dock may open that adb does not list", () => {
+    const setup = () => {
+      const adb = new FakeAdb();
+      let restarts = 0;
+      adb.stop = async () => void restarts++;
+      let plugged = [{ serial: "KB1", adb: true, node: "/dev/bus/usb/003/002", openable: true }];
+      const scanner = new TabletScanner(adb, Date.now, () => {}, async () => plugged);
+      return { adb, scanner, restarts: () => restarts, plug: (node?: string) => (plugged = node ? [{ serial: "KB1", adb: true, node, openable: true }] : []) };
+    };
+
+    it("gets adb's server restarted on the second scan, once until it is plugged in again", async () => {
+      const t = setup();
+      await t.scanner.scan();
+      expect(t.restarts()).toBe(0);
+      for (let i = 0; i < 4; i++) await t.scanner.scan();
+      expect(t.restarts()).toBe(1);
+      t.plug("/dev/bus/usb/003/003");
+      await t.scanner.scan();
+      await t.scanner.scan();
+      expect(t.restarts()).toBe(2);
+    });
+
+    it("waits while a setup runs", async () => {
+      const t = setup();
+      t.scanner.setBusy("OTHER", "Installing...");
+      await t.scanner.scan();
+      await t.scanner.scan();
+      expect(t.restarts()).toBe(0);
+      t.scanner.setBusy("OTHER", null);
+      await t.scanner.scan();
+      expect(t.restarts()).toBe(1);
+    });
+
+    it("leaves adb alone while a device is connected over wireless debugging", async () => {
+      const t = setup();
+      t.adb.tablets.push({ adbSerial: "10.0.0.25:43183", state: "unauthorized" });
+      for (let i = 0; i < 3; i++) await t.scanner.scan();
+      expect(t.restarts()).toBe(0);
+    });
   });
 
   it("reports an Android device that adb cannot see: debugging off, or held by another adb server, unless adb lists it too", async () => {

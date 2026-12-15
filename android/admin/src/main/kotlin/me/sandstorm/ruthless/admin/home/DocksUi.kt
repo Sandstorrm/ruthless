@@ -118,6 +118,7 @@ fun TabletRow(
     val meta = tabletMeta(tablet, dockName)
     val note = when {
         tablet.stuck && tablet.known != null -> null // The notice says it all.
+        need == TabletNeed.AdbBlocked && tablet.notice != null -> null // The Dock's own reason replaces the guess.
         need == TabletNeed.New -> null // A tablet that is simply ready needs no sentence: the badge says it is plugged in.
         need == TabletNeed.Busy -> tablet.busy
         tablet.unpaired -> "The Guard is installed, but this device is not paired with a User."

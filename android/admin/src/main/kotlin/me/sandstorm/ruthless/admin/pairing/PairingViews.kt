@@ -237,6 +237,7 @@ private fun UnpairedRow(t: Tablet, working: Working?, failure: String?, onAsk: (
         mine || t.need == "busy" -> t.busy ?: "Working..."
         t.need == "set_up" -> "The Guard is installed. Ready to pair."
         t.need == "new" -> "The Guard is not installed."
+        t.need == "adb_blocked" -> t.notice ?: needText(t.need, t.accountTypes) // The Dock's own reason over the guess.
         else -> needText(t.need, t.accountTypes)
     }
     val name = t.displayName()

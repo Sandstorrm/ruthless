@@ -968,7 +968,8 @@ export interface components {
              *     device on a USB port of the Dock's computer that offers no adb interface, so USB debugging is off (or blocked,
              *     for example by Samsung's Auto Blocker). Its `serial` is the USB serial, which is also its hardware serial.
              *     `adb_blocked` is the same kind of device with the adb interface on, which the Dock's adb does not list:
-             *     another adb server on the computer holds it, or adb has no USB permission for it.
+             *     another adb server on the computer holds it, or adb has no USB permission for it, in which case `notice` (driver
+             *     `usb`) says so and is shown in place of the usual advice.
              *
              * @enum {string}
              */
@@ -991,12 +992,12 @@ export interface components {
             busy?: string;
             notice?: components["schemas"]["DockNotice"];
         };
-        /** @description Something on this device that a person has to do because the Dock could not: today, allowing the Guard where
-         *     the maker stops apps in the background (see `DockDriver`). The panel, the Admin app and the Dock's terminal show
+        /** @description Something on this device that a person has to do because the Dock could not: allowing the Guard where the maker
+         *     stops apps in the background (see `DockDriver`), or letting the Dock open the device over USB. The panel, the Admin app and the Dock's terminal show
          *     `message` as it is, so they need to know nothing about any maker. Gone from the next report once it is done.
          *      */
         DockNotice: {
-            /** @description The id of the driver that says so. */
+            /** @description The id of the driver that says so, or `usb` for the Dock itself. */
             driver: string;
             message: string;
         };

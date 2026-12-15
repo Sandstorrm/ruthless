@@ -19,7 +19,7 @@ installed service is running with the same files, since two Docks cannot share o
   install: {
     usage: "dock install [--server URL --code CODE]",
     text: `Installs the Dock to start on boot as a systemd service (Linux; asks for sudo), copying it to ~/.local/share/ruthless-dock.
-Pairs first when given a code. The service runs as you.`,
+It also lets the Dock open devices with USB debugging on (a udev rule). Pairs first when given a code. The service runs as you.`,
   },
   uninstall: { usage: "dock uninstall [--yes]", text: "Removes the service (Linux; asks for sudo) and the Dock's files from this computer. Then remove the Dock in the Admin panel too (Settings > Docks)." },
   start: { usage: "dock start", text: "Starts the installed service." },

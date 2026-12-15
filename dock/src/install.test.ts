@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { installService, SERVICE_FILE, SUDOERS_FILE, sudoersFile, UNINSTALL_SCRIPT, uninstallScript, unitFile, type Exec } from "./install";
+import { installService, SERVICE_FILE, SUDOERS_FILE, sudoersFile, UDEV_FILE, UNINSTALL_SCRIPT, udevRule, uninstallScript, unitFile, type Exec } from "./install";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -82,7 +82,7 @@ describe("the uninstaller", () => {
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
     const run = (flag?: string) => {
       const f = join(root, "u.sh");
-      writeFileSync(f, uninstallScript(dir, launcher).replace(`'${SERVICE_FILE}' '${SUDOERS_FILE}'`, `'${join(root, "unit")}' '${join(root, "sudoers")}'`), { mode: 0o755 });
+      writeFileSync(f, uninstallScript(dir, launcher).replace(`'${SERVICE_FILE}' '${SUDOERS_FILE}'`, `'${join(root, "unit")}' '${join(root, "sudoers")}'`).replace(`'${UDEV_FILE}'`, `'${join(root, "udev")}'`), { mode: 0o755 });
       execFileSync("sh", flag ? [f, flag] : [f], { env });
     };
     writeFileSync(launcher, "#!/bin/sh\n# Ruthless Dock launcher. Written by the Dock.\n");
@@ -116,7 +116,7 @@ describe("the uninstaller", () => {
     writeFileSync(join(bin, "id"), "#!/bin/sh\necho 0\n", { mode: 0o755 });
     const make = () => {
       const f = join(root, "uninstall.sh");
-      writeFileSync(f, uninstallScript(dir).replace(`'${SERVICE_FILE}' '${SUDOERS_FILE}'`, `'${unit}' '${sudoers}'`), { mode: 0o755 });
+      writeFileSync(f, uninstallScript(dir).replace(`'${SERVICE_FILE}' '${SUDOERS_FILE}'`, `'${unit}' '${sudoers}'`).replace(`'${UDEV_FILE}'`, `'${join(root, "udev")}'`), { mode: 0o755 });
       return f;
     };
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
@@ -158,11 +158,23 @@ describe("installService", () => {
       `sudo chmod 0440 ${SUDOERS_FILE}.new`,
       `sudo visudo -cf ${SUDOERS_FILE}.new`,
       `sudo mv ${SUDOERS_FILE}.new ${SUDOERS_FILE}`,
+      `sudo tee ${UDEV_FILE} <<# Written by \`dock install\`: lets the Ruthless Dock open devices that have USB debugging on.`,
+      "sudo udevadm control --reload-rules",
+      "sudo udevadm trigger --subsystem-match=usb",
+      "sudo udevadm settle --timeout=10",
       "sudo systemctl daemon-reload",
       "sudo systemctl enable ruthless-dock",
       "beforeStart",
       "sudo systemctl restart ruthless-dock",
     ]);
+  });
+
+  it("lets the Dock's user open any device with adb over USB, and still installs where that cannot be set up", async () => {
+    expect(udevRule("kit")).toContain('SUBSYSTEM=="usb", ENV{ID_USB_INTERFACES}=="*:ff4201:*", OWNER="kit", MODE="0660"\n');
+    const dir = preview();
+    const calls: string[] = [];
+    await installService(base({ dataDir: dir, bundle: join(dir, "dock.mjs"), target: dir, isRoot: true, exec: (c, a) => { calls.push(c); if (c === "udevadm") throw new Error("no udev"); } }));
+    expect(calls.at(-1)).toBe("systemctl");
   });
 
   it("does not use sudo as root, and does not copy a Dock onto itself", async () => {

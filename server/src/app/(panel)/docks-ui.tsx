@@ -80,7 +80,8 @@ export function TabletRow({ tablet: t, dockName, dockOnline, onSetup, onRefreshe
       notes={(t.need !== "new" || t.notice !== null || (startable && !dockOnline)) && (
         <>
           {t.notice !== null && <span className="meta why">{t.notice}</span>}
-          {t.need !== "new" && !(stuck && t.known) && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this device is not paired with a User." : needText(t.need, t.accountTypes)}</span>}
+          {/* For a device adb cannot see, the Dock's own reason replaces the guess. */}
+          {t.need !== "new" && !(stuck && t.known) && !(t.need === "adb_blocked" && t.notice !== null) && <span className="meta">{t.need === "busy" ? t.busy : unpaired ? "The Guard is installed, but this device is not paired with a User." : needText(t.need, t.accountTypes)}</span>}
           {startable && !dockOnline && <span className="meta why">This <DockLink /> is offline. Start the computer it runs on.</span>}
         </>
       )}

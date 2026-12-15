@@ -39,6 +39,7 @@ internal data class Tablet(
     val batteryPercent: Int? = null,
     val charging: Boolean? = null,
     val accountTypes: List<String>? = null,
+    val notice: String? = null,
     val busy: String? = null,
     val need: String,
     val known: KnownDevice? = null,
